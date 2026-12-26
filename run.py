@@ -1,4 +1,4 @@
-"""Run a keyless example, including its simulated answers, from any directory."""
+"""Play the offline demo or explicitly run a separate decision experiment."""
 from __future__ import annotations
 
 import argparse
@@ -70,11 +70,19 @@ def main():
     cmd.add_parser("setup", help="check the standard library, minds and input hashes")
     cmd.add_parser("demo", help="build and open the offline example").add_argument("--no-open", action="store_true")
     cmd.add_parser("test", help="run both offline suites")
+    trial = cmd.add_parser("decide", help="compare prompts on a fictional week",
+                           description="Without --offline this uses your configured Cloudflare account "
+                                       "and sends up to three requests.")
+    trial.add_argument("--decisions", type=int, required=True, choices=(1, 2, 3))
+    trial.add_argument("--offline", action="store_true", help="use the built-in local test response")
     args = cli.parse_args()
     if args.command == "setup":
         setup()
     elif args.command == "demo":
         demo(not args.no_open)
+    elif args.command == "decide":
+        from pipeline.providers.trial import compare
+        compare(ROOT, args.decisions, args.offline)
     elif args.command == "test":
         for group in ("starter", "tests"):
             subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", group, "-v"],

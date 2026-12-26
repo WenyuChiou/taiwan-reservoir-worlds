@@ -240,12 +240,15 @@ class Ledger:
             raise Stop("ledger was not confirmed remotely. Reconcile before dispatch")
 
 
-def secrets():
-    token, account = (os.environ.get(k, "").strip() for k in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"))
+def secrets(values=None):
+    env = os.environ if values is None else values
+    token, account = (env.get(k, "").strip() for k in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"))
     if not token or not account:
         raise Stop("missing: " + ", ".join(k for k, v in (("CLOUDFLARE_API_TOKEN", token), ("CLOUDFLARE_ACCOUNT_ID", account)) if not v) + ". Check the names of the two secrets")
     if not re.fullmatch(r"[0-9a-f]{32}", account):
         raise Stop("CLOUDFLARE_ACCOUNT_ID does not look like an account id (32 characters, 0-9 and a-f). Copy it again")
+    if not re.fullmatch(r"[-A-Za-z0-9_=.]{1,512}", token):
+        raise Stop("invalid token format")
     return token, account
 
 
@@ -254,21 +257,35 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def send_to_cloudflare(body):
-    token, account = secrets()
+def send_to_cloudflare(body, *, credentials=None):
+    token, account = secrets(credentials)
     req = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions",
                                  data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
     try:
-        with urllib.request.build_opener(NoRedirect).open(req, timeout=120) as r:
-            return r.status, json.loads(r.read())
+        with urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({})).open(req, timeout=120) as r:
+            raw = r.read(1_000_001)
+            if len(raw) > 1_000_000:
+                return 0, {"error_codes": ["response_too_large"]}
+            data = json.loads(raw)
+            # Never retain a response reflecting an account field, even in JSON inside JSON.
+            text = json.dumps(data, ensure_ascii=False)
+            if isinstance(data, dict):
+                for item in data.get("choices") or ():
+                    if isinstance(item, dict) and isinstance(item.get("message"), dict):
+                        answer = answer_only(item["message"].get("content"), body)
+                        text += answer or ""
+            if token in text or account in text:
+                return 0, {"error_codes": ["unexpected_echo"]}
+            return r.status, data
     except urllib.error.HTTPError as e:
         try:
-            codes = [x.get("code") for x in json.loads(e.read()).get("errors", [])]
-        except (ValueError, AttributeError):
+            codes = [x["code"] for x in json.loads(e.read(100_000)).get("errors", [])
+                     if isinstance(x, dict) and type(x.get("code")) is int]
+        except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError, RecursionError):
             codes = []
         return e.code, {"error_codes": codes}       # the address holds the account id, so it is never repeated in a message
-    except (OSError, http.client.HTTPException, ValueError) as e:
+    except (OSError, http.client.HTTPException, ValueError, RecursionError, TypeError) as e:
         return 0, {"error_codes": [type(e).__name__]}
 
 
@@ -469,11 +486,13 @@ def cached(body, ledger):
 
 
 def ask(body, part, ledger, send=send_to_cloudflare, sleep=time.sleep,
-        attempts=BUDGET["attempts_per_question"], source=None):
+        attempts=BUDGET["attempts_per_question"], source=None, *, credentials=None):
     validate(body)
     route = "key" if send is send_to_cloudflare else "outbox" if send is outbox else "mock"
     if source not in (None, route) or (ledger.shared and route != "outbox"):
         raise Stop("shared ledgers accept only the outbox route")
+    if credentials is not None and (part != "r2_per_month" or route != "key" or ledger.shared):
+        raise Stop("explicit credentials are only for a detached personal trial")
     if part == "r1" and route == "key":
         raise Stop("first batch is outbox only")
     if route == "outbox" and part != "r1":
@@ -498,14 +517,14 @@ def ask(body, part, ledger, send=send_to_cloudflare, sleep=time.sleep,
         if route == "key":
             if any(r.get("key") == key for r in ledger.rows()):
                 raise Stop("previous transport attempt, do not repeat")
-            secrets()
+            secrets(credentials)
         # Only detached test doubles simulate transport retries.
         limit = min(BUDGET["attempts_per_question"], attempts) if route == "mock" else 1
         for attempt in range(limit):
             check_budget(part, body, ledger, key)
             row = begin(body, key, part, ledger, route)
             start = time.monotonic()
-            status, data = send(body)
+            status, data = (send(body, credentials=credentials) if credentials is not None else send(body))
             retry = attempt + 1 < limit and status in (0, 408, 429, 500, 502, 503, 504)
             retry = retry and 3036 not in data.get("error_codes", [])
             result = finish(row, data, status, body, ledger,
