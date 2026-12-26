@@ -1,0 +1,390 @@
+// Daily indices never depend on the visitor's timezone.
+const millisDay=86400000
+const dayNumber=iso=>Math.round((Date.parse(iso)-Date.parse(data.history.strip.first))/millisDay)
+const dayISO=i=>new Date(Date.parse(data.history.strip.first)+i*millisDay).toISOString().slice(0,10)
+function spanOf(i,scale) {
+  const date=new Date(dayISO(i))
+  const y=date.getUTCFullYear(),m=date.getUTCMonth()
+  let a=i,b=i
+  if(scale==='week') {
+    a-=(date.getUTCDay()+6)%7
+    b=a+6
+  }
+  if(scale==='month') {
+    a-=date.getUTCDate()-1
+    b=a+new Date(Date.UTC(y,m+1,0)).getUTCDate()-1
+  }
+  const last=data.history.strip.rows.length-1
+  return {a:clamp(a,0,last),b:clamp(b,0,last),partial:a<0||b>last}
+}
+function sumMeasured(rows,k) {
+  return rows.every(row=>Number.isFinite(row[k]))?rows.reduce((sum,row)=>sum+row[k],0):null
+}
+function periodData(i,scale){
+  const {a,b,partial}=spanOf(i,scale)
+  const records=data.history.strip.rows.slice(a,b+1)
+  const [,,,stock,capacity]=records.at(-1)
+  return {a,b,partial,records,stock,capacity,rain:sumMeasured(records,0),
+    inflow:sumMeasured(records,1),release:sumMeasured(records,2)}
+}
+function gapWhy(year) {
+  const faults={stock_bounds:String(year)==='2002'?'4 月 28 日起重建量出現負值':'有重建量低於零或高於有效容量的 105%',
+    annual_outflow:'日放水加總與年帳相差超過 0.5%',annual_inflow:'日進水加總與年帳相差超過 0.5%',
+    missing_anchor:'缺少核對所需的年初或年末水量',worksheet_conflict:'年表有欄位對不上',
+    unpublished:'完整年表尚未公布',partial:'只收錄到最近的完整日',
+    missing_flow:'有缺測日',residual:'年底差額超過容量的 5%'}
+  return (data.history.strip.errors[year]||[]).map(c=>faults[c]||'對帳資料不足').join('、')
+}
+const histKind={farm:'停灌',city:'民生用水',storm:'颱洪'}
+function markTime(e) {
+  return e.date.length===7?e.date.replace('-',' 年 ')+' 月':dated(e.date)
+}
+function eventFacts(e){
+  return e.kind==='storm'?
+    `這場颱風的總雨量 ${fmt(e.rain)} mm。最大入流 ${fmt(e.peakIn)}、最大放流 ${fmt(e.peakOut)} m³/s，兩個峰值未必同時出現。`:
+    esc(e.fact)
+}
+function showEvent(e) {
+  const label=e.kind==='storm'?markTime(e)+' — '+dated(e.end):markTime(e)+' '+(e.milestone||'實施')
+  return `<div class="event-body"><p class="event-meta">${label}　${histKind[e.kind]}</p>
+    <h2>${esc(e.title)}</h2><p>${eventFacts(e)}</p>
+    <div class="references">${e.sources.map(([label,url])=>link(label,url)).join('　')}</div></div>`
+}
+function eventList(){
+  return data.history.strip.events.map((e,n)=>
+    `<div class="event-row"><button data-act="open-event" data-n="${n}">${markTime(e)} ↗</button>
+     <div>${esc(e.title)}<small>${eventFacts(e)}</small></div>
+     <div>${e.sources.map(([l,u])=>link(l,u)).join('　')}</div></div>`).join('')
+}
+function sevenDayRelease(index){
+  const days=data.history.strip.rows.slice(index,index+7)
+  const total=days.length===7?sumMeasured(days,2):null
+  return total===null?null:total/7
+}
+function operatorDelta(amount,actual){
+  if(fmt(amount)===fmt(actual))return '四捨五入到小數一位相同'
+  const delta=amount-actual,diff=Math.abs(delta)
+  return (delta>0?'多猜了':'少猜了')+(diff<.05?'不到 0.05':' '+fmt(diff))
+}
+function historicWeeks(){
+  const strip=data.history.strip
+  const claims=strip.picks.map(({date,year})=>{
+    const q=year===2021?people.items.people:people.earlier_weeks?.find(r=>r.year===year)
+    const real=q?.receipt&&!q.receipt.test_only&&q.receipt.source==='outbox'&&!sample
+    if(!date)return {text:`<div><b>${year} 年</b><p>這一年對不上，沒有選週。${gapWhy(year)}。</p></div>`}
+    const avg=sevenDayRelease(dayNumber(date))
+    if(avg===null)return {real,text:`<div><b>${year} 年</b><p>七天放水紀錄不完整，無法比較。</p></div>`}
+    const number=real&&Number.isFinite(q.amount)
+    const msg=number?`AI 猜 ${fmt(q.amount)}，${operatorDelta(q.amount,avg)}。`:
+      sample?'離線樣本沒有真人猜測結果。':q?.status==='budget'?'保留其他題的額度，這週沒問。':'沒有可用的猜測。'
+    return {real,number,text:`<div><button data-act="visit-week" data-date="${date}">${dated(date)} 起 ↗</button>
+       <p>真人（推估）${fmt(avg)}。${msg}</p>
+       <small>${year===2004?'只給月份時段與前四週水情。':'遊戲指定的那週，另有當天的估計水量與用水計畫。'}</small></div>`}
+  })
+  const n=claims.filter(x=>x.number).length
+  return `<section class="human-weeks"><h2>那四次缺水，AI 猜了幾次？</h2>
+    <p>${sample?'目前只展示資料和選週，沒有使用真正的 AI 回答。':`送出 ${claims.filter(c=>c.real).length} 次，有 ${n} 次可比較。`}
+    每日平均放水量以萬 m³ 計，含發電和洪水調節。次數太少，看不出預測能力。</p>
+    <div class="week-notes">${claims.map(c=>c.text).join('')}</div>
+    <p>先固定週別再出題。2002 年看 3 到 7 月、2004 年看 1 到 6 月、2015 年看 2 到 6 月。只選週一早晨重建蓄水最少的那週，同量取較早。2021 年沿用遊戲指定日。年帳不合就不猜。</p></section>`
+}
+// A day is smaller than one pixel in the long view. Keep each pixel's peaks,
+// use the last reconstructed stock, and never join across audit gaps.
+function drawBand() {
+  const canvas=$('band')
+  if(!canvas)return
+  const {rows,events}=data.history.strip
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  if(w<20||h<20)return
+  const ratio=Math.min(2,devicePixelRatio||1),cx=canvas.getContext('2d')
+  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+  cx.scale(ratio,ratio)
+  const X=i=>i*(w-1)/(rows.length-1)
+  const v=[null,0,0],peaks=[600,42000,42000]
+  const stride=Math.max(1,Math.floor(rows.length/(w*ratio)))
+  const high=h*.72
+  const grad=cx.createLinearGradient(0,h*.26,0,high)
+  grad.addColorStop(0,'#8ae3dc');grad.addColorStop(1,'#0a6b78')
+  for(let i=0;i<rows.length;i+=stride){
+    const segment=rows.slice(i,i+stride),wid=X(i+stride)-X(i)+.25
+    const x=X(i)
+    if(segment.every(r=>Number.isFinite(r[3]))){
+      const row=segment.at(-1)
+      const dy=h*.47*row[3]/row[4]
+      cx.fillStyle=grad;cx.fillRect(x,high-dy,wid,dy)
+      cx.fillStyle='#cbf2df';cx.fillRect(x,high-dy,wid,1.2)
+    }
+    for(let k=0;k<3;k++) {
+      const vals=segment.map(r=>r[k]).filter(Number.isFinite)
+      v[k]=vals.length?Math.max(...vals):null
+      if(v[k]===null||v[k]===0)continue
+      const y=k===0?0:k===1?.86:.87, sign=k===1?-1:1
+      const base=k===0?.215:.13
+      cx.fillStyle=['#89c8ee','#a0ecbd','#ffc480'][k]
+      cx.fillRect(x,y*h,wid,sign*h*base*Math.sqrt(v[k]/peaks[k]))
+    }
+  }
+  cx.fillStyle='#a9dfd944'
+  for(const y of [high,.86*h])cx.fillRect(0,y,w,1)
+  for(let y=2001;y<=2026;y++) {
+    const x=X(dayNumber(y+'-01-01'))
+    cx.fillStyle='#e4f8ef28';cx.fillRect(x,0,1,h)
+  }
+  for(const event of events) {
+    const month=event.date.length===7, x=X(dayNumber(month?event.date+'-15':event.date))
+    const y=h*({city:.57,farm:.37,storm:.17})[event.kind]
+    cx.fillStyle=event.kind==='storm'?'#c9e6ff':'#ffcc71'
+    cx.strokeStyle='#0a2d38';cx.lineWidth=1.4
+    cx.beginPath()
+    if(month)cx.rect(x-4,y-2,8,4)
+    else if(event.kind==='storm'){cx.moveTo(x,y-6);cx.lineTo(x+5,y+3);cx.lineTo(x-5,y+3);cx.closePath()}
+    else cx.arc(x,y,4,0,Math.PI*2)
+    cx.fill();cx.stroke()
+  }
+}
+function bandLabels(){
+  return [2001,2005,2010,2015,2020,2026].map(year=>{
+    const pos=(year===2026?1:dayNumber(year+'-01-01')/(data.history.strip.rows.length-1))*100
+    return `<span style="left:${pos}%">${year}</span>`
+  }).join('')
+}
+function stripControls(){
+  return `<div class="river-options">
+    <button data-act="old-event" aria-label="上個事件">←</button>
+    <button data-act="open-events">16 件事 ▾</button>
+    <button data-act="new-event" aria-label="下個事件">→</button>
+    <span></span>
+    ${[['day','日'],['week','週'],['month','月']].map(([key,label])=>
+      `<button data-act="interval" data-k="${key}" aria-pressed="${key==='day'}">${label}</button>`).join('')}
+   </div>
+   <div class="band-panel">
+    <canvas id="band" aria-hidden="true"></canvas>
+    <div id="cursor"><i></i></div>
+    <input id="historySlider" aria-label="拖動石門歷史，方向鍵逐日移動" type="range" min="0" max="${data.history.strip.rows.length-1}" step="1">
+    <div class="yearmarks" aria-hidden="true">${bandLabels()}</div>
+   </div>`
+}
+function stripDetail(strip){
+  return `<p>日曆從 ${dated(strip.first)} 至 ${dated(strip.last)}。週一至週日算一週，月依曆月。期間加總有一天缺值就留白。期末水量取最後一晚。按箭頭或鍵盤可逐日看。</p>
+   <p>沒有重建量的年份只畫地形輪廓。長圖從上往下畫雨量、重建蓄水率、進水和放水。放大細小變化時，雨量和流量採平方根比例，窄螢幕每一欄保留最高值。蓄水率取每欄末日，相鄰缺口不連線，長圖中的短橫記號代表只知道月份，所有事件日期和來源可在下方查閱。</p>
+   <div id="viewDays"></div>
+   <p>${link('石門水庫營運統計','https://web.wra.gov.tw/shihmen/cl.aspx?n=7471')} 的排洪排砂、發電、庫區直接供水相加推估真人放水。這個合計包含發電和洪水調節，無法推論每戶拿到多少水。</p>
+   <p>用 ${link('營運概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396')} 及 ${link('水庫概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7395')} 對帳。進出水年差各須在 0.5% 內，年底差額不超過容量 5%。將年差均分至各日，重建量不得低於零或高於當時有效容量的 105%。因此有些天高於 100%。用後來的修正版。</p>
+   <p>只看真人紀錄，沒有套用現行規線判斷當年是否違規。${esc(week.rule_note)}。</p>`
+}
+function eventsWithin(a,b) {
+  const first=dayISO(a),last=dayISO(b)
+  return data.history.strip.events.filter(e=>{
+    if(e.date.length===7)return e.date>=first.slice(0,7)&&e.date<=last.slice(0,7)
+    return (e.date<=last&&(e.end||e.date)>=first)||(e.announced>=first&&e.announced<=last)
+  })
+}
+function openHistoric(index,scale='day'){
+  if($('modal').open)$('modal').close()
+  if(app.route!=='history')return
+  app.historical.scale=scale
+  app.historical.move(index)
+  $('historySlider').focus({preventScroll:true})
+  window.scrollTo(0,0)
+}
+function currentEvent(n){
+  const e=data.history.strip.events[n]
+  const month=e.date.length===7
+  openHistoric(dayNumber(month?e.date+'-01':e.date),month?'month':'day')
+}
+actions['open-event']=el=>currentEvent(+el.dataset.n)
+actions['visit-week']=el=>openHistoric(dayNumber(el.dataset.date))
+actions['open-events']=()=>detail('16 件事，選一個日子',eventList())
+actions.interval=el=>{
+  const c=app.historical
+  c.scale=el.dataset.k;c.move(c.i)
+}
+function stepThroughEvents(direction) {
+  const events=data.history.strip.events
+  const selected=dayISO(app.historical.i)
+  const prev=direction<0, ord=events.map((e,n)=>n)
+  const match=(prev?ord.reverse():ord).find(n=>{
+    const date=events[n].date
+    return prev?date<selected.slice(0,date.length):date>selected.slice(0,date.length)
+  })
+  currentEvent(match??(prev?events.length-1:0))
+}
+actions['new-event']=()=>stepThroughEvents(1)
+actions['old-event']=()=>stepThroughEvents(-1)
+actions['river-step']=el=>{
+  const c=app.historical,{a,b}=spanOf(c.i,c.scale)
+  c.move(el.dataset.dir==='1'?b+1:a-1)
+}
+actions['river-go']=el=>{
+  const date=el.dataset.date
+  openHistoric(dayNumber(date))
+}
+function renderedDays(result) {
+  const range=i=>dated(dayISO(result.a+i))
+  const cells=result.records.map(([rain,inflow,release,stock,capacity],i)=>
+    [range(i),...[rain,inflow,release,stock,capacity].map(v=>Number.isFinite(v)?fmt(v,2):'—')])
+  return `<h3>本期逐日記錄</h3>
+    <p>雨量為 mm，其餘為萬 m³。破折號表示該天缺資料或不能重建。</p>`+
+      rows(['日期','雨量','進水','放水（推估）','日末（重建）','有效容量'],cells)
+}
+function eventAt(a,b,i) {
+  const hits=eventsWithin(a,b)
+  if(!hits.length){
+    const picked=data.history.strip.picks.find(w=>w.date&&dayNumber(w.date)<=b&&dayNumber(w.date)+6>=a)
+    if(picked){
+      const start=dayNumber(picked.date)
+      const mean=sevenDayRelease(start)
+      if(mean===null)return '<h2>七天放水紀錄不完整</h2><p>無法計算每日平均放水量。</p>'
+      return `<p class="event-meta">${dated(picked.date)} 起七天</p><h2>這週選來讓 AI 猜真人</h2>
+        <p>真人每天平均放 ${fmt(mean)} 萬 m³（推估）。用前四週的水情，看能不能猜到這個選擇。</p>
+        <button class="text" data-act="week-results">看選週方式與猜測 ↓</button>`
+    }
+    const events=data.history.strip.events
+    const n=events.findIndex(e=>e.date>dayISO(b))
+    const dest=n<0?events.length-1:n
+    return `<p class="event-meta">這段時間未標註事件</p><h2>${n<0?'最近一次':'下一次'}的紀錄</h2>
+      <button class="text" data-act="open-event" data-n="${dest}">${markTime(events[dest])}　${esc(events[dest].title)} ↗</button>`
+  }
+  const selected=hits.find(e=>e.date===dayISO(i))||hits[0]
+  const others=hits.filter(e=>e!==selected)
+  let text=showEvent(selected)
+  if(others.length)text+=`<button class="text" data-act="period-events">另外還有 ${others.length} 件宣布或實施的事 ↗</button>`
+  return text
+}
+actions['period-events']=()=>{
+  const c=app.historical,{a,b}=spanOf(c.i,c.scale)
+  detail('這段日子發生的事',eventsWithin(a,b).map(e=>showEvent(e)).join(''))
+}
+// For disputed years draw only ridgelines from the same elevation grid.
+// The background deliberately contains no lake level, release stream or city lights.
+function unfilledLandscape() {
+  const c=$('highland'),d=stage.terrain.shihmen
+  if(!c||!c.clientWidth||!d)return
+  const w=c.width=Math.round(c.clientWidth*1.2),h=c.height=Math.round(c.clientHeight*1.2)
+  const ctx=c.getContext('2d')
+  const fade=ctx.createLinearGradient(0,0,0,h)
+  fade.addColorStop(0,'#071e28');fade.addColorStop(.52,'#0c3741');fade.addColorStop(1,'#061e26')
+  ctx.fillStyle=fade;ctx.fillRect(0,0,w,h)
+  let start=0
+  for(let y=0;y<d.h;y++){
+    start+=d.z[y*d.w]
+    if(y%4)continue
+    ctx.beginPath()
+    let z=start
+    for(let x=0;x<d.w;x++){
+      if(x)z+=d.z[y*d.w+x]
+      const v=x/(d.w-1),height=z*(d.q||1)
+      const vertical=h*(.25+.55*y/d.h-.00025*height)
+      ctx.lineTo(v*w,vertical)
+    }
+    ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath()
+    ctx.fillStyle=fade;ctx.fill()
+    ctx.strokeStyle=y%12?'#79d7cf2e':'#9acccb42';ctx.lineWidth=1;ctx.stroke()
+  }
+}
+function river(){
+  const strip=data.history.strip,end=strip.rows.length-1
+  const links=[['2002','2002-05-13'],['2004','2004-01-07'],['2015','2015-04-08'],['2021','2021-05-21']]
+  mount('river',`<canvas id="highland" aria-hidden="true"></canvas><div class="river-top">
+    <div class="river-clock">
+      <p class="eyebrow">石門 · 真人水帶 <span class="tag">歷史紀錄</span></p>
+      <h1 id="spanDate"></h1>
+      <p class="end-stock" id="stock"></p>
+      <div class="quick-years"><span>四次缺水</span>${links.map(([y,k])=>
+        `<button data-act="river-go" data-date="${k}">${y}</button>`).join('')}</div>
+    </div>
+    <section class="river-event" id="riverEvent"></section>
+   </div>
+   <div class="river-deck">
+     <div class="volume-row" id="historicalNumbers"></div>
+     <div class="band-note"><span>拖動水帶</span><span>點 ● 看抗旱　▲ 看颱洪</span><span>蓄水缺資料就留白</span></div>
+     ${stripControls()}
+     <div class="river-select">
+       <div class="date-pick">
+         <button data-act="river-step" data-dir="-1" aria-label="上一期">−</button>
+         <input id="historyDate" aria-label="跳到指定日" type="date" min="${strip.first}" max="${strip.last}">
+         <button data-act="river-step" data-dir="1" aria-label="下一期">＋</button>
+       </div>
+       <button class="text" data-act="week-results">AI 猜真人 ↓</button>
+     </div>
+   </div>`,
+   `<p>真人放水量包含發電與洪水調節。蓄水是事後重建，不能證明當天的人知道後來會下多少雨。</p>
+    ${catalog('看數字',stripDetail(strip))}
+    ${catalog('每一件事的日期與出處',eventList())}
+    ${historicWeeks()}
+    <div class="next">${pill('換你決定 '+arrow,'start-game',true)}${pill('看 2021 年大旱','go-drought')}</div>`)
+  const view=app.historical={scale:'day',i:0}
+  const pick=$('historyDate'),slider=$('historySlider')
+  const details=$('viewDays').closest('details')
+  const number=x=>Number.isFinite(x)?fmt(x):'—'
+  const paint=i=>{
+    const result=periodData(i,view.scale)
+    const {a,b,partial,rain,inflow,release,stock,capacity}=result
+    const from=dayISO(a),to=dayISO(b)
+    const span=a===b?dated(to):dated(from)+' — '+dated(to).slice(from.slice(0,4)===to.slice(0,4)?5:0)
+    const rate=stock===null?null:stock/capacity
+    $('spanDate').textContent=span
+    $('spanDate').classList.toggle('multi',a!==b)
+    $('stock').innerHTML=stock===null?
+      `<b>${to.startsWith('2026')?'年表還沒公布':'這一年對不上'}</b><small>${gapWhy(to.slice(0,4))}。蓄水留白。</small>`:
+      `<b>${percent(rate)}</b> ${a===b?'日末':'期末'}蓄水率（重建）<small>剩 ${number(stock)} 萬 m³ · ${rate>1?'超過參考容量，保留原值':'有效容量 '+number(capacity)+' 萬 m³'}</small>`
+    $('riverEvent').innerHTML=eventAt(a,b,i)
+    $('historicalNumbers').innerHTML=[
+      ['雨量','mm',rain],['進水','萬 m³',inflow],['放水（推估）','萬 m³',release]
+    ].map(([label,u,v])=>`<div><small>${label} · ${u}</small><b>${number(v)}</b></div>`).join('')+
+      `<small>${partial?'這期尚未完整，只計所列日期':a===b?'當天紀錄':(b-a+1)+' 天合計'}${rain===null||inflow===null?'，缺值不加總':''}</small>`
+    const blocked=stock===null
+    $('stage').classList.toggle('no-level',blocked)
+    if(blocked){
+      stage.opts=null
+      if(!$('highland').dataset.painted){
+        unfilledLandscape()
+        $('highland').dataset.painted='yes'
+      }
+    }
+    else{
+      const daily=strip.rows[b]
+      stage.set({A:world(rate,daily[2],'human',1),rain:clamp(daily[0]/66),dry:clamp(1-rate),
+        camera:{yaw:-.9,pitch:.56,d:6.5,oy:-.12,ox:0}})
+    }
+    $('cursor').style.left=(i/end*100)+'%'
+    slider.value=String(i)
+    slider.setAttribute('aria-valuetext',span)
+    pick.value=dayISO(i)
+    for(const e of $('content').querySelectorAll('[data-act="interval"]'))e.setAttribute('aria-pressed',String(view.scale===e.dataset.k))
+    for(const e of $('content').querySelectorAll('[data-act="river-step"]'))e.disabled=e.dataset.dir==='1'?b===end:a===0
+    if(details.open)$('viewDays').innerHTML=renderedDays(result)
+  }
+  view.move=i=>{
+    view.i=clamp(Math.round(i),0,end)
+    paint(view.i)
+  }
+  slider.oninput=()=>view.move(+slider.value)
+  // A tap near a dot selects the event. A drag keeps continuous daily resolution.
+  let tap=null
+  slider.addEventListener('pointerdown',e=>{tap={x:e.clientX,y:e.clientY}})
+  slider.addEventListener('pointercancel',()=>{tap=null})
+  slider.addEventListener('pointerup',e=>{
+    if(!tap||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)return
+    tap=null
+    const bounds=$('band').getBoundingClientRect()
+    const closest=strip.events.map((entry,n)=>{
+      const date=entry.date.length===7?entry.date+'-15':entry.date
+      const x=dayNumber(date)/end*bounds.width,y=({city:.57,farm:.37,storm:.17})[entry.kind]*bounds.height
+      return {distance:Math.hypot(e.clientX-bounds.x-x,e.clientY-bounds.y-y),n}
+    }).sort((a,b)=>a.distance-b.distance)[0]
+    if(closest.distance<15)currentEvent(closest.n)
+  })
+  pick.onchange=()=>{if(pick.value&&pick.validity.valid)view.move(dayNumber(pick.value));else pick.value=dayISO(view.i)}
+  details.ontoggle=()=>{if(details.open)paint(view.i)}
+  view.move(dayNumber(app.historyStart||'2021-05-21'))
+  delete app.historyStart
+  drawBand()
+}
+window.addEventListener('resize',()=>{if(app.route==='history'){drawBand();unfilledLandscape()}})
+actions['week-results']=()=>{
+  const heading=document.querySelector('.human-weeks h2')
+  heading.tabIndex=-1
+  heading.focus({preventScroll:true})
+  heading.scrollIntoView({block:'start'})
+}

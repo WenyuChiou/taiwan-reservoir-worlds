@@ -17,8 +17,8 @@ from scripts.history_data import strip
 
 WEB = ROOT / "web"
 JS = ("world/scene", "world/flat", "world/stage", "state", "graphs", "pages/choose",
-      "pages/minds", "pages/home", "pages/drought", "pages/four", "picture", "main")
-CSS = ("common", "game", "story", "replay")
+      "pages/minds", "pages/home", "pages/drought", "pages/four", "pages/history", "picture", "main")
+CSS = ("common", "game", "story", "replay", "history")
 
 
 def read(path):

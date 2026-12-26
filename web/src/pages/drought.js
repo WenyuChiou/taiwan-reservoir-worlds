@@ -90,7 +90,7 @@ function drought(){
      ${dateBar('沿著大旱一天一天看')}
      ${chronology()}
    </div>`,
-   `<div class="next">${pill('如果讓四個 AI 來放 '+arrow,'go-rules',true)}${pill('換你決定','start-game')}</div>
+   `<div class="next">${pill('如果讓四個 AI 來放 '+arrow,'go-rules',true)}${pill('拖動真人水帶','go-history')}${pill('換你決定','start-game')}</div>
     ${explanation}
     ${catalog('看數字','<div id="todayReport"></div>'+historicalCharts())}${footnote()}`)
   clockDays(i=>{

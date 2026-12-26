@@ -30,6 +30,9 @@ def compare_ties(page):
 
 def navigation_layout(page):
     """Each label fits its own hit area, even in a scrolling navigation bar."""
+    for selector in ("#nav .brand", "#nav .mode"):
+        fits = page.locator(selector).evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        assert fits, f"Header overlaps the next item at {selector}"
     names = page.locator("#nav nav a").evaluate_all("""links=>links.map(a=>({
       label:a.textContent, width:a.clientWidth, text:a.scrollWidth, height:a.clientHeight
     }))""")
@@ -57,3 +60,68 @@ def mock_and_missing(page):
     page.locator('#stage[data-page="island"]').wait_for()
     missing = "第七天沒有資料" in page.locator(".map-explain").inner_text()
     assert visible and missing, (visible, missing)
+
+
+def river_edges(page):
+    """Check narrow axis labels, unsupported stocks, source precision and flow units."""
+    bar = page.locator("#historySlider")
+    bar.wait_for()
+    layout = page.locator(".yearmarks").evaluate("""node=>[...node.children]
+       .filter(a=>a.offsetWidth).every(a=>a.clientHeight<=node.clientHeight)""")
+    assert layout, "A year label wrapped across the date controls"
+    date = page.locator("#historyDate")
+    stocks = page.locator("#stock")
+    # No fake lake or dry reservoir for a missing year.
+    page.locator('[data-act="river-go"][data-date="2015-04-08"]').click()
+    assert "蓄水留白" in stocks.inner_text()
+    assert not page.locator("#view").is_visible()
+    assert "5 月 5 日暫停" in page.locator("#riverEvent").inner_text()
+    page.locator('[data-act="open-events"]').click()
+    assert page.locator("dialog .event-row").count() == 16
+    assert page.locator("dialog .event-row a[href^='https://']").count() == 22
+    page.locator('dialog button[data-n="5"]').click()
+    assert "2014 年 12 月 決議月份" in page.locator("#riverEvent").inner_text()
+    assert "31 天合計" in page.locator("#historicalNumbers").inner_text()
+    page.locator('button[data-k="day"]').click()
+    date.fill("2020-10-14")
+    assert "另外還有 1 件" in page.locator("#riverEvent").inner_text()
+    page.locator('button[data-act="period-events"]').click()
+    assert "16 日起" in page.locator("#modal").inner_text()
+    page.locator('dialog [data-act="close"]').click()
+    for _ in range(2):
+        bar.press("ArrowRight")
+    assert date.input_value() == "2020-10-16"
+    assert "二期作" in page.locator("#riverEvent").inner_text()
+    date.fill("2024-11-01")
+    event = page.locator("#riverEvent").inner_text()
+    assert "康芮" in event and "2,579 m³/s" in event
+    date.fill("2008-10-08")
+    assert "101%" in stocks.inner_text()
+    bar.press("End")
+    assert date.input_value() == "2026-12-25"
+    page.locator('button[data-k="week"]').click()
+    assert "這期尚未完整" in page.locator("#historicalNumbers").inner_text()
+    bar.press("Home")
+    assert date.input_value() == "2001-01-01"
+    assert "2001.01.01" in page.locator("#spanDate").inner_text()
+
+
+
+def missing_week_page(document):
+    """Use an instrumented sample copy only. Keep the shipped module closed."""
+    match = re.search(r'id="replay">(.+?)</script>', document)
+    data = json.loads(match[1])
+    assert data["info"]["sample"] is True
+    data["history"]["strip"]["rows"][1128][2] = None
+    payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    text = document[:match.start(1)] + payload + document[match.end(1):]
+    assert text.count('type="module"') == 1
+    return text.replace('type="module">', 'type="module">\nwindow.deltaForTest=(a,b)=>operatorDelta(a,b)\n')
+
+
+def incomplete_week(page):
+    """A missing flow cannot give a weekly zero, and rounding follows both numbers."""
+    word = page.locator(".human-weeks").inner_text()
+    assert "七天放水紀錄不完整" in word and "真人（推估）0。" not in word, word[:410]
+    assert page.evaluate("()=>window.deltaForTest(10.04,10.06)") == "少猜了不到 0.05"
+    assert page.evaluate("()=>window.deltaForTest(10.04,10.03)") == "四捨五入到小數一位相同"
