@@ -54,7 +54,7 @@ function home(){
       ${pill('先讓 AI 猜猜你 '+arrow,'start-game',true)}
       <button class="text" data-act="quick">跳過猜測，直接放水 →</button>
     </div>
-    <button class="story-link" data-act="island"><span class="play-mark" aria-hidden="true">▶</span>從頭說給我聽</button>
+    <button class="story-link" data-act="go-tour-1"><span class="play-mark" aria-hidden="true">▶</span>從頭說給我聽</button>
    </div>
    <button class="text skip-flight" data-act="finish" id="skipFlight">略過開場 →</button>`,
     `<div class="next">${pill('重播開場','restart-flight')}${pill('換一種想法 '+arrow,'go-minds')}</div>
@@ -156,7 +156,7 @@ function island(){
       <p>${week.comparison?'● 水庫人員（重建）':'┄ 照規線放水'}　<span>■ 有把關的 AI ${!week.arms.gate?.days[6]?'第七天沒有資料':sample?'示意':''}</span></p>
       <small>空心圓是位置，沒有最新水情。</small>
      </div>
-     ${pill('先讓 AI 猜猜你 '+arrow,'start-game',true)}
+     ${app.tour?pill('看三條線 '+arrow,'turn-next',true):pill('先讓 AI 猜猜你 '+arrow,'start-game',true)}
     </div>`, catalog('看數字',aboutData()+sameWeekFacts()+rows(['水庫','最新水情'],reservoirPoints.map(([id,label])=>
        [label,data.reservoirs.items.find(item=>item.id===id)?.status||'沒有資料'])))+footnote())
   stage.overlay=pillars

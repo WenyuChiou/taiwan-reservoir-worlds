@@ -55,7 +55,13 @@ actions.answer=button=>{
   choose()
   if(g.phase==='slide')$('release').focus({preventScroll:true})
 }
-actions.skip=()=>{resetGame(true);choose();$('release').focus({preventScroll:true})}
+actions.skip=()=>{
+  const n=app.play.amount
+  resetGame(true)
+  app.play.amount=n
+  choose()
+  $('release').focus({preventScroll:true})
+}
 actions.again=()=>{resetGame();choose()}
 function slider(){
   const g=app.play, stored=guess()
@@ -111,7 +117,7 @@ function remaining(n,role){
     <span aria-hidden="true"><i style="width:${clamp(row.end/week.start)*100}%"></i></span></span>`
 }
 function twoLevels(q){
-  return `<div class="rulers"><small>七天沒有進水 · 滿格為起點 ${percent(week.start/week.capacity)} ${badge()}</small>
+  return `<div class="rulers"><small>七天沒有進水 · 滿格為起點 ${gameLevel()} ${waterBadge('（重建）')}</small>
     <div>${remaining(app.play.amount,'you')}${remaining(q.amount,'ai')}</div></div>`
 }
 function openingDrop() {

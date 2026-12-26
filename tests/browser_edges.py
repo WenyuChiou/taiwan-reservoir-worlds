@@ -230,6 +230,14 @@ def actual_origins(page):
     assert '樣本' in page.locator('.mode').inner_text()
 
 
+def audited_ruler(page):
+    """A sample opponent must not change the label for the actual starting stock."""
+    page.locator('[data-act="decide"]').click()
+    ruler = page.locator('.rulers small').first
+    ruler.wait_for()
+    assert "8.4%" in ruler.inner_text() and '重建' in ruler.inner_text(), ruler.inner_text()
+
+
 def reading_sections(page):
     """Toggle the actual data source, inspect recall and navigate with the keyboard."""
     page.locator('#stage[data-page="method"]').wait_for()
@@ -252,3 +260,88 @@ def reading_sections(page):
     assert '沒有任何水利單位參與或背書' in page.locator('#below').inner_text()
     page.locator('.abilities button').first.press("Enter")
     page.locator('nav a[aria-current=page][href="#rules"]').wait_for()
+
+
+def tour_steps(page, capture=None):
+    """Each step must change something before going on. Only hashes may change."""
+    page.locator('button.story-link').click()
+    names = ['island', 'guide', 'before', 'record', 'guideWeek', 'river', 'guideWeek', 'four', 'trial']
+    for index, name in enumerate(names, 1):
+        page.locator(f'#stage[data-tour="{index}"][data-page="{name}"]').wait_for()
+        assert page.url.endswith(f'#tour-{index}')
+        outside = page.locator('#nav button').evaluate_all("""btns=>btns.filter(b=>{
+          const rect=b.getBoundingClientRect()
+          return rect.left<2 || rect.right>innerWidth-2 || rect.width<44 || rect.height<44
+        }).map(b=>b.outerHTML)""")
+        assert outside == [], outside
+        assert page.locator('#stepTask').inner_text().endswith('。')
+        assert page.locator('#below summary', has_text="看數字").count() >= 1
+        page.locator('#nav [data-act=deeper]').press('Enter')
+        assert page.locator('dialog[open] .next button').count() == 2
+        page.keyboard.press('Escape')
+        if index == 1:
+            page.locator('#view').press('ArrowLeft')
+            page.locator('#nav [data-act=step-menu]').click()
+            assert page.locator('dialog [data-act^="go-tour-"]').count() == 9
+            page.keyboard.press('Escape')
+        elif index == 2:
+            page.locator('#monthPick').press('End')
+            assert "12 月底" in page.locator('#monthRead').inner_text()
+        elif index == 3:
+            page.locator('[data-rain="4"]').click()
+            assert "還不能看" in page.locator('#beforeText').inner_text()
+            page.locator('[data-rain="2"]').click()
+            assert "mm" in page.locator('#beforeText').inner_text()
+        elif index == 4:
+            page.locator('[data-act=cue]').nth(7).click()
+            assert page.locator('#stage').get_attribute('data-record-state') == 'locked'
+            assert '2020.09.01' in page.locator('.gate-side').inner_text()
+        elif index in (5, 7):
+            page.locator('[data-act=open-guide-day]').last.click()
+            assert page.locator('#guideDate').inner_text() == ('2020.09.07' if index == 5 else '2021.05.31')
+            if 'AI 樣本' in page.locator('.tour-mode').inner_text() and index == 5:
+                assert '？ 示意' in page.locator('#dailyGuide').inner_text()
+        elif index == 6:
+            page.locator('[data-act=river-go][data-date="2015-04-08"]').click()
+            assert "2015" in page.locator('#spanDate').inner_text()
+        elif index == 8:
+            page.locator('#calendar').press('End')
+            assert '2021.07.05' in page.locator('#focusDay').inner_text()
+        elif index == 9:
+            page.locator('#trial').press('ArrowRight')
+            assert page.locator('#trialValue').inner_text() == '121'
+        if capture:
+            page.evaluate('()=>window.scrollTo(0,0)')
+            page.wait_for_timeout(180)
+            capture('story-' + str(index))
+        page.locator('#nav [data-act=turn-next]').press('Enter')
+    page.locator('#stage[data-page=quiz]').wait_for()
+    for _ in range(3):
+        page.locator('[data-act=answer]').first.press('Enter')
+    assert page.locator('#release').input_value() == '121'
+    assert page.url.endswith('#choose')
+    assert not page.locator('#stage').get_attribute('data-tour')
+
+
+def tour_return(page, modal_first=False):
+    """A previous result cannot override this trial, even after a skipped quiz."""
+    page.locator('#stage[data-page=trial]').wait_for()
+    for via_modal in (modal_first, not modal_first):
+        page.locator('#trial').press('End' if via_modal else 'Home')
+        expected = '400' if via_modal else '0'
+        if via_modal:
+            page.locator('#nav [data-act=deeper]').click()
+            page.locator('dialog .next button').last.click()
+        else:
+            page.locator('#nav [data-act=turn-next]').press('Enter')
+        page.locator('#stage[data-page=quiz]').wait_for()
+        page.locator('[data-act=skip]').click()
+        release = page.locator('#release')
+        assert release.input_value() == expected, (via_modal, release.input_value(), expected)
+        page.locator('[data-act=decide]').click()
+        page.locator('#stage[data-page=result]').wait_for(timeout=9000)
+        page.locator('#nav .brand').click()
+        page.locator('.story-link').click()
+        page.locator('[data-act=step-menu]').click()
+        page.locator('dialog [data-act=go-tour-9]').click()
+        page.locator('#stage[data-page=trial]').wait_for()

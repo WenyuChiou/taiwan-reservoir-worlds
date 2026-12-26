@@ -1,0 +1,105 @@
+/* The narrow blue line records progress without displacing the controls. */
+#stage[data-tour] #nav{gap:15px;align-items:center;display:flex;flex-wrap:nowrap;text-shadow:0 2px 6px var(--deep)}
+[data-tour] #nav button{flex:none;line-height:1.35}
+[data-tour] .escape{font:500 28px/1 system-ui;border:1px solid var(--border);border-radius:50%}
+[data-tour] .step-menu{font-size:15px;text-align:left}
+.step-menu b span,.tour-mode{font-size:13px;color:var(--muted)}
+.step-menu b .tour-name{font:inherit;color:inherit}
+.step-menu .stepline{display:flex;gap:2px;margin-top:6px}
+.stepline i{height:3px;flex:1;background:#7ebbb74f;border-radius:1px}
+.stepline .read{background:var(--aqua)}
+#stepTask{flex:1;text-wrap:balance;line-height:1.45;padding-left:1vw;font-size:clamp(15px,1.3vw,21px)}
+.tour-mode{flex:none;color:var(--lilac)}
+[data-tour] #nav [data-act=deeper]{color:var(--aqua);font-size:15px}
+[data-tour] #nav [data-act=turn-back]{font-size:21px;border-radius:50%;background:#08242aab}
+[data-tour] .continue{border-radius:26px;background:var(--cream);color:var(--page);padding:0 1.24em}
+[data-tour] .continue:hover{background:var(--aqua)}
+[data-tour] .stair{display:flex;justify-content:center;padding:12px 0}
+[data-tour] .guide-lead{font-size:clamp(17px,1.45vw,22px);margin-top:16px;max-width:21em;text-wrap:pretty}
+.chapter-menu [aria-current=step] strong{color:var(--aqua)}
+[data-tour] [data-act=choose-record]{display:none}
+[data-tour] .land.unknown{visibility:hidden}
+[data-page=guide] .question{max-width:40%}
+.guide-curve{width:min(42vw,514px);margin:auto 0 52px auto;position:absolute;right:var(--pad);top:52%;transform:translateY(-50%);padding:23px 27px;border:1px solid var(--border);border-radius:21px;background:linear-gradient(140deg,#0e3940ed,#061d25f0);box-shadow:0 24px 90px #031a1a59}
+.guide-curve>div{display:flex;align-items:baseline;justify-content:space-between}
+#monthRead{font-size:24px}
+.guide-curve>svg{display:block;width:100%;cursor:crosshair}
+.guide-curve>small,.guide-months{color:var(--muted);font-size:14px}
+#curveLabels{display:flex;justify-content:space-between;font-size:15px;margin-top:16px;border-top:1px solid var(--border);padding-top:10px}
+#curveLabels span:first-child{color:var(--aqua)}
+#curveLabels span:last-child{color:var(--lilac)}
+#curveLabels b{display:block;font-size:20px}
+#farmRatio{font-size:17px;margin-top:12px;font-weight:bold}
+.weeklist{display:flex;gap:6px;padding:4px;background:#071f29da;border-radius:42px;border:1px solid var(--border);flex:none}
+.weeklist button{border-radius:40px;padding:4px 14px}
+.weeklist button[aria-pressed=true]{background:var(--aqua);color:var(--deep)}
+.weeklist button:hover{box-shadow:inset 0 0 0 1px var(--blue)}
+#beforeText strong,#dailyGuide b{font-size:clamp(28px,3.7vw,62px);line-height:1.24}
+#beforeText p{margin:6px 0;font-size:18px;text-wrap:pretty}
+#dailyGuide{display:flex;align-items:baseline;gap:clamp(25px,4vw,94px)}
+#dailyGuide span{font-size:16px}
+#dailyGuide b{display:block}
+#dailyGuide .human{color:var(--blue)}
+#dailyGuide .ai{color:var(--lilac)}
+#trialValue{font-weight:900;font-size:clamp(38px,4.7vw,74px);line-height:1.25;color:var(--gold)}
+#sevenLater{font-size:clamp(17px,1.65vw,28px)}
+.guide-trial .release-control{flex:1;max-width:44%}
+@media(max-width:1030px){
+  #stage[data-tour] #nav{gap:10px}
+  #stepTask{font-size:15px}
+  .weeklist button{padding:4px 10px}
+  .guide-curve{padding:17px 19px}
+  .guide-trial,.guide-time,.guide-past{flex-wrap:wrap;gap:12px}
+  .guide-trial .release-control{max-width:55%;min-width:300px}
+}
+@media(max-width:850px){
+  #stage[data-tour] #nav{gap:6px}
+  #stepTask{padding-left:0;font-size:14px;position:absolute;left:0;top:49px}
+  .step-menu{margin-right:auto}
+  [data-tour] #content{padding-top:106px}
+  [data-tour] .continue{padding:0 .75em}
+  [data-tour] .guide-lead{font-size:16px;margin-top:9px}
+  #stage[data-tour][data-page=four] #content{padding-top:96px}
+  .guide-curve{width:46vw}
+  [data-page=guide] .question{max-width:45%}
+}
+@media(max-width:640px){
+  #stage[data-tour] #nav{gap:3px}
+  [data-tour] .step-menu{font-size:14px}
+  .step-menu b .tour-name{display:none}
+  [data-tour] .step-menu{margin-right:auto;margin-left:6px}
+  [data-tour] .step-menu:focus-visible{outline-offset:0}
+  [data-tour] #nav [data-act=deeper]{font-size:14px}
+  #stepTask{padding:0;top:52px;right:68px;line-height:1.37}
+  .tour-mode{position:absolute;right:0;top:51px}
+  #stage[data-tour] #content{padding-top:108px}
+  .guide-curve{inset:auto var(--pad) 47px;width:auto;transform:none;margin:0;padding:12px 15px}
+  [data-page=guide] .question{max-width:100%}
+  [data-page=guide] h1 br,[data-page=guideWeek] h1 br{display:none}
+  .guide-curve>svg{max-height:142px}
+  .guide-curve>small,.guide-months{font-size:13px}
+  #monthRead{font-size:18px}
+  #curveLabels{margin-top:6px;padding-top:6px}
+  #curveLabels b{font-size:18px}
+  #farmRatio{margin-top:9px;font-size:16px}
+  .guide-past,.guide-trial,.guide-time{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  .weeklist{width:100%;gap:2px;padding:3px}
+  .weeklist button{padding:0;flex:1;font-size:15px}
+  #dailyGuide{justify-content:space-between;gap:9px}
+  #dailyGuide span{font-size:14px}
+  #dailyGuide b{font-size:28px}
+  .guide-trial .release-control{min-width:0;max-width:none}
+  #stage[data-tour][data-page=four] .land{top:202px}
+}
+@media(max-width:380px){
+  [data-tour] .step-menu{font-size:13px;white-space:nowrap}
+  #stage[data-tour] #nav{gap:1px}
+  [data-tour] #nav .continue{font-size:14px;padding:0 .53em}
+  [data-tour] .escape{border:none;font-size:26px}
+  [data-tour] .guide-time .weeklist{background:none;border:none;padding:0;gap:0;flex-wrap:wrap;border-radius:0}
+  .guide-time .weeklist button{flex:1 0 25%;border-radius:0}
+  [data-tour] .weeklist button{font-size:14px}
+  [data-tour] #nav .step-menu{margin-left:0}
+  [data-tour] .step-menu b span{display:none}
+  .guide-time .weeklist button[aria-pressed=true]{border-radius:8px}
+}

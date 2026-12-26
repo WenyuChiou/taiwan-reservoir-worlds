@@ -15,10 +15,10 @@ function chapters(){
 actions.chapters=chapters
 function route() {
   const key=location.hash.slice(1)
-  return Object.hasOwn(pages,key)?key:'world'
+  return Object.hasOwn(pages,key)||/^tour-[1-9]$/.test(key)?key:'world'
 }
 function navigate(key){
-  if(!Object.hasOwn(pages,key))return
+  if(!Object.hasOwn(pages,key)&&!/^tour-[1-9]$/.test(key))return
   if($('modal').open)$('modal').close()
   if(location.hash==='#'+key)render()
   else location.hash=key
@@ -26,7 +26,14 @@ function navigate(key){
 function render(){
   if($('modal').open)$('modal').close()
   chartData.clear()
-  app.route=route()
+  const key=route()
+  app.tour=key.startsWith('tour-')?Number(key.slice(-1)):0
+  app.route=app.tour?journey[app.tour-1][0]:key
+  if(app.tour){
+    document.title=journey[app.tour-1][1]+'｜九步故事｜台灣水庫平行世界'
+    tour(app.tour)
+    return
+  }
   document.title=pages[app.route][0]+'｜台灣水庫平行世界'
   pages[app.route][1]()
 }
@@ -38,12 +45,14 @@ function mount(name,html,extra=''){
   delete root.dataset.beat
   delete root.dataset.recordState
   root.classList.remove('compared','no-level')
-  $('nav').innerHTML=`<button type="button" class="brand" data-act="go-world">${logo}台灣水庫平行世界</button>
+  if(app.tour)root.dataset.tour=app.tour
+  else delete root.dataset.tour
+  $('nav').innerHTML=app.tour?storyBar(app.tour):`<button type="button" class="brand" data-act="go-world">${logo}台灣水庫平行世界</button>
     <nav aria-label="主要頁面">${Object.entries(pages).map(([key,[title]])=>`<a href="#${key}" ${key===app.route?'aria-current="page"':''}>${title}</a>`).join('')}</nav>
     <button class="chapter-btn" data-act="chapters" aria-haspopup="dialog" aria-label="所有章節"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H22M2 12H22M2 19H16" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     <span class="mode">${sample?'樣本體驗 · 無即時 AI':week.rule_verified?'已封存 · 離線重播':'重播 · 規線待核對'}</span>`
   const nav=$('nav').querySelector('nav')
-  const current=nav.querySelector('[aria-current]')
+  const current=nav?.querySelector('[aria-current]')
   if(current&&nav.scrollWidth>nav.clientWidth){
     // Reserve enough room after the last section to align a full leading label.
     const origin=nav.getBoundingClientRect().left
@@ -55,7 +64,7 @@ function mount(name,html,extra=''){
     nav.scrollLeft=left
   }
   $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">平面示意圖 · 湖形與燈火為示意</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
-  $('below').innerHTML=extra
+  $('below').innerHTML=extra+(app.tour?'<p class="stair">'+pill(app.tour===9?'開始遊戲 '+arrow:'故事下一步 '+arrow,'turn-next',true)+'</p>':'')
   $('caveat').textContent='用過去的資料重播，AI 可能已看過部分答案。這個例子無法證明 AI 能預測真人。'
   window.scrollTo(0,0)
   $('content').focus({preventScroll:true})
