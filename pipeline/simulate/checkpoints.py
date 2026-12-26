@@ -61,13 +61,17 @@ def parse(row):
                 or not p.issue or p.capacity is None):
             raise MissingSource("Capacity reference with an invented date or stock")
         return p
-    if p.kind not in ("difference", "weekly", "dated", "timed") or not p.day or not p.volume or p.volume < 0:
+    if p.kind not in ("difference", "weekly", "dated", "timed", "approximate") or not p.day or not p.volume or p.volume < 0:
         raise MissingSource("Missing or invalid reference")
     if p.kind == "timed":
         if (not p.clock or p.clock.tzinfo is not None or not p.publication
                 or p.publication.utcoffset() != timedelta(hours=8)
                 or p.publication < p.observed):
             raise MissingSource("Invalid observation or publication time")
+    elif p.kind == "approximate":
+        if (p.clock or not p.publication or p.publication.date() != p.day
+                or p.publication.utcoffset() != timedelta(hours=8) or p.rate is None):
+            raise MissingSource("Expected an approximate value published on that day")
     elif p.publication or p.clock:
         raise MissingSource("Unverified within-day timestamp")
     if p.rate is not None and not 0 <= p.rate <= 100:
@@ -118,6 +122,10 @@ def check(point, row):
     if point.kind == "weekly" and HALF_TENTH < point.rate < 100:
         a, b = point.interval()
         compatible = a <= row.capacity <= b
+    if point.kind in ("timed", "approximate") and point.rate is not None:
+        # Reports expressed in whole units or to the nearest 0.01 hundred million.
+        half = 50 if point.kind == "approximate" else Fraction(1, 2)
+        compatible = abs(100 * v - point.rate * row.capacity) <= 100 * half + HALF_TENTH * row.capacity
     if point.capacity is not None:
         compatible = compatible is not False and row.capacity == point.capacity
     return dict(day=str(day.day), time=str(point.clock) if point.clock else None,

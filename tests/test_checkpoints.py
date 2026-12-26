@@ -21,11 +21,12 @@ class CrossChecks(unittest.TestCase):
             cls.rows = list(csv.DictReader(f))
 
     def test_sources_and_independent_same_day_references(self):
-        self.assertEqual(len({p.digest for p in self.points}), 60)
+        self.assertEqual(len({p.digest for p in self.points}), 62)
         self.assertEqual(sum(p.kind == "weekly" for p in self.points), 50)
         timed = [p for p in self.points if p.kind == "timed"]
         self.assertEqual([(p.observed.isoformat(), p.volume) for p in timed],
-                         [("2021-05-24T14:00:00+08:00", 1722), ("2021-05-24T17:00:00+08:00", 1803)])
+                         [("2021-05-24T14:00:00+08:00", 1722), ("2021-05-24T17:00:00+08:00", 1803),
+                          ("2025-03-06T10:00:00+08:00", 17285)])
         self.assertTrue(all(p.observed is None for p in self.points if p.kind != "timed"))
         self.assertEqual(timed[1].publication.isoformat(), "2021-05-25T07:44:00+08:00")
         self.assertEqual(len([p for p in self.points if p.kind == "pool"]), 3)
@@ -57,6 +58,14 @@ class CrossChecks(unittest.TestCase):
             with self.assertRaises(MissingSource):
                 read(provenance=f)
 
+    def test_approximate_report_preserves_unknown_observation_hour(self):
+        point = next(p for p in self.points if p.kind == "approximate")
+        self.assertIsNone(point.observed)
+        self.assertEqual(point.publication.isoformat(), "2025-10-22T16:42:33+08:00")
+        row = Closure(Observation(point.day, 100, 0, 150), F(19400), F(19350), F(20526))
+        self.assertTrue(check(point, row)["ok"])
+        self.assertFalse(check(point, replace(row, capacity=F(20100)))["ok"])
+
     def test_tampering(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "observations.csv"
@@ -84,7 +93,7 @@ class CrossChecks(unittest.TestCase):
         self.assertEqual((summary["low"], summary["high"], summary["min_error"]), (1590, 1800, 0))
         self.assertNotEqual(float(row.closing), summary["observed"])
         for volume, edge in [(1500, 1650), (5000, 5300)]:
-            sample = replace(p, volume=F(volume))
+            sample = replace(p, volume=F(volume), rate=None)
             sample_day = replace(row, opening=F(edge + 60))
             self.assertTrue(check(sample, sample_day)["ok"])
             self.assertFalse(check(sample, replace(sample_day, opening=sample_day.opening + F(".001")))["ok"])
