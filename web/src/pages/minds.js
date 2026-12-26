@@ -82,7 +82,7 @@ function minds(){
     ${catalog('看數字',sameWeekFacts()+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
       const n=lookup[i].amount,suffix=sample?' 樣本':''
       return [m.name_zh+' · AI 演的',fmt(n)+suffix,Number.isFinite(n)?fmt(weekLine(n,true)[6].end)+suffix:'無回答']
-    })))}${catalog('為什麼有這種想法',details)}${footnote()}`)
+    })))}${catalog('為什麼有這種想法',details)}${footnote('week')}`)
   actions.theory=()=>detail('為什麼有這種想法',details)
   const controls=[...document.querySelectorAll('.mind')]
   const player=app.play?.phase==='result'?app.play.amount:null
@@ -154,7 +154,7 @@ function minds(){
     $('marks').innerHTML=paired?'<div class="divider"></div>':''
     $('mindValleys').innerHTML=valid?`
       <div class="mind-shores">${paired?shore(name,anchor,role):''}${shore(m.name_zh,amount,'ai')}</div>
-      <small>${listen?'每天放水量（萬 m³）':'AI 演的 · 每天放水量（萬 m³）'}</small>`:''
+      <small>AI 演的 · 萬 m³／天 · 七天沒進水的試算</small>`:''
     say([listen?summary+'，'+voices.textContent:m.name_zh+'，'+$('mindVoice').textContent,
       $('mindEffect').textContent,$('mindValleys').textContent].join('，'))
     const button=controls[index], icon=button.querySelector('svg')

@@ -314,6 +314,7 @@ def reduced(browser, document, width, phone, dest, capture=False):
         value = adjust(page)
         edge.audited_ruler(page)
         here(page, "result")
+        edge.weekly_note(page)
         if snap:
             snap("result")
         edge.one_change(page)
@@ -328,7 +329,11 @@ def reduced(browser, document, width, phone, dest, capture=False):
             if snap and route != "world":
                 snap(route)
             if route == "history":
+                edge.read_history(page)
                 edge.river_edges(page)
+            if route == "rules":
+                edge.four_demo(page)
+                compare_dry_dates(page)
             if route == "log":
                 edge.transcript(page)
                 visit(page, "island")
@@ -458,6 +463,7 @@ def gallery_run(browser, document, dest, width):
         snap("slide")
         edge.audited_ruler(page)
         here(page, "result")
+        edge.weekly_note(page)
         snap("result")
         save_result(page, dest / "card.png", value, "101", snap)
         edge.one_change(page, snap)
@@ -575,6 +581,32 @@ def contingency_views(browser, document, folder, width):
                 page.locator("details", has_text="哪些決定缺了").last.evaluate(
                     "el=>el.scrollIntoView({block:'start',behavior:'instant'})")
             gallery(page, folder)("example-" + test.__name__, test != edge.budget_rules)
+
+
+def compare_dry_dates(page):
+    """Check the same arithmetic on synthetic records, outside the page's stored replay."""
+    code = page.locator('script[type=module]').text_content()
+    group = code[code.index("function incompleteArms("):code.index("function quartetLabels(")]
+    outcomes = page.evaluate("""() => {
+      const sample=false, dated=date=>date, arms=['A','B','C','D'].map(k=>[k,k])
+      const policy={arms:{}}
+      for(const [key] of arms)policy.arms[key]={days:[{date:'day1',capacity:100,end:.3}]}
+      """ + group + """
+      const question=comparisonQuestion(), wet=summaryArms()
+      policy.arms.B.days[0].end=0
+      policy.arms.D.days[0].end=0
+      const tie=summaryArms()
+      policy.arms.A.stopped='day2'
+      const stopped=summaryArms(), partial=comparisonQuestion()
+      policy.arms.A.days=[]
+      return [wet, tie, stopped, summaryArms(), question, partial]
+    }""")
+    wet, tie, stopped, absent, question, partial = outcomes
+    assert '沒有' in wet and '見底' in wet and '幾乎沒差' in wet, wet
+    assert 'B、D' in tie and 'day1' in tie and '幾乎沒差' in tie, tie
+    assert '停在半路' in stopped and 'day1' in stopped and '先用完' not in stopped, stopped
+    assert '沒有共同' in absent and 'day1' not in absent, absent
+    assert '見底' in question and '比到哪裡' in partial
 
 
 def fixtures(browser, document):

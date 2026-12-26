@@ -84,9 +84,10 @@ function sameWeekFacts() {
     ${week.comparison?`<p>這是${link('前一天下午五點記下的水量','https://news.ebc.net.tw/news/living/262394')}。到午夜還有七小時，沒有整段的進出水紀錄，就不往前推算。真人水帶從後來的年末數字倒算，5 月 24 日結束時還有 ${fmt(data.history.strip.rows[dayNumber('2021-05-24')][3])} 萬 m³（重建），按 ${fmt(historicalCapacity('2021-05-24'))} 萬 m³ 計算蓄水率。同一天的兩個數字，讀取時間與算法都不同。</p>`:''}
     <p>1 萬 m³ 是一千萬公升。以每人每天 282 公升換算，約是 3.5 萬人用一天的水。${link('水利署的統計說明','https://www.wra.gov.tw/News_Content.aspx?n=2868&s=6999')}</p>`
 }
-function fallbackNote(){
-  return week.comparison?'真人是官網每日放水量的七日平均（推估）。':'這份遊戲示範省略了真人對照。日表仍可到「真人水帶」查閱。'
-}
-function footnote(){
-  return `<p class="limits">${sample?'AI 的數字與說明來自離線樣本，沒有問模型。':'只重播事先存好的回答。'}${fallbackNote()}${week.rule_note?esc(week.rule_note)+'。':''}</p>`
+const noOperators='這份示範省略了真人對照。日表仍可到「真人水帶」查閱。'
+function footnote(scale=''){
+  const note=scale==='week'?(week.comparison?
+    '水庫人員的放水量取 5 月 25 日至 31 日的七日平均（推估）。':noOperators):
+    scale==='day'?'真人放水採用當天的放水量（推估），包含發電和洪水調節。':''
+  return `<p class="limits">${sample?'AI 的數字與說明來自離線樣本，沒有問模型。':'只重播事先存好的回答。'}${note}${week.rule_note?esc(week.rule_note)+'。':''}</p>`
 }

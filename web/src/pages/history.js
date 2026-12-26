@@ -317,7 +317,7 @@ function river(){
        <button class="text" data-act="week-results">AI 猜水庫人員 ↓</button>
      </div>
    </div>`,
-   `<p>真人放水量包含發電與洪水調節。蓄水是事後重建，不能證明當天的人知道後來會下多少雨。</p>
+   `<p>每天的蓄水是用官方進出水重建的。資料對不上的日子，蓄水留白。真人放水量包含發電與洪水調節。</p>
     ${catalog('看數字',stripDetail(strip))}
     ${catalog('每一件事的日期與出處',eventList())}
     ${historicWeeks()}

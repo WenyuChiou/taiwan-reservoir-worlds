@@ -163,7 +163,7 @@ function guideWeek(historic){
       <div id="dailyGuide" aria-live="polite"></div>
       <div class="weeklist" role="group" aria-label="選一天">${seven.map((_,n)=>
         `<button data-act="open-guide-day" data-index="${n}" aria-label="${dayISO(start+n)}">${Number(dayISO(start+n).slice(-2))}</button>`).join('')}</div>
-    </div>`,`<p>${intro}</p>${catalog('看數字',`<p>水量以萬 m³ 計。${dateSource()}。${historic?'':badge()}</p>`+rows(headers,facts))}`+footnote())
+    </div>`,`<p>${intro}</p>${catalog('看數字',`<p>水量以萬 m³ 計。${dateSource()}。${historic?'':badge()}</p>`+rows(headers,facts))}`+footnote('day'))
   const controls=[...document.querySelectorAll('[data-act="open-guide-day"]')]
   actions['open-guide-day']=el=>{
     const i=Number(el.dataset.index)

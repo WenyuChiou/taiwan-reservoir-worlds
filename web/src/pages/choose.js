@@ -65,7 +65,7 @@ function askOne(i){
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
 function gameNotes(){
-  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。猜測與你選的數字相差 15 萬 m³ 以內，這個遊戲就稱為猜中。</p>`)+footnote()
+  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。猜測與你選的數字相差 15 萬 m³ 以內，這個遊戲就稱為猜中。</p>`)+footnote('week')
 }
 actions.answer=button=>{
   const g=app.play
@@ -156,9 +156,9 @@ function openingDrop() {
   const showPeople=old&&Number.isFinite(old.release)
   const left=lineWorld(weekLine(g.amount,true),'you')
   const right=valid?lineWorld(weekLine(q.amount,true),'ai'):null
-  const human=showPeople?spoken('<span class="who">● 當年的水庫人員</span>',old.release,'human','<span class="source">推估</span>'):'<span class="gap">示範版省略真人對照。</span>'
+  const human=showPeople?spoken('<span class="who">● 水庫人員七日平均</span>',old.release,'human','<span class="source">推估</span>'):'<span class="gap">示範版省略真人對照。</span>'
   const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('<span class="who">■ AI 猜水庫人員</span>',peopleGuess.amount,'ai',badge()):''
-  mount('reveal',`<div class="question"><p class="eyebrow">5 月 25 日 · 每天放水量 <span>萬 m³</span></p>
+  mount('reveal',`<div class="question"><p class="eyebrow">5/25–31 · 每天放水量 <span>萬 m³</span></p>
     <h1 id="revealTitle">這是你的決定。</h1></div>
     <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(q,g):''}</div>
     <div class="horizon" id="waterlines">
@@ -226,7 +226,7 @@ function amountRows() {
 }
 function bars(list, max=400){
   const limit=Math.max(max,...list.map(x=>x[1]))
-  return `<ol class="bars">${list.map(([label,n,role,tag],i)=>`<li class="${role}"><span>${esc(label)}</span>
+  return `<ol class="bars">${list.map(([label,n,role,tag],i)=>`<li class="${role}"><span>${role==='human'?'水庫人員七日平均':esc(label)}</span>
     <div><i style="width:${n*100/limit}%;--delay:${i*.11}s"></i></div>
     <b>${fmt(n)} ${tag}</b></li>`).join('')}</ol>`
 }
@@ -244,7 +244,7 @@ function outcome(){
   const secondary=suggest?'<button class="text" data-act="film">看這七天 ↗</button>':
     valid?'<button class="text" data-act="counter">只改一題 ↔</button>':'<button class="text" data-act="again">再選一次</button>'
   mount('result',`<div class="question">
-    <p class="eyebrow">${valid?'AI 猜你':'換你決定'} <span>萬 m³／天</span> ${badge()}</p>
+    <p class="eyebrow">${valid?'AI 猜你':'換你決定'} <span>5/25–31 · 萬 m³／天</span> ${badge()}</p>
     <h1>${title}</h1>${reason}${valid?recap(g):''}</div>
     ${valid?`<div class="result-view"><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>${twoLevels(q)}</div>`:''}
     <div class="console summary">

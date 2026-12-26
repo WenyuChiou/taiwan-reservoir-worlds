@@ -279,7 +279,7 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 .twin-names>span{width:48%;font-size:clamp(16px,1.6vw,24px)}
 .divider{position:absolute;left:50%;top:0;height:100%;width:1px;background:linear-gradient(transparent,#fff9 45%,transparent)}
 .bars{list-style:none;padding:0;margin:4px 0 10px}
-.bars li{display:grid;grid-template-columns:8.8em 1fr 7.8em;align-items:center;font-weight:650;font-size:17px;gap:16px;min-height:32px}
+.bars li{display:grid;grid-template-columns:9.7em 1fr 7.8em;align-items:center;font-weight:650;font-size:17px;gap:16px;min-height:32px}
 .bars li>div{height:8px;border-radius:12px;background:#eafcfc24}
 .bars i{display:block;height:100%;border-radius:12px;background:var(--ink);transform-origin:left;animation:grow-line .75s var(--delay) both}
 .bars li>span::before{content:"◆";color:var(--ink);font-size:.84em;margin-right:.5em}
@@ -372,7 +372,7 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 }
 [data-page=minds] .shade{background:linear-gradient(#02161fee,transparent 51%,#02141a99 68%,var(--page) 96%),linear-gradient(90deg,#06171dbf,transparent 65%)}
 @media(max-width:1020px){
-  .bars li{grid-template-columns:8.8em 1fr 6.4em;gap:10px;font-size:16px}
+  .bars li{grid-template-columns:9.7em 1fr 6.4em;gap:10px;font-size:16px}
   [data-page=slide] .console{display:grid;grid-template-columns:1fr auto}
   .release-control{grid-column:1/-1;width:100%}
   .mind-reference{max-width:222px}
@@ -412,7 +412,7 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
   .result-view .twin-names{padding:42px 0 64px}
   .stack .actions .text{font-size:14px}
   [data-page=result] .console{padding-bottom:34px}
-  .bars li{grid-template-columns:8.8em 1fr 6.5em;font-size:14px;min-height:26px;gap:7px}
+  .bars li{grid-template-columns:9.7em 1fr 6.5em;font-size:14px;min-height:26px;gap:7px}
   .stack .primary,#filmDone .primary{width:100%}
   .twin-names{top:44%}
   .twin-names>span{font-size:15px}
@@ -2194,11 +2194,12 @@ function sameWeekFacts() {
     ${week.comparison?`<p>這是${link('前一天下午五點記下的水量','https://news.ebc.net.tw/news/living/262394')}。到午夜還有七小時，沒有整段的進出水紀錄，就不往前推算。真人水帶從後來的年末數字倒算，5 月 24 日結束時還有 ${fmt(data.history.strip.rows[dayNumber('2021-05-24')][3])} 萬 m³（重建），按 ${fmt(historicalCapacity('2021-05-24'))} 萬 m³ 計算蓄水率。同一天的兩個數字，讀取時間與算法都不同。</p>`:''}
     <p>1 萬 m³ 是一千萬公升。以每人每天 282 公升換算，約是 3.5 萬人用一天的水。${link('水利署的統計說明','https://www.wra.gov.tw/News_Content.aspx?n=2868&s=6999')}</p>`
 }
-function fallbackNote(){
-  return week.comparison?'真人是官網每日放水量的七日平均（推估）。':'這份遊戲示範省略了真人對照。日表仍可到「真人水帶」查閱。'
-}
-function footnote(){
-  return `<p class="limits">${sample?'AI 的數字與說明來自離線樣本，沒有問模型。':'只重播事先存好的回答。'}${fallbackNote()}${week.rule_note?esc(week.rule_note)+'。':''}</p>`
+const noOperators='這份示範省略了真人對照。日表仍可到「真人水帶」查閱。'
+function footnote(scale=''){
+  const note=scale==='week'?(week.comparison?
+    '水庫人員的放水量取 5 月 25 日至 31 日的七日平均（推估）。':noOperators):
+    scale==='day'?'真人放水採用當天的放水量（推估），包含發電和洪水調節。':''
+  return `<p class="limits">${sample?'AI 的數字與說明來自離線樣本，沒有問模型。':'只重播事先存好的回答。'}${note}${week.rule_note?esc(week.rule_note)+'。':''}</p>`
 }
 
 // Hand-drawn charts are an optional second layer. They also work without a canvas.
@@ -2414,7 +2415,7 @@ function askOne(i){
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
 function gameNotes(){
-  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。猜測與你選的數字相差 15 萬 m³ 以內，這個遊戲就稱為猜中。</p>`)+footnote()
+  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。猜測與你選的數字相差 15 萬 m³ 以內，這個遊戲就稱為猜中。</p>`)+footnote('week')
 }
 actions.answer=button=>{
   const g=app.play
@@ -2505,9 +2506,9 @@ function openingDrop() {
   const showPeople=old&&Number.isFinite(old.release)
   const left=lineWorld(weekLine(g.amount,true),'you')
   const right=valid?lineWorld(weekLine(q.amount,true),'ai'):null
-  const human=showPeople?spoken('<span class="who">● 當年的水庫人員</span>',old.release,'human','<span class="source">推估</span>'):'<span class="gap">示範版省略真人對照。</span>'
+  const human=showPeople?spoken('<span class="who">● 水庫人員七日平均</span>',old.release,'human','<span class="source">推估</span>'):'<span class="gap">示範版省略真人對照。</span>'
   const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('<span class="who">■ AI 猜水庫人員</span>',peopleGuess.amount,'ai',badge()):''
-  mount('reveal',`<div class="question"><p class="eyebrow">5 月 25 日 · 每天放水量 <span>萬 m³</span></p>
+  mount('reveal',`<div class="question"><p class="eyebrow">5/25–31 · 每天放水量 <span>萬 m³</span></p>
     <h1 id="revealTitle">這是你的決定。</h1></div>
     <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(q,g):''}</div>
     <div class="horizon" id="waterlines">
@@ -2575,7 +2576,7 @@ function amountRows() {
 }
 function bars(list, max=400){
   const limit=Math.max(max,...list.map(x=>x[1]))
-  return `<ol class="bars">${list.map(([label,n,role,tag],i)=>`<li class="${role}"><span>${esc(label)}</span>
+  return `<ol class="bars">${list.map(([label,n,role,tag],i)=>`<li class="${role}"><span>${role==='human'?'水庫人員七日平均':esc(label)}</span>
     <div><i style="width:${n*100/limit}%;--delay:${i*.11}s"></i></div>
     <b>${fmt(n)} ${tag}</b></li>`).join('')}</ol>`
 }
@@ -2593,7 +2594,7 @@ function outcome(){
   const secondary=suggest?'<button class="text" data-act="film">看這七天 ↗</button>':
     valid?'<button class="text" data-act="counter">只改一題 ↔</button>':'<button class="text" data-act="again">再選一次</button>'
   mount('result',`<div class="question">
-    <p class="eyebrow">${valid?'AI 猜你':'換你決定'} <span>萬 m³／天</span> ${badge()}</p>
+    <p class="eyebrow">${valid?'AI 猜你':'換你決定'} <span>5/25–31 · 萬 m³／天</span> ${badge()}</p>
     <h1>${title}</h1>${reason}${valid?recap(g):''}</div>
     ${valid?`<div class="result-view"><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>${twoLevels(q)}</div>`:''}
     <div class="console summary">
@@ -2835,7 +2836,7 @@ function minds(){
     ${catalog('看數字',sameWeekFacts()+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
       const n=lookup[i].amount,suffix=sample?' 樣本':''
       return [m.name_zh+' · AI 演的',fmt(n)+suffix,Number.isFinite(n)?fmt(weekLine(n,true)[6].end)+suffix:'無回答']
-    })))}${catalog('為什麼有這種想法',details)}${footnote()}`)
+    })))}${catalog('為什麼有這種想法',details)}${footnote('week')}`)
   actions.theory=()=>detail('為什麼有這種想法',details)
   const controls=[...document.querySelectorAll('.mind')]
   const player=app.play?.phase==='result'?app.play.amount:null
@@ -2907,7 +2908,7 @@ function minds(){
     $('marks').innerHTML=paired?'<div class="divider"></div>':''
     $('mindValleys').innerHTML=valid?`
       <div class="mind-shores">${paired?shore(name,anchor,role):''}${shore(m.name_zh,amount,'ai')}</div>
-      <small>${listen?'每天放水量（萬 m³）':'AI 演的 · 每天放水量（萬 m³）'}</small>`:''
+      <small>AI 演的 · 萬 m³／天 · 七天沒進水的試算</small>`:''
     say([listen?summary+'，'+voices.textContent:m.name_zh+'，'+$('mindVoice').textContent,
       $('mindEffect').textContent,$('mindValleys').textContent].join('，'))
     const button=controls[index], icon=button.querySelector('svg')
@@ -3259,7 +3260,7 @@ function dateSource(){
   return link('石門水庫營運統計','https://web.wra.gov.tw/shihmen/cl.aspx?n=7471')
 }
 function reporters(){
-  return policy.comparison?`真人知道更多。2020 年 10 月 14 日就${link('宣布部分地區停灌','https://ec.ltn.com.tw/article/breakingnews/3321015')}。`:fallbackNote()
+  return policy.comparison?`真人知道更多。2020 年 10 月 14 日就${link('宣布部分地區停灌','https://ec.ltn.com.tw/article/breakingnews/3321015')}。`:noOperators
 }
 function drought(){
   const waterQty=v=>markNumber(v,' 萬 m³',waterBadge())
@@ -3284,7 +3285,7 @@ function drought(){
    </div>`,
    `<div class="next">${pill('如果讓四個 AI 來放 '+arrow,'go-rules',true)}${pill('拖動真人水帶','go-history')}${pill('換你決定','start-game')}</div>
     ${explanation}
-    ${catalog('看數字','<div id="todayReport"></div>'+historicalCharts())}${footnote()}`)
+    ${catalog('看數字','<div id="todayReport"></div>'+historicalCharts())}${footnote(real?'day':'')}`)
   clockDays(i=>{
     const [date,inflow,rain]=data.history.season[i]
     const day=policy.baselines.rule[i],plan=policy.baselines.full[i]
@@ -3351,19 +3352,30 @@ function allStats(){
   return rows(fields,list)+`<p>少供只算計畫用水減去實放的正值。有效日排除決定失敗和日均進水達 1,000 cms 的日子。先把每天少供的比例平方，再對有效日取平均。總量與最後剩水一起看。</p>
      <p>高進水日另列　${flood.length?flood.map(esc).join('、'):'本期沒有'}。日資料看不出防洪好壞。</p>`
 }
+function incompleteArms(){
+  return arms.some(([key])=>policy.arms[key].stopped||!policy.arms[key].days.length)
+}
+function comparisonQuestion(){
+  if(sample)return '怎麼看這四格？'
+  return incompleteArms()?'這次能比到哪裡？':'你猜哪一個先見底？'
+}
 function summaryArms(){
-  if(sample)return '四座山谷是示意，沒有正式結果。'
+  if(sample)return '拖動日期，四格會一起往前走。水尺短線是起點，水面越低，剩下的水越少。這裡用樣本示範，不能判定誰先見底。'
   const lines=arms.map(([key])=>policy.arms[key])
-  if(lines.some(a=>a.stopped||!a.days.length))return '有的決定停在半路。只看有紀錄的日子。'
-  const highestGap=Math.max(...lines[0].days.map((d,i)=>{
-    const r=lines.map(a=>a.days[i].end/d.capacity)
+  if(incompleteArms()){
+    const last=lines.map(a=>a.days.at(-1)?.date)
+    const until=last.every(Boolean)?'四格都有紀錄的最後一天是 '+dated(last.sort()[0])+'。':'四格沒有共同的紀錄日。'
+    return '有的決定停在半路。'+until
+  }
+  const highestGap=Math.max(...lines[0].days.map((_,i)=>{
+    const r=lines.map(a=>a.days[i].end/a.days[i].capacity)
     return Math.max(...r)-Math.min(...r)
   }))
-  if(highestGap<.01)return '規則怎麼給，這一次幾乎沒差。每天的蓄水率都相差不到一個百分點。'
+  const close=highestGap<.01?'規則怎麼給，這一次幾乎沒差。每天的蓄水率都相差不到一個百分點。':''
   const firstDry=lines.map((a,i)=>[arms[i][1],a.days.find(r=>r.end<1e-8)?.date]).filter(r=>r[1]).sort((a,b)=>a[1].localeCompare(b[1]))
-  if(!firstDry.length)return '走完這場大旱，四座水庫都沒有用到見底。'
+  if(!firstDry.length)return '走完這場大旱，四格都沒有見底。'+close
   const first=firstDry[0][1]
-  return dated(first)+'，'+firstDry.filter(r=>r[1]===first).map(r=>r[0]).join('、')+' 先用完有效蓄水。'
+  return dated(first)+'，'+firstDry.filter(r=>r[1]===first).map(r=>r[0]).join('、')+' 先用完有效蓄水。'+close
 }
 function quartetLabels(){
   return `<div class="quartet">${arms.map(([key,title,note],i)=>`<div class="quarter" data-arm="${key}">
@@ -3407,7 +3419,7 @@ function four(){
      <div class="date-stamp">${calendarTitle()}<small>水尺短線是起點</small></div>
      ${dateBar('四座山谷一起走')}
    </div>`,
-   `<div class="next">${pill('你猜哪一個先見底？','reveal-arms',true)}${pill('看一次判斷紀錄','go-log')}${pill('回到大旱','go-drought')}</div>
+   `<div class="next">${pill(comparisonQuestion(),'reveal-arms',true,'aria-controls="peek" aria-expanded="false"')}${pill('看一次判斷紀錄','go-log')}${pill('回到大旱','go-drought')}</div>
     <div id="peek" hidden></div>
     <p>${sample?'這裡用樣本演示四種管法。':'每一題只問了一次。四種管法都沿用同一個模型。'}44 週有 10 個事先定好的決定日，只在那天檢查規線，中間即使跨過另一條線也不會再問。其他日子由程式逐日計算，水不夠就只放得出手上有的。</p>
     ${gateTrail()}
@@ -3423,7 +3435,8 @@ actions['reveal-arms']=el=>{
   title.hidden=!title.hidden
   title.textContent=summaryArms()
   title.setAttribute('role','status')
-  el.textContent=title.hidden?'你猜哪一個先見底？':'收起來'
+  el.textContent=title.hidden?comparisonQuestion():'收起來'
+  el.setAttribute('aria-expanded',String(!title.hidden))
 }
 
 // Daily indices never depend on the visitor's timezone.
@@ -3745,7 +3758,7 @@ function river(){
        <button class="text" data-act="week-results">AI 猜水庫人員 ↓</button>
      </div>
    </div>`,
-   `<p>真人放水量包含發電與洪水調節。蓄水是事後重建，不能證明當天的人知道後來會下多少雨。</p>
+   `<p>每天的蓄水是用官方進出水重建的。資料對不上的日子，蓄水留白。真人放水量包含發電與洪水調節。</p>
     ${catalog('看數字',stripDetail(strip))}
     ${catalog('每一件事的日期與出處',eventList())}
     ${historicWeeks()}
@@ -4479,7 +4492,7 @@ function guideWeek(historic){
       <div id="dailyGuide" aria-live="polite"></div>
       <div class="weeklist" role="group" aria-label="選一天">${seven.map((_,n)=>
         `<button data-act="open-guide-day" data-index="${n}" aria-label="${dayISO(start+n)}">${Number(dayISO(start+n).slice(-2))}</button>`).join('')}</div>
-    </div>`,`<p>${intro}</p>${catalog('看數字',`<p>水量以萬 m³ 計。${dateSource()}。${historic?'':badge()}</p>`+rows(headers,facts))}`+footnote())
+    </div>`,`<p>${intro}</p>${catalog('看數字',`<p>水量以萬 m³ 計。${dateSource()}。${historic?'':badge()}</p>`+rows(headers,facts))}`+footnote('day'))
   const controls=[...document.querySelectorAll('[data-act="open-guide-day"]')]
   actions['open-guide-day']=el=>{
     const i=Number(el.dataset.index)

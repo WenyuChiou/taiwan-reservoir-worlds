@@ -68,7 +68,7 @@ function dateSource(){
   return link('石門水庫營運統計','https://web.wra.gov.tw/shihmen/cl.aspx?n=7471')
 }
 function reporters(){
-  return policy.comparison?`真人知道更多。2020 年 10 月 14 日就${link('宣布部分地區停灌','https://ec.ltn.com.tw/article/breakingnews/3321015')}。`:fallbackNote()
+  return policy.comparison?`真人知道更多。2020 年 10 月 14 日就${link('宣布部分地區停灌','https://ec.ltn.com.tw/article/breakingnews/3321015')}。`:noOperators
 }
 function drought(){
   const waterQty=v=>markNumber(v,' 萬 m³',waterBadge())
@@ -93,7 +93,7 @@ function drought(){
    </div>`,
    `<div class="next">${pill('如果讓四個 AI 來放 '+arrow,'go-rules',true)}${pill('拖動真人水帶','go-history')}${pill('換你決定','start-game')}</div>
     ${explanation}
-    ${catalog('看數字','<div id="todayReport"></div>'+historicalCharts())}${footnote()}`)
+    ${catalog('看數字','<div id="todayReport"></div>'+historicalCharts())}${footnote(real?'day':'')}`)
   clockDays(i=>{
     const [date,inflow,rain]=data.history.season[i]
     const day=policy.baselines.rule[i],plan=policy.baselines.full[i]

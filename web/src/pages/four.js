@@ -33,19 +33,30 @@ function allStats(){
   return rows(fields,list)+`<p>少供只算計畫用水減去實放的正值。有效日排除決定失敗和日均進水達 1,000 cms 的日子。先把每天少供的比例平方，再對有效日取平均。總量與最後剩水一起看。</p>
      <p>高進水日另列　${flood.length?flood.map(esc).join('、'):'本期沒有'}。日資料看不出防洪好壞。</p>`
 }
+function incompleteArms(){
+  return arms.some(([key])=>policy.arms[key].stopped||!policy.arms[key].days.length)
+}
+function comparisonQuestion(){
+  if(sample)return '怎麼看這四格？'
+  return incompleteArms()?'這次能比到哪裡？':'你猜哪一個先見底？'
+}
 function summaryArms(){
-  if(sample)return '四座山谷是示意，沒有正式結果。'
+  if(sample)return '拖動日期，四格會一起往前走。水尺短線是起點，水面越低，剩下的水越少。這裡用樣本示範，不能判定誰先見底。'
   const lines=arms.map(([key])=>policy.arms[key])
-  if(lines.some(a=>a.stopped||!a.days.length))return '有的決定停在半路。只看有紀錄的日子。'
-  const highestGap=Math.max(...lines[0].days.map((d,i)=>{
-    const r=lines.map(a=>a.days[i].end/d.capacity)
+  if(incompleteArms()){
+    const last=lines.map(a=>a.days.at(-1)?.date)
+    const until=last.every(Boolean)?'四格都有紀錄的最後一天是 '+dated(last.sort()[0])+'。':'四格沒有共同的紀錄日。'
+    return '有的決定停在半路。'+until
+  }
+  const highestGap=Math.max(...lines[0].days.map((_,i)=>{
+    const r=lines.map(a=>a.days[i].end/a.days[i].capacity)
     return Math.max(...r)-Math.min(...r)
   }))
-  if(highestGap<.01)return '規則怎麼給，這一次幾乎沒差。每天的蓄水率都相差不到一個百分點。'
+  const close=highestGap<.01?'規則怎麼給，這一次幾乎沒差。每天的蓄水率都相差不到一個百分點。':''
   const firstDry=lines.map((a,i)=>[arms[i][1],a.days.find(r=>r.end<1e-8)?.date]).filter(r=>r[1]).sort((a,b)=>a[1].localeCompare(b[1]))
-  if(!firstDry.length)return '走完這場大旱，四座水庫都沒有用到見底。'
+  if(!firstDry.length)return '走完這場大旱，四格都沒有見底。'+close
   const first=firstDry[0][1]
-  return dated(first)+'，'+firstDry.filter(r=>r[1]===first).map(r=>r[0]).join('、')+' 先用完有效蓄水。'
+  return dated(first)+'，'+firstDry.filter(r=>r[1]===first).map(r=>r[0]).join('、')+' 先用完有效蓄水。'+close
 }
 function quartetLabels(){
   return `<div class="quartet">${arms.map(([key,title,note],i)=>`<div class="quarter" data-arm="${key}">
@@ -89,7 +100,7 @@ function four(){
      <div class="date-stamp">${calendarTitle()}<small>水尺短線是起點</small></div>
      ${dateBar('四座山谷一起走')}
    </div>`,
-   `<div class="next">${pill('你猜哪一個先見底？','reveal-arms',true)}${pill('看一次判斷紀錄','go-log')}${pill('回到大旱','go-drought')}</div>
+   `<div class="next">${pill(comparisonQuestion(),'reveal-arms',true,'aria-controls="peek" aria-expanded="false"')}${pill('看一次判斷紀錄','go-log')}${pill('回到大旱','go-drought')}</div>
     <div id="peek" hidden></div>
     <p>${sample?'這裡用樣本演示四種管法。':'每一題只問了一次。四種管法都沿用同一個模型。'}44 週有 10 個事先定好的決定日，只在那天檢查規線，中間即使跨過另一條線也不會再問。其他日子由程式逐日計算，水不夠就只放得出手上有的。</p>
     ${gateTrail()}
@@ -105,5 +116,6 @@ actions['reveal-arms']=el=>{
   title.hidden=!title.hidden
   title.textContent=summaryArms()
   title.setAttribute('role','status')
-  el.textContent=title.hidden?'你猜哪一個先見底？':'收起來'
+  el.textContent=title.hidden?comparisonQuestion():'收起來'
+  el.setAttribute('aria-expanded',String(!title.hidden))
 }

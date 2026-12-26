@@ -213,6 +213,38 @@ def tape_scope(page):
         assert (f"共退回 {count} 次" if count else "沒有任何答案被退回") in summary, summary
 
 
+def daily_note(page):
+    limits = page.locator('#below .limits').last.inner_text()
+    assert '當天的放水量' in limits and '七日平均' not in limits, limits
+
+
+def weekly_note(page):
+    weekly = page.locator('#below .limits').last.inner_text()
+    assert '七日平均' in weekly and '5 月 25 日至 31 日' in weekly, weekly
+    human = page.locator(".bars .human").inner_text()
+    assert all(t in human for t in ("170.5", "水庫人員七日平均", "推估")), human
+    label = page.locator("#stage .question .eyebrow").inner_text()
+    assert "5/25–31" in label, label
+
+
+def read_history(page):
+    note = page.locator("#below > p").first.inner_text()
+    assert "每天的蓄水是用官方進出水重建的" in note and "留白" in note, note
+
+
+def four_demo(page):
+    reveal = page.locator('[data-act="reveal-arms"]')
+    title = reveal.inner_text()
+    assert '四格' in title and '見底' not in title, title
+    reveal.press('Enter')
+    text = page.locator('#peek').inner_text()
+    assert '樣本' in text and '水尺' in text and '起點' in text, text
+    assert reveal.get_attribute('aria-expanded') == 'true'
+    reveal.press('Enter')
+    assert reveal.inner_text() == title and page.locator('#peek').is_hidden()
+    assert reveal.get_attribute('aria-expanded') == 'false'
+
+
 def actual_origins(page):
     """Exercise a historical replay with the sample model clearly marked."""
     page.locator('#stage[data-page="home"]').wait_for()
@@ -230,6 +262,8 @@ def actual_origins(page):
     page.locator('#below details summary').first.click()
     body = page.locator("#todayReport").inner_text()
     assert '20,266' in body and '20,300' in body, body
+    assert '真人這天放 100 萬' in body, body
+    daily_note(page)
     assert '用示範設定' not in page.locator('#below').inner_text()
     index = (iso_date(2021, 4, 15) - iso_date(2020, 9, 1)).days
     page.locator('#calendar').fill(str(index))
@@ -314,6 +348,7 @@ def tour_steps(page, capture=None):
             assert page.locator('#stage').get_attribute('data-record-state') == 'locked'
             assert '2020.09.01' in page.locator('.gate-side').inner_text()
         elif index in (5, 7):
+            daily_note(page)
             page.locator('[data-act=open-guide-day]').last.click()
             assert page.locator('#guideDate').inner_text() == ('2020.09.07' if index == 5 else '2021.05.31')
             if 'AI 樣本' in page.locator('.tour-mode').inner_text() and index == 5:
@@ -701,6 +736,8 @@ def reveal_sequence(page, capture=None):
           const colour = q=>getComputedStyle(document.querySelector(q)).color
           window.legend={
             operator:colour('#peopleLine .human'), guess:colour('#moreLine .ai'),
+            range:document.querySelector('#stage .question .eyebrow').innerText,
+            statistic:document.querySelector('#peopleLine .human').innerText,
             before:rect('#peopleLine').top-rect('#previewLines .rulers').bottom,
             next:rect('[data-act=finish]').top-rect('#peopleLine').bottom
           }
@@ -747,6 +784,8 @@ def reveal_sequence(page, capture=None):
     assert 'AI 猜水庫人員' in page.locator('.bars').inner_text()
     layout = page.evaluate("window.legend")
     print('Operator comparison', layout)
+    assert '5/25–31' in layout['range'], layout
+    assert all(t in layout['statistic'] for t in ("170.5", "水庫人員七日平均", "推估")), layout
     assert layout['operator'] == 'rgb(128, 216, 255)', layout
     assert layout['guess'] == 'rgb(226, 196, 255)', layout
     assert min(layout['before'],layout['next']) >= 0, layout
@@ -820,6 +859,7 @@ def compare_voices(page):
             assert abs(float(re.search(r'[0-9.]+', heading)[0])-delta) <= .050001, heading
         assert '七天沒進水' in page.locator('.question .eyebrow').inner_text()
         assert 'AI 演的' in page.locator('.question').inner_text()
+        assert '試算' in page.locator('#reservoirPair small').inner_text()
         gap = page.evaluate("""()=>{
           const box=s=>document.querySelector(s).getBoundingClientRect()
           return [box('.mind-shores').top-box('#twoVoices').bottom,
@@ -863,7 +903,8 @@ def check_shores(page, player=None):
             assert number and abs(float(number[1])-level) <= .050001, label
             if doc["info"]["sample"] and name != "你":
                 assert '樣本' in label
-        assert '試算' in page.locator('#reservoirPair').inner_text()
+        note = page.locator('#reservoirPair small').inner_text()
+        assert all(t in note for t in ('試算', '七天沒進水', 'AI 演的')), note
         page.locator('#currentTrace').wait_for(state='detached', timeout=2400)
         gap = page.evaluate("""()=>{
           const box=s=>document.querySelector(s).getBoundingClientRect()
