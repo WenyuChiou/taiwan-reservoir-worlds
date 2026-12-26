@@ -150,10 +150,10 @@ function pillars(ctx,w,h,t,state,projection){
 function island(){
   mount('island',`<div class="question">
     <p class="eyebrow">台灣 <span>2021 年大旱 · 5/25 起七天</span></p>
-    <h1>每天早上，<br>都有人得決定放多少水。</h1></div>
+    <h1>每天早上，<br>都有人決定放多少水。</h1></div>
     <div class="console">
      <div class="map-explain"><b>石門 · 第七天蓄水率 ${waterBadge()}</b>
-      <p>${week.comparison?'● 水庫人員（重建）':'┄ 照規線放水'}　<span>■ 有把關的 AI ${!week.arms.gate?.days[6]?'第七天沒有資料':sample?'樣本':''}</span></p>
+      <p>${week.comparison?'● 水庫人員（重建）':'┄ 照規線放水'}　<span class="island-legend">■ 有把關的 AI ${!week.arms.gate?.days[6]?'第七天沒有資料':sample?'樣本':''}</span></p>
       <small>空心圓是位置，沒有最新水情。</small>
      </div>
      ${app.tour?pill('看三條線 '+arrow,'turn-next',true):pill('先讓 AI 猜猜你 '+arrow,'start-game',true)}

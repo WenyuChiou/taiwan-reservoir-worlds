@@ -23,7 +23,8 @@
 [data-beat=sea] .front,[data-beat=sea] .atlas-key,[data-beat=taiwan] .atlas-key{visibility:hidden}
 [data-beat=taiwan] .front{animation:rise .72s both}
 @keyframes rise{from{opacity:0;transform:translateY(17px)}}
-[data-page=island] .question{max-width:55%}
+[data-page=island] .question{max-width:60%}
+.island-legend{display:inline-block}
 .map-explain{max-width:45%;font-size:18px;text-shadow:0 1px 4px #00161d}
 .map-explain span{color:var(--lilac)}
 .map-explain small{color:#deeeeb}

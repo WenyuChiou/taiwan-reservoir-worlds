@@ -15,10 +15,10 @@ function labelOf(k){
   const unit={farm:'農業',public:'公共',total:'合計'}
   return unit[k]||k
 }
-function readable(value){
-  if(Array.isArray(value))return value.map(readable).join('、')
-  if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>labelOf(k)+' '+readable(v)).join('、')
-  return Number.isFinite(value)?fmt(value,4):String(value??'—')
+function readable(value,digits=4){
+  if(Array.isArray(value))return value.map(v=>readable(v,digits)).join('、')
+  if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>labelOf(k)+' '+readable(v,digits)).join('、')
+  return Number.isFinite(value)?fmt(value,digits):String(value??'—')
 }
 function recordInput(r,k){
   return r.input.fields.find(v=>v.name===k)
@@ -80,7 +80,7 @@ function importantInputs(r) {
   if(!selected.length)return '<p>沒有提供欄位。</p>'
   return `<ul class="facts-read">${selected.map(key=>{
     const f=recordInput(r,key)
-    return f?`<li><span>${esc(f.label_zh)}</span><strong>${esc(readable(f.value))}</strong></li>`:
+    return f?`<li><span>${esc(f.label_zh)}</span><strong>${esc(readable(f.value,1))}</strong></li>`:
        '<li>它提到的欄位不在輸入內。</li>'
   }).join('')}</ul>`
 }

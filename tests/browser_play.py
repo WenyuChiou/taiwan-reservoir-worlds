@@ -324,6 +324,58 @@ def reduced(browser, document, width, phone, dest, capture=False):
         quiet(page)
 
 
+def legibility(page, view):
+    """Check actual line boxes, including the calendar's keyboard focus ring."""
+    if view not in {"quiz-1", "quiz-2", "quiz-3", "island", "slide", "quick",
+                    "record-4", "rules-end", "drought-home"}:
+        return
+    problems = page.evaluate("""view=>{
+        const q = s=>document.querySelector(s)
+        const issues = []
+        function lines(el){
+          const groups = []
+          const tree = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          const range = document.createRange()
+          while(tree.nextNode()){
+            const node = tree.currentNode
+            for(let i=0;i<node.length;i++){
+              if(!node.data[i].trim()) continue
+              range.setStart(node,i); range.setEnd(node,i+1)
+              const r=range.getBoundingClientRect(), y=(r.top+r.bottom)/2
+              if(!r.height) continue
+              if(!groups.length || Math.abs(groups.at(-1).y-y)>r.height*.55)
+                groups.push({y,text:''})
+              groups.at(-1).text+=node.data[i]
+            }
+          }
+          return groups.map(g=>g.text)
+        }
+        if(view.startsWith('quiz') || view==='island'){
+          const title = lines(q('#content h1'))
+          if(title.length>2 || title.some(t=>/[星時]$/.test(t))) issues.push(title)
+        } else if(view==='slide' || view==='quick'){
+          const rows=document.querySelectorAll('#consequences p')
+          if(rows.length!==2) issues.push('Missing slider consequence')
+          for(const p of rows){
+            const words = lines(p)
+            if(innerWidth>=390 && words.length!==1) issues.push(words)
+          }
+        } else if(view==='record-4'){
+          const text=q('#content .facts-read')?.innerText||''
+          if(!/[0-9]/.test(text) || /[0-9]+[.][0-9]{2,}/.test(text)) issues.push(text)
+        } else {
+          const el=q('#calendar'), css=getComputedStyle(el)
+          const gap=q('.months').getBoundingClientRect().top-el.getBoundingClientRect().bottom
+          if(!el.matches(':focus-visible') || css.outlineStyle==='none' ||
+             !(parseFloat(css.outlineWidth)>0)) issues.push('Missing focus outline')
+          if(parseFloat(css.outlineOffset)+parseFloat(css.outlineWidth)>gap+.5)
+            issues.push('Outline touches labels')
+        }
+        return issues
+    }""", view)
+    assert not problems, (view, page.viewport_size, problems)
+
+
 def gallery(page, dest, prefix=""):
     def snap(name, top=True):
         if top:
@@ -334,6 +386,7 @@ def gallery(page, dest, prefix=""):
            return [document.documentElement.scrollWidth, document.body.scrollWidth,
                    innerWidth, box?.dataset?.page, box?.dataset?.beat]
         }""")
+        legibility(page, name)
         print("View", prefix+name, state, flush=True)
         assert max(state[:2]) <= state[2], (name, state)
         page.screenshot(path=dest / f"{prefix}{name}.png")

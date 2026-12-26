@@ -45,6 +45,8 @@ function recap(g){
 }
 function askOne(i){
   const item=data.game.questions[i]
+  // Group the printed phrases without altering the saved question or its answers.
+  const heading=esc(item.ask_zh).replace(/^(.*?(?:，|星期))(.+)$/u,'<span>$1</span><span>$2</span>')
   const rain=data.history.season.find(r=>r[0]==='2021-05-24')?.[2]
   const hint=i===1&&Number.isFinite(rain)?
     `昨天，石門下了 ${fmt(rain)} mm 的雨。${measured()}`:
@@ -52,13 +54,13 @@ function askOne(i){
   const progress=data.game.questions.map((_,k)=>`<i class="${k===i?'active':k<i?'past':''}"></i>`).join('')
   mount('quiz',`<div class="question">
     <p class="eyebrow">${i===0?'先答三題，讓 AI 猜你':'AI 猜你'}<span>${i+1} / 3</span></p>
-    <h1>${esc(item.ask_zh)}</h1>
+    <h1>${heading}</h1>
     <p class="subtitle">${hint}</p></div>
     <div class="console quiz-controls">
       <span class="steps" aria-hidden="true">${progress}</span>
       <div role="group" aria-label="選一個答案" class="answers">${item.answers_zh.map((label,k)=>
         `<button class="answer" data-act="answer" data-pick="${k}"><span>${k?'B':'A'}</span>${esc(label)}</button>`).join('')}</div>
-      <div class="thin"><span>只是一個遊戲，不是測驗你的個性。</span><button data-act="skip" class="text">跳過，直接放水 →</button></div>
+      <div class="thin"><span>只是遊戲，不測個性。</span><button data-act="skip" class="text">跳過，直接放水 →</button></div>
     </div>`,gameNotes())
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
@@ -116,9 +118,9 @@ function slide(){
   $('release').style.setProperty('--percent',value/4+'%')
   $('release').setAttribute('aria-valuetext',`每天放 ${value} 萬立方公尺`)
   const days=value?week.start/value:Infinity
-  $('consequences').innerHTML=`<p>今天能供應平常的 <strong>${fmt(10*Math.min(1,dry[0].applied/week.demand))} 成</strong> ${waterBadge('（試算）')}</p>
-    <p>零入流能撐 <strong>${days>60?'60 天以上':fmt(days)+' 天'}</strong> ${waterBadge('（試算）')}</p>
-    <small>七天後剩 ${percent(choice.fill[0])} ${waterBadge('（試算）')} · 燈火為七天供水示意</small>`
+  $('consequences').innerHTML=`<p>今天可供平常的 <strong>${fmt(10*Math.min(1,dry[0].applied/week.demand))} 成</strong></p>
+    <p>沒有進水能撐 <strong>${days>60?'60 天以上':fmt(days)+' 天'}</strong></p>
+    <small>${waterBadge('試算')} · 七天後剩 ${percent(choice.fill[0])}<br>燈火代表七天供水量</small>`
 }
 actions.decide=()=>{
   if(app.play?.phase!=='slide')return
