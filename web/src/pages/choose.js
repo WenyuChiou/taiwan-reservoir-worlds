@@ -193,8 +193,8 @@ function outcome(){
       <div>${bars(amountRows())}${week.comparison?'':'<small>示範版省略真人對照</small>'}</div>
       <div class="stack">${pill('看這七天發生什麼 '+arrow,'film',true)}
       <div class="actions"><button class="text" data-act="go-minds">換一種想法 →</button>
-        <button class="text" data-act="card">做成一張圖</button><button class="text" data-act="again">再選一次</button></div></div>
-    </div>`,`<div class="next">${pill('如果是四個 AI 來選','go-rules')}${pill('重看揭曉','reopen')}</div>`+gameNotes()+extra)
+        <button class="text" data-act="card">做成一張圖</button>${valid?'<button class="text" data-act="counter">只改一題 ↔</button>':'<button class="text" data-act="again">再選一次</button>'}</div></div>
+    </div>`,`<div class="next">${valid?pill('再選一次','again'):''}${pill('如果是四個 AI 來選','go-rules')}${pill('重看揭曉','reopen')}</div>`+gameNotes()+extra)
   stage.set({A:lineWorld(weekLine(g.amount,true),'you'),B:valid?lineWorld(weekLine(q.amount,true),'ai'):null})
   if(valid)$('marks').innerHTML='<div class="divider"></div><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>'+twoLevels(q)
   say(title)

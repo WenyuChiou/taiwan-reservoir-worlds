@@ -486,16 +486,94 @@ def inspect_answer(page):
     page.evaluate("""()=>{
       const brush=CanvasRenderingContext2D.prototype, normal=brush.fillText
       window.cardLabels=[]
+      window.restoreCardBrush=()=>{brush.fillText=normal}
       brush.fillText=function(text,...args){
         if(this.canvas.width===1200 && this.canvas.height===630)window.cardLabels.push(text)
         return normal.call(this,text,...args)
       }
     }""")
-    page.locator('button[data-act=card]').first.click()
-    labels = page.evaluate('()=>window.cardLabels')
+    try:
+        page.locator('button[data-act=card]').first.click()
+        labels = page.evaluate('()=>window.cardLabels')
+    finally:
+        page.evaluate('()=>window.restoreCardBrush()')
     page.locator('dialog[open] [data-act=close]').click()
     print('Answer geometry', lines, gap, partial, labels)
     assert not lines and gap >= 6 and not partial, (lines, gap, partial)
     assert '真的紀錄 · 推估' in labels and '樣本' in labels
     assert any('當週進水' in t and '模擬' in t for t in labels)
     return labels
+
+
+def one_change(page, capture=None):
+    """A counterfactual changes just one answer. It never changes the result or its PNG."""
+    page.locator('#stage[data-page=result]').wait_for()
+    doc = json.loads(page.locator('#replay').text_content())
+    answers = "101"
+    before = page.locator(".bars").inner_text()
+    page.locator('[data-act=counter]').click()
+    page.locator('#stage[data-page=counter]').wait_for()
+    items = doc['people']['items']
+    for step, index in enumerate([0, 2, 1, 0]):
+        pick = page.locator('[data-act=flip]').nth(index)
+        pick.press("Enter")
+        assert pick.get_attribute("aria-pressed") == "true"
+        altered = list(answers)
+        altered[index] = str(1 - int(altered[index]))
+        other = "".join(altered)
+        row = items["you" + other]
+        if row["amount"] is None:
+            assert '沒有' in page.locator('#changeTitle').inner_text()
+            assert page.locator('#secondGuess').count() == 0
+            continue
+        for old, name in [(False, '#secondGuess'), (True, '#firstGuess')]:
+            n = items["you" + (answers if old else other)]["amount"]
+            result = page.locator(name).inner_text()
+            assert f"{n:.1f}".removesuffix(".0") in result, result
+            assert '樣本' in result
+        assert row['answer']['because_zh'] in page.locator('#whyOther').inner_text()
+        assert page.url.endswith('#choose')
+        spaces = page.evaluate("""()=>{
+          const rect=q=>document.querySelector(q).getBoundingClientRect()
+          return [rect('#firstGuess').top-rect('#whyOther').bottom,
+                  rect('#trade').top-rect('.trial-water').bottom,
+                  rect('.trial-water').top-rect('#firstGuess').bottom]
+        }""")
+        assert min(spaces) > 3, spaces
+        if capture:
+            page.wait_for_timeout(580)
+            capture(f'if-{step}-{index}')
+    page.locator('[data-act=keep]').press('Enter')
+    assert page.locator('.bars').inner_text() == before
+    return inspect_answer(page)
+
+
+def counter_fixture(document):
+    """Check a tie and a failed answer in a disposable offline demo only."""
+    match = re.search(r'id="replay">(.+?)</script>', document)
+    data = json.loads(match[1])
+    assert data["info"]["sample"] is True
+    items = data["people"]["items"]
+    items["you001"]["amount"] = items["you101"]["amount"]
+    items["you100"].update(amount=None, answer=None)
+    payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    return document[:match.start(1)] + payload + document[match.end(1):]
+
+
+def counter_edges(page):
+    for k in (1, 0, 1):
+        page.locator('[data-act=answer]').nth(k).click()
+    page.locator('[data-act=decide]').click()
+    page.locator('[data-act=counter]').click()
+    assert '一樣多' in page.locator('#changeTitle').inner_text()
+    page.locator('[data-act=flip]').nth(2).click()
+    assert '沒有有效的猜測' in page.locator('#changeTitle').inner_text()
+    assert page.locator('#secondGuess').count() == 0
+    page.locator('[data-act=flip]').nth(1).click()
+    page.locator('#secondGuess').wait_for()
+    page.locator('[data-act=keep]').click()
+    page.locator('[data-act=again]').click()
+    page.locator('[data-act=skip]').click()
+    page.locator('[data-act=decide]').click()
+    page.locator('#stage[data-page=result]').wait_for()
+    assert not page.locator('[data-act=counter]').count()
