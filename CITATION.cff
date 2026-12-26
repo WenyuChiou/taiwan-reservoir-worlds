@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite this software and identify the commit used for your run."
+title: "Taiwan Reservoir Worlds"
+type: software
+authors:
+  - family-names: "Chiou"
+    given-names: "Wenyu"
+repository-code: "https://github.com/WenyuChiou/taiwan-reservoir-worlds"
+license: MIT
+keywords:
+  - reservoir operations
+  - water balance
+  - decision making
+  - language models
+  - Taiwan

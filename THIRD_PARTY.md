@@ -29,3 +29,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Runtime and optional checks
+
+The playable HTML uses browser APIs and the project's JavaScript. The local
+commands use the [Python standard library](https://docs.python.org/3/license.html),
+including its [SQLite](https://sqlite.org/copyright.html) interface. The
+project ships neither an interpreter nor a database engine.
+
+The optional browser checks and the artwork tools use
+[Playwright for Python](https://github.com/microsoft/playwright-python/blob/main/LICENSE)
+(Apache-2.0) and installed browsers. The hosted workflows use GitHub's
+[checkout](https://github.com/actions/checkout/blob/main/LICENSE),
+[setup-python](https://github.com/actions/setup-python/blob/main/LICENSE)
+and [upload-artifact](https://github.com/actions/upload-artifact/blob/main/LICENSE)
+actions (MIT). These development tools are not included in the game.
+See [data and artwork notices](DATA_LICENSES.md) for terrain, coastline and fonts.

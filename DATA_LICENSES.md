@@ -2,6 +2,10 @@
 
 | What | Where in this repository | Terms |
 |---|---|---|
+| Terrain in the playable example and its screenshots | [web/terrain](web/terrain), [web/play.html](web/play.html), [docs/images](docs/images) | Copernicus DEM and simplified Natural Earth coastline. See the notices below. Heights are exaggerated and the lake bed is inferred. |
+| Dated checks against reported storage | [Checkpoint table](data/annual/checkpoints.csv) | [Official reports, references, rights and limitations](docs/stock.md). Source and page for each observation are in the table. Only numerical facts and references are included. The underlying publications keep their own terms. |
+| Drought actions and flood events | [Selected dates](data/context/shimen-events.json) | Each entry links to its sources. Event descriptions are original summaries of facts. No permission to republish articles or figures is implied. |
+| Example and preview typefaces | Rendered pages, screenshots and link pictures | Locally available fonts. See the OFL link below. No font files are bundled. |
 | Terrain in the mock-up picture | `docs/images/mockup.png` | Made with Copernicus DEM. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The lake bed is estimated and heights are exaggerated |
 | Coastline in the mock-up picture | the same file | Natural Earth, public domain |
 | Shimen daily and monthly data, 2001–25 Dec 2026 | [data/history](data/history) | [Northern Region Water Resources Branch](https://web.wra.gov.tw/shihmen/cl.aspx?n=7471), Water Resources Agency, Ministry of Economic Affairs, Taiwan. [網站資料開放宣告](https://web.wra.gov.tw/shihmen/cp.aspx?n=7653). Retain source attribution. |

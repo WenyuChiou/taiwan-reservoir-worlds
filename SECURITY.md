@@ -1,5 +1,11 @@
-# Report a problem
+# Report a problem privately
 
-Found a key, personal data or a way to misuse the project? Please do not open a public issue. Use **Security > Report a vulnerability** on this repository.
+Use the **Email** link on [Wenyu Chiou's contact page](https://wenyuchiou.github.io/).
+Give the affected commit, the step where you noticed the problem and the
+observed behaviour. Use a small example with fictitious values. Omit credentials,
+account identifiers, access headers, private logs and personal choices.
 
-No key belongs in this repository. The tests need none.
+Do not put a security report or an exposed credential into an issue, a pull
+request or a screenshot. If a credential you control has been exposed, revoke
+it through the provider before sending a report. See [GitHub’s guidance on exposed credentials](https://docs.github.com/en/code-security/tutorials/remediate-leaked-secrets/remediating-a-leaked-secret). The local example and both
+test suites need no credentials.
