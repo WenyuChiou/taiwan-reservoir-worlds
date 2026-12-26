@@ -26,7 +26,7 @@ def decide(state, arm, rule, part, ledger, **kw):
             content, _ = ask(body(msgs, BUDGET), part, ledger, **kw)
             a, release, problem = read_answer(content, state)
             if a is None:                                          # one repair for a broken format
-                fix = [{"role": "assistant", "content": content}, {"role": "user", "content": f"Your last answer was {problem}. Return the full JSON object again."}]
+                fix = [{"role": "user", "content": "The response format was invalid. Return only the complete requested JSON object."}]
                 content, _ = ask(body(msgs + fix, BUDGET), part, ledger, **kw)
                 a, release, problem = read_answer(content, state)
             if problem:

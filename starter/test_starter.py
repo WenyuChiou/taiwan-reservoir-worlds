@@ -1,5 +1,5 @@
 """python -m unittest discover -s starter     No network, no key, no cost."""
-import json, os, pathlib, subprocess, sys, tempfile, unittest
+import json, os, pathlib, sys, tempfile, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ask_ai, drought, people, prompt
 ROOT = ask_ai.ROOT
@@ -136,15 +136,31 @@ class Starter(unittest.TestCase):
         self.assertEqual(self.led.calls("r1"), 0)
 
     def test_the_ledger_is_pushed_after_every_call_and_a_failed_push_stops(self):
-        run = lambda *a: subprocess.run(["git", *map(str, a)], check=True, capture_output=True)
-        with tempfile.TemporaryDirectory() as t:
-            t = pathlib.Path(t); run("init", "-q", "--bare", t / "remote"); run("init", "-q", t / "work"); run("-C", t / "work", "remote", "add", "origin", t / "remote")
-            led = ask_ai.Ledger(t / "work"); ask_ai.ask(self.q(), "r1", led, source="key", **self.kw(Fake(reply())))
-            run("clone", "-q", "-b", "ai-ledger", t / "remote", t / "next")
-            self.assertEqual(ask_ai.Ledger(t / "next").calls("r1"), 1)
-            run("-C", t / "work", "remote", "set-url", "origin", t / "gone")
-            with self.assertRaises(ask_ai.Stop): ask_ai.ask(self.q(storage_now=1), "r1", led, source="key", **self.kw(Fake(reply())))
-
+        from unittest.mock import patch
+        (self.led.dir / ".git").mkdir()
+        helper = self.led.dir / "safe_push.py"
+        helper.touch()
+        with patch.dict(os.environ, {"AI_LEDGER_SYNC": str(helper)}), patch.object(
+                ask_ai.subprocess, "run") as publish:
+            publish.return_value.returncode = 0
+            with self.assertRaises(ask_ai.Waiting):
+                ask_ai.ask(self.q(), "r1", self.led, send=ask_ai.outbox)
+            key = ask_ai.digest(self.q())
+            ask_ai.claim(key, self.led)
+            self.assertEqual(publish.call_count, 1)
+            ask_ai.record(key, reply()[1], self.led)
+            self.assertEqual(publish.call_count, 2)
+            self.assertEqual(publish.call_args.args[0][1:], [str(helper), "ledger", "--save"])
+            publish.return_value.returncode = 1
+            with self.assertRaises(ask_ai.Waiting):
+                ask_ai.ask(self.q(storage_now=1), "r1", self.led, send=ask_ai.outbox)
+            key = ask_ai.digest(self.q(storage_now=1))
+            with self.assertRaises(ask_ai.Stop):
+                ask_ai.claim(key, self.led)
+            self.assertEqual(self.led.calls("r1"), 2)
+            publish.return_value.returncode = 0
+            with self.assertRaises(ask_ai.Stop):
+                ask_ai.claim(key, self.led)
 
     def test_people_part_is_13_questions_asked_once(self):
         def one(body):

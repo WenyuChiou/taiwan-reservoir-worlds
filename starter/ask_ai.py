@@ -1,14 +1,28 @@
-"""The only door to a real AI in this project. It asks Cloudflare Workers AI and refuses to go over the budget.
+"""One budget for question files and the optional HTTP adapter.
 
-  python starter/ask_ai.py check-key      one tiny real call: does the key work, what did it cost
-  python starter/ask_ai.py plan           how many calls release 1 needs, no call is made
-  python starter/ask_ai.py record KEY FILE    store the answer to a question from the outbox
-  python starter/ask_ai.py budget         what the ledger says was used today and in each release
+plan / budget                         read-only
+claim QUESTION                        reserve & save BEFORE a manual dispatch
+record QUESTION FILE                  import the minimal completion envelope
+record-error QUESTION STATUS [CODE]   close a failed attempt, no repeat
+check-key                             explicit integration check, not part of the demo
 
-Two roads. Without a key: pass send=outbox, the questions become files, somebody who can reach the model asks them, `record` stores the answers.
-With a key: two environment variables, on a GitHub runner only, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. They are never printed or written to a file. Standard library only.
+The first batch uses only question files. A detached ledger is for local tests.
 """
-import datetime as dt, hashlib, http.client, json, os, pathlib, re, subprocess, sys, time, urllib.error, urllib.request
+import datetime as dt
+import hashlib
+import http.client
+import json
+import math
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from contextlib import contextmanager
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BUDGET = json.loads((ROOT / "config/ai_budget.json").read_text(encoding="utf-8"))
 
@@ -37,64 +51,149 @@ def now():
     return dt.datetime.now(dt.timezone.utc)
 
 
+def digest(body):
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False,
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def validate(body):
+    if body.get("model") != BUDGET["model"]:
+        raise Stop("model does not match config/ai_budget.json")
+    length = body.get("max_tokens")
+    if type(length) is not int or not 0 < length <= BUDGET["max_output_tokens"]:
+        raise Stop("invalid output token budget")
+    if (BUDGET["stop_at_neurons_per_day"] > 5000 or BUDGET["calls_max"]["r1"] > 60
+            or BUDGET["model"] != "@cf/openai/gpt-oss-120b"):
+        raise Stop("unsupported budget or provider")
+
+
 def neurons(usage):
-    """Cloudflare sends the number itself. If it ever stops, count it from the tokens."""
-    if usage.get("neurons") is not None:
-        return float(usage["neurons"])
-    p = BUDGET["neurons_per_million_tokens"]
-    return (usage.get("prompt_tokens", 0) * p["input"] + usage.get("completion_tokens", 0) * p["output"]) / 1e6
+    """Return None when usage cannot be trusted. Keep the reservation in that case."""
+    if not isinstance(usage, dict):
+        return None
+    reported = usage.get("neurons")
+    if reported is None:
+        tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        if not all(type(n) is int and 0 <= n <= 10**9 for n in tokens):
+            return None
+        prices = BUDGET["neurons_per_million_tokens"]
+        reported = (tokens[0] * prices["input"] + tokens[1] * prices["output"]) / 1e6
+    if type(reported) in (int, float) and 0 < reported <= 10**9 and math.isfinite(reported):
+        return math.ceil(reported * 10000) / 10000
+    return None
 
 
 def worst_case(body):
-    """Neurons if the answer uses every token it may use. One character is counted as one token, which is too much on purpose."""
-    p = BUDGET["neurons_per_million_tokens"]
-    size = sum(len(m["content"]) for m in body["messages"]) + 600
-    return (size * p["input"] + body["max_tokens"] * p["output"]) / 1e6
+    """Charge one token per UTF-8 byte including the schema, plus framing and all output."""
+    prices = BUDGET["neurons_per_million_tokens"]
+    size = len(json.dumps(body, ensure_ascii=False).encode("utf-8")) + 600
+    return math.ceil((size * prices["input"] + body["max_tokens"] * prices["output"]) / 100) / 10000
+
+
+def put_new(path, value):
+    path.parent.mkdir(exist_ok=True)
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(value, stream, ensure_ascii=False, allow_nan=False, indent=1)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
 
 
 class Ledger:
-    """One line for each attempt, written BEFORE the call and closed after it. A crash can therefore only over-count."""
+    """A started attempt counts even after a crash. Completed entries are append-only."""
 
     def __init__(self, folder):
-        self.dir = pathlib.Path(folder)
+        self.dir = pathlib.Path(folder).resolve()
         self.dir.mkdir(parents=True, exist_ok=True)
         self.file = self.dir / "ledger.jsonl"
+
+    @property
+    def shared(self):
+        return (self.dir / ".git").exists()
+
+    @contextmanager
+    def exclusive(self):
+        # OS lock released on process death. Never put the lock in a commit.
+        base = self.dir / ".git"
+        if base.is_dir():
+            file = base / "reservoir.lock"
+        elif base.exists():
+            file = self.dir.parent / ("." + self.dir.name + ".lock")
+        else:
+            file = self.dir / ".lock"
+        with file.open("a+b") as f:
+            f.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX)
+            yield
 
     def rows(self):
         last = {}
         if self.file.exists():
-            for line in self.file.read_text(encoding="utf-8").splitlines():
+            for line in self.file.read_text("utf-8").splitlines():
                 r = json.loads(line)
+                n = r["neurons"]
+                if type(n) not in (int, float) or not math.isfinite(n) or n < 0:
+                    raise Stop("invalid accounting entry")
+                prior = last.get(r["id"])
+                if prior and (prior["status"] != "sent" or r["status"] == "sent" or any(
+                        prior.get(k) != r.get(k) for k in ("key", "source", "at", "part"))):
+                    raise Stop("inconsistent attempt history")
                 last[r["id"]] = r
         return list(last.values())
 
     def write(self, row):
-        with self.file.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        with self.file.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
             f.flush()
             os.fsync(f.fileno())
 
     def today(self, part=None):
-        d = now().date().isoformat()
-        return [r for r in self.rows() if r["at"][:10] == d and part in (None, r["part"])]
+        day = now().date().isoformat()
+        return [r for r in self.rows() if part in (None, r["part"]) and
+                (r["at"][:10] == day or r.get("received", "")[:10] == day or r["status"] == "sent")]
 
     def neurons_today(self):
-        return sum(r["neurons"] for r in self.today())
+        return math.fsum(r["neurons"] for r in self.today())
 
     def calls(self, part):
         month = now().isoformat()[:7]
-        return sum(r["part"] == part and (not part.endswith("per_month") or r["at"][:7] == month) for r in self.rows())
+        return sum(r["part"] == part and (not part.endswith("per_month") or
+                   r["at"][:7] == month) for r in self.rows())
+
+    def question(self, key):
+        if not re.fullmatch("[0-9a-f]{64}", key):
+            raise Stop("invalid question identifier")
+        path = self.dir / "outbox" / (key + ".json")
+        if not path.is_file() or path.is_symlink():
+            raise Stop("question is not open")
+        q = json.loads(path.read_text("utf-8"))
+        if q.get("key") != key or digest(q["body"]) != key or q.get("part") != "r1":
+            raise Stop("outbox entry does not match its request")
+        validate(q["body"])
+        return q
+
+    def open(self):
+        return [self.question(f.stem) for f in sorted((self.dir / "outbox").glob("*.json"))]
 
     def save(self):
-        """On a runner the folder is a clone of the branch ai-ledger. Push after every call, so that the limits hold across runs."""
-        if not (self.dir / ".git").exists():
+        """The operator supplies the audited private-branch publisher, never a shell command."""
+        if not self.shared:
             return
-        git = ["git", "-C", str(self.dir), "-c", "user.name=ai-ledger", "-c", "user.email=ai-ledger@users.noreply.github.com"]
-        for cmd in (["add", "-A"], ["commit", "-qm", "ledger"], ["push", "-q", "origin", "HEAD:ai-ledger"]):
-            if cmd[0] == "commit" and not subprocess.run(git + ["diff", "--cached", "--quiet"], capture_output=True).returncode:
-                continue                                           # nothing new to commit
-            if subprocess.run(git + cmd, capture_output=True).returncode:
-                raise Stop(f"the ledger could not be saved (git {cmd[0]}), so no further call is made")
+        helper = pathlib.Path(os.environ.get("AI_LEDGER_SYNC", ""))
+        if not helper.is_absolute() or helper.name != "safe_push.py" or not helper.is_file():
+            raise Stop("missing approved ledger publisher")
+        try:
+            rc = subprocess.run([sys.executable, str(helper), "ledger", "--save"],
+                                cwd=self.dir, capture_output=True, timeout=180).returncode
+        except (OSError, subprocess.TimeoutExpired):
+            rc = 1
+        if rc:
+            raise Stop("ledger was not confirmed remotely. Reconcile before dispatch")
 
 
 def secrets():
@@ -106,13 +205,18 @@ def secrets():
     return token, account
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def send_to_cloudflare(body):
     token, account = secrets()
     req = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions",
                                  data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=120) as r:
             return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e:
         try:
@@ -129,110 +233,248 @@ def outbox(body):
     raise AssertionError("ask() handles this one")
 
 
-def record(key, data, ledger):
-    """Stores an answer that came back by the outbox road, in the same ledger. The limits were checked when the question was laid out, and the answer is already used up, so it is always kept."""
-    if not isinstance(data, dict) or not data.get("choices"):
-        raise Stop("this is an error, not an answer: nothing is recorded and the question stays open. On code 3036 stop until 00:00 UTC")
-    f = ledger.dir / "outbox" / f"{key}.json"
-    q = json.loads(f.read_text(encoding="utf-8"))
-    try:
-        ask(q["body"], q["part"], ledger, send=lambda b: (200, data), sleep=lambda s: None, attempts=1, source="outbox")
-    except CallFailed:
-        pass                                                       # kept as a failed decision
-    f.unlink()
-    ledger.save()
-
-
 def clear_outbox(ledger):
-    """At the start of every round: a question that is no longer asked must not stay open."""
-    for f in (ledger.dir / "outbox").glob("*.json"):
-        f.unlink()
+    """Compatibility check. Never delete unanswered questions."""
+    return ledger.open()
 
 
-def ask(body, part, ledger, send=send_to_cloudflare, sleep=time.sleep, attempts=BUDGET["attempts_per_question"], source=None):
-    """Returns (content, meta). The same question is never paid for twice, also not after a restart."""
-    if body["model"] != BUDGET["model"]:
-        raise Stop("this model is not in config/ai_budget.json")
-    source = source or ("key" if send is send_to_cloudflare else "outbox" if send is outbox else "mock")
-    if source == "mock" and (ledger.dir / ".git").exists():
-        raise Stop("a made-up answer may not go into the real ledger. Use a temporary folder for AI_LEDGER_DIR")
-    key = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    saved = ledger.dir / "answers" / f"{key}.json"
-    if saved.exists():
-        a = json.loads(saved.read_text(encoding="utf-8"))
-        if "content" not in a:
-            raise CallFailed(a["failed"])
-        return a["content"], {"cached": True, "key": key}
+def check_budget(part, body, ledger, key, *, reserve_queue=True):
+    rows = ledger.rows()
+    if any(r["status"] == "wrong_model" for r in rows):
+        raise Stop("the requested and returned models differ. Review the ledger")
+    if any(r.get("allocation") for r in ledger.today()):
+        raise DailyStop("the provider reported no free allocation left")
+    if any(r["status"] == "sent" for r in rows):
+        raise Stop("unfinished attempt. Import its answer or close it as a failure first")
+    if part == "key":
+        if len(ledger.today("key")) >= BUDGET["key_checks_per_day"]:
+            raise DailyStop("enough key checks for today")
+    elif ledger.calls(part) >= BUDGET["calls_max"][part]:
+        raise OverBudget(f"{part}: all calls used")
+    cost = ledger.neurons_today() + worst_case(body)
+    if cost > BUDGET["stop_at_neurons_per_day"]:
+        raise DailyStop("daily stop. Resume after 00:00 UTC")
+    if reserve_queue:
+        others = [q for q in ledger.open() if q["key"] != key]
+        if others and (
+            (part != "key" and ledger.calls(part) + sum(q["part"] == part for q in others)
+             >= BUDGET["calls_max"][part])
+            or cost + math.fsum(worst_case(q["body"]) for q in others)
+            > BUDGET["stop_at_neurons_per_day"]
+        ):
+            raise Waiting("open reservations use the remaining budget")
 
-    def keep(what, row):
-        saved.parent.mkdir(exist_ok=True)
-        saved.write_text(json.dumps({**what, **{k: row[k] for k in ("at", "model_returned", "neurons", "seconds", "source")}}, ensure_ascii=False), encoding="utf-8")
-        ledger.save()
 
-    if send is send_to_cloudflare:
-        secrets()                                                  # a missing key is not a call
-    here = ledger.dir / "outbox"
-    others = [f for f in here.glob("*.json") if f.stem != key] if send is outbox else []
-    paid = source == "outbox" and send is not outbox               # record(): laid out inside the limits, already answered
-    for attempt in range(1, attempts + 1):
-        if paid:
+def begin(body, key, part, ledger, source):
+    row = dict(id=f"{key[:12]}-{time.time_ns()}", key=key, part=part,
+               at=now().isoformat(), status="sent", source=source,
+               neurons=worst_case(body), test_only=source == "mock" or not ledger.shared)
+    ledger.write(row)
+    ledger.save()
+    return row
+
+
+def _claim(key, ledger):
+    q = ledger.question(key)
+    if any(r.get("key") == key for r in ledger.rows()):
+        raise Stop("already claimed. Do not dispatch it again")
+    check_budget(q["part"], q["body"], ledger, key, reserve_queue=False)
+    return begin(q["body"], key, q["part"], ledger, "outbox")
+
+
+def claim(key, ledger):
+    """Only a successful, remotely confirmed claim permits one manual dispatch."""
+    with ledger.exclusive():
+        return _claim(key, ledger)
+
+
+def matches(value, spec):
+    """The exact JSON Schema subset used by the three request types."""
+    kind = spec["type"]
+    if kind == "object":
+        return (isinstance(value, dict) and value.keys() == set(spec["required"])
+                and all(matches(v, spec["properties"][k]) for k, v in value.items()))
+    if kind == "array":
+        return isinstance(value, list) and all(matches(x, spec["items"]) for x in value)
+    if kind == "string":
+        return (isinstance(value, str) and ("enum" not in spec or value in spec["enum"])
+                and not re.search(r'(?i)</?(?:think|analysis|reasoning|scratchpad)|<\||'
+                                  r'"(?:reasoning(?:_content)?|analysis|chain_of_thought)"\s*:', value))
+    if kind == "number":
+        return type(value) in (int, float) and math.isfinite(value)
+    if kind == "null":
+        return value is None
+    return False
+
+
+def answer_only(text, body):
+    """Re-encode only schema fields. Neither malformed text nor auxiliary fields go to disk."""
+    if not isinstance(text, str) or len(text) > 32000:
+        return None
+    fmt = body.get("response_format")
+    if not fmt:
+        return "OK" if text.strip() == "OK" else None
+    try:
+        value = json.loads(text)
+        if matches(value, fmt["json_schema"]["schema"]):
+            clean = json.dumps(value, allow_nan=False, ensure_ascii=False)
+            clean.encode("utf-8")
+            return clean
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        pass
+    return None
+
+
+def finish(row, data, status, body, ledger, *, elapsed=None, retry=False):
+    """Close one attempt with a minimal allowlisted receipt, including on errors."""
+    key = row["key"]
+    row = dict(row, received=now().isoformat())
+    if elapsed is not None:
+        row["seconds"] = round(elapsed, 3)
+    failed, content = "no complete answer", None
+    data = data if isinstance(data, dict) else {}
+    if status == 200:
+        choices = data.get("choices")
+        choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+        message = choice.get("message")
+        model = data.get("model")
+        row["model_returned"] = model if isinstance(model, str) and re.fullmatch(
+            r"[@A-Za-z0-9./_-]{1,100}", model) else None
+        cost = neurons(data.get("usage"))
+        row["usage_verified"] = cost is not None
+        if cost is not None:
+            row["neurons"] = cost
+        if model != body["model"]:
+            row["status"] = "wrong_model"
+            ledger.write(row)
+            ledger.save()
+            raise Stop("the provider returned a different model")
+        why = choice.get("finish_reason")
+        row["finish"] = why if why in ("stop", "length", "content_filter", "refusal") else "other"
+        invalid = False
+        if isinstance(message, dict) and why == "stop" and not message.get("refusal"):
+            content = answer_only(message.get("content"), body)
+            invalid = content is None and bool(message.get("content"))
+        if invalid:
+            failed = "invalid format"
+        elif row["finish"] in ("refusal", "content_filter"):
+            failed = "refused"
+        row["status"] = "ok" if content else "failed"
+    else:
+        codes = data.get("error_codes", [])
+        row["status"] = f"http {status}"
+        row["allocation"] = isinstance(codes, list) and 3036 in codes
+        failed = "timeout" if status in (0, 408) else row["status"]
+    result = {"content": content} if content else {"failed": failed}
+    row["payload_sha256"] = digest(result)
+    ledger.write(row)
+    if not retry and (status == 200 or row["source"] != "mock"):
+        put_new(ledger.dir / "answers" / (key + ".json"), {**row, **result})
+        if row["source"] == "outbox":
+            (ledger.dir / "outbox" / (key + ".json")).unlink()
+    ledger.save()
+    if row.get("allocation"):
+        raise DailyStop("the provider reported no free allocation left")
+    if failed == "invalid format":
+        return "{}", dict(row, cached=False)
+    if content:
+        return content, dict(row, cached=False)
+    if retry:
+        return None
+    if status != 200 and row["source"] != "outbox":
+        raise Stop(f"transport failed ({status})")
+    raise CallFailed(failed)
+
+
+def record(key, data, ledger, *, status=200):
+    """Only detached offline tests can import an answer without a prior claim."""
+    if status == 200 and (not isinstance(data, dict) or not data.get("choices")):
+        raise Stop("missing completion. Use record-error for a failed attempt")
+    if type(status) is not int or status not in (0, 200) and not 400 <= status <= 599:
+        raise Stop("invalid service status")
+    with ledger.exclusive():
+        q = ledger.question(key)
+        row = next((r for r in ledger.rows() if r.get("key") == key), None)
+        if row is None and not ledger.shared:
+            row = _claim(key, ledger)
+        if not row or row["status"] != "sent" or row["source"] != "outbox":
+            raise Stop("no matching open claim")
+        try:
+            finish(row, data, status, q["body"], ledger)
+        except CallFailed:
             pass
-        elif part == "key":
-            if len(ledger.today("key")) >= BUDGET["key_checks_per_day"]:
-                raise DailyStop("enough key checks for today")
-        elif ledger.calls(part) >= BUDGET["calls_max"][part]:
-            raise OverBudget(f"{part}: all {BUDGET['calls_max'][part]} calls are used")
-        elif others and (ledger.calls(part) + len(others) >= BUDGET["calls_max"][part] or ledger.neurons_today() + worst_case(body) * (len(others) + 1) > BUDGET["stop_at_neurons_per_day"]):
-            raise Waiting("as many questions lie in the outbox as may still be asked")
-        if not paid and ledger.neurons_today() + worst_case(body) > BUDGET["stop_at_neurons_per_day"]:
-            raise DailyStop("the daily stop is reached, go on after 00:00 UTC (08:00 in Taipei)")
-        if send is outbox:
-            here.mkdir(exist_ok=True)
-            (here / f"{key}.json").write_text(json.dumps({"key": key, "part": part, "body": body}, ensure_ascii=False, indent=1), encoding="utf-8")
-            raise Waiting("the question is in the outbox")
-        row = {"id": f"{key[:12]}-{attempt}-{time.time_ns()}", "part": part, "at": now().isoformat(timespec="seconds"), "status": "sent", "source": source, "neurons": round(worst_case(body), 2)}
-        ledger.write(row)
-        start = time.monotonic()
-        status, data = send(body)
-        row["seconds"] = round(time.monotonic() - start, 1)
-        last = attempt == attempts
-        if status == 200:
-            choice = (data.get("choices") or [{}])[0]
-            row.update(status="ok", neurons=round(neurons(data.get("usage") or {}), 2) or row["neurons"], model_returned=data.get("model"), finish=choice.get("finish_reason"))
-            ledger.write(row)
-            if row["model_returned"] != body["model"]:
-                ledger.save()
-                raise Stop(f"the host answered with another model: {row['model_returned']}. The answer is not used. The owner decides what happens next")
-            content = (choice.get("message") or {}).get("content") or ""      # raw reasoning also comes back: dropped here, never stored
-            if choice.get("finish_reason") == "stop" and content:
-                keep({"content": content}, row)
+
+
+def cached(body, ledger):
+    key = digest(body)
+    path = ledger.dir / "answers" / (key + ".json")
+    if not path.is_file():
+        return None
+    saved = json.loads(path.read_text("utf-8"))
+    row = next((r for r in ledger.rows() if r.get("key") == key and r["id"] == saved.get("id")), None)
+    payload = {k: saved[k] for k in ("content", "failed") if k in saved}
+    if (not row or row.get("payload_sha256") != digest(payload) or row["status"] == "sent" or any(saved.get(k) != v for k, v in row.items())
+            or (ledger.shared and (saved.get("test_only") is not False or saved.get("source") != "outbox"))):
+        raise Stop("answer does not match a finished attempt")
+    if saved.get("failed") == "invalid format":
+        return "{}", dict(row, cached=True)
+    if "content" not in saved:
+        raise CallFailed(saved["failed"])
+    return saved["content"], dict(row, cached=True)
+
+
+def ask(body, part, ledger, send=send_to_cloudflare, sleep=time.sleep,
+        attempts=BUDGET["attempts_per_question"], source=None):
+    validate(body)
+    route = "key" if send is send_to_cloudflare else "outbox" if send is outbox else "mock"
+    if source not in (None, route) or (ledger.shared and route != "outbox"):
+        raise Stop("shared ledgers accept only the outbox route")
+    if part == "r1" and route == "key":
+        raise Stop("first batch is outbox only")
+    if route == "outbox" and part != "r1":
+        raise Stop("unsupported outbox batch")
+    key = digest(body)
+    with ledger.exclusive():
+        answer = cached(body, ledger)
+        if answer:
+            return answer
+        if route == "outbox" and any(r.get("key") == key for r in ledger.rows()):
+            raise Stop("already dispatched. Reconcile before continuing")
+        if route == "outbox":
+            path = ledger.dir / "outbox" / (key + ".json")
+            if path.exists():
+                ledger.question(key)
+            else:
+                check_budget(part, body, ledger, key)
+                put_new(path, dict(key=key, part=part, body=body))
+            raise Waiting("question is in the outbox")
+        if route == "key":
+            if any(r.get("key") == key for r in ledger.rows()):
+                raise Stop("previous transport attempt, do not repeat")
+            secrets()
+        # Only detached test doubles simulate transport retries.
+        limit = min(BUDGET["attempts_per_question"], attempts) if route == "mock" else 1
+        for attempt in range(limit):
+            check_budget(part, body, ledger, key)
+            row = begin(body, key, part, ledger, route)
+            start = time.monotonic()
+            status, data = send(body)
+            retry = attempt + 1 < limit and status in (0, 408, 429, 500, 502, 503, 504)
+            retry = retry and 3036 not in data.get("error_codes", [])
+            result = finish(row, data, status, body, ledger,
+                            elapsed=time.monotonic() - start, retry=retry)
+            if result:
                 sleep(BUDGET["seconds_between_calls"])
-                return content, {"cached": False, "key": key, **row}
-            if last:
-                keep({"failed": "no complete answer"}, row)
-                raise CallFailed("no complete answer")
-            ledger.save()
-        else:
-            codes = data.get("error_codes", [])
-            row.update(status=f"http {status} {codes}")
-            if 400 <= status < 500 and status != 408:
-                row["neurons"] = 0
-            ledger.write(row)
-            ledger.save()
-            if 3036 in codes:
-                raise DailyStop("Cloudflare says that the free allocation of today is used up")
-            if status in (401, 403):
-                raise Stop(f"Cloudflare does not accept the key ({status} {codes}). Make a new one")
-            if status in (400, 404, 410, 413):
-                raise Stop(f"Cloudflare answered {status} {codes}. Asking again would not help")
-            if last:
-                raise Stop(f"Cloudflare is not answering ({status} {codes}). Start this workflow again later, it goes on from here")
-        sleep(20)
+                return result
+            sleep(20)
+    raise Stop("no attempts permitted")
 
 
 def main(argv):
     what = argv[1] if len(argv) > 1 else "help"
     ledger = Ledger(os.environ.get("AI_LEDGER_DIR", ROOT / "data/ai"))
+    if what in ("claim", "record", "record-error") and not ledger.shared:
+        raise Stop("the CLI requires a shared ledger. No dispatch is authorized")
     if what == "check-key":
         body = {"model": BUDGET["model"], "messages": [{"role": "user", "content": "Answer with the single word OK."}], "max_tokens": 200, "reasoning_effort": "low"}
         body["messages"][0]["content"] += f" Check of {now().isoformat(timespec='seconds')}."
@@ -247,6 +489,15 @@ def main(argv):
         from drought import plan_text
         print(plan_text())
         return 0
+    if what == "claim":
+        claim(argv[2], ledger)
+        print("Recorded. Send this request only once.")
+        return 0
+    if what == "record-error":
+        if int(argv[3]) == 200:
+            raise Stop("use record for a completion")
+        record(argv[2], {"error_codes": [int(n) for n in argv[4:]]}, ledger, status=int(argv[3]))
+        return 0
     if what == "record":
         record(argv[2], json.loads(pathlib.Path(argv[3]).read_text(encoding="utf-8")), ledger)
         return 0
@@ -260,4 +511,9 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    try:
+        sys.exit(main(sys.argv))
+    except (Stop, CallFailed) as error:
+        sys.exit(f"STOP: {error}")
+    except (OSError, ValueError, IndexError, KeyError):
+        sys.exit("STOP: check the input and ledger files")
