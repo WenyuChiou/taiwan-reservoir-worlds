@@ -104,6 +104,16 @@ actions.finish=()=>stage.finish()
 function spoken(label,n,role,source){
   return `<span class="measure ${role}">${label} <b>${fmt(n)}</b> ${source||''}</span>`
 }
+// A common scale, relative to the same starting storage, for two zero-inflow previews.
+function remaining(n,role){
+  const row=weekLine(n,true)[6]
+  return `<span class="remains ${role}"><b>剩 ${percent(row.end/row.capacity)} ${badge()}</b>
+    <span aria-hidden="true"><i style="width:${clamp(row.end/week.start)*100}%"></i></span></span>`
+}
+function twoLevels(q){
+  return `<div class="rulers"><small>七天沒有進水 · 滿格為起點 ${percent(week.start/week.capacity)} ${badge()}</small>
+    <div>${remaining(app.play.amount,'you')}${remaining(q.amount,'ai')}</div></div>`
+}
 function openingDrop() {
   const g=app.play,q=guess(),valid=Number.isFinite(q?.amount)
   const old=week.comparison, peopleGuess=people.items.people
@@ -114,21 +124,22 @@ function openingDrop() {
   const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('AI 猜真人',peopleGuess.amount,'ai',badge()):''
   mount('reveal',`<div class="question"><p class="eyebrow">5 月 25 日 · 每天放水量 <span>萬 m³</span></p>
     <h1 id="revealTitle">這是你的決定。</h1></div>
-    <div id="dropMask" aria-hidden="true" hidden>${valid?crystal():''}</div>
+    <div id="dropMask" aria-hidden="true" hidden>${valid?crystal():''}<span>打開封存的猜測</span></div>
     <div class="horizon" id="waterlines">
       <div class="landing you">${spoken('你',g.amount,'you')}</div>
       <div class="landing ai" id="aiLanding" hidden>${spoken('AI 猜你',q?.amount,'ai',badge())}</div>
     </div>
+    <div id="previewLines" hidden>${valid?twoLevels(q):''}</div>
     <div class="console revealed">
       <div id="peopleLine" hidden>${human}</div><div id="moreLine" hidden>${more}</div>
       <button class="text" data-act="finish">略過動畫 →</button>
     </div>`,gameNotes())
   const label=valid?verdict(q.amount,g.amount):g.skip?'你跳過了猜測。':'這次沒有有效的猜測。'
-  const at=valid?2.2:.45
+  const at=valid?1.58:.45
   const humanAt=at+(valid?1.5:.15)
   const mask=$('dropMask')
   let last=-1
-  stage.play(humanAt+(showPeople?2.25:.92),(_,time)=>{
+  stage.play(humanAt+(showPeople?1.95:.36),(_,time)=>{
     const turn=time>=humanAt+.88?4:time>=humanAt?3:time>=at?2:valid&&time>.52?1:0
     if(turn===last)return
     last=turn
@@ -137,6 +148,7 @@ function openingDrop() {
     mask.classList.toggle('burst',turn>=2)
     $('revealTitle').textContent=turn<2?'這是你的決定。':label
     $('aiLanding').hidden=!(valid&&turn>=2)
+    $('previewLines').hidden=!(valid&&turn>=2)
     $('peopleLine').hidden=turn<3
     $('moreLine').hidden=turn<4
     stage.set({A:left,B:turn>=2?right:null})
@@ -172,12 +184,13 @@ function outcome(){
     <p class="eyebrow">${valid?'AI 猜你':'換你決定'} <span>萬 m³／天</span> ${badge()}</p>
     <h1>${title}</h1>${reason}</div>
     <div class="console summary">
-      <div>${bars(amountRows())}${week.comparison?'':'<small>真人放水量尚未核對，這次先留白。</small>'}</div>
+      <div>${bars(amountRows())}${week.comparison?'':'<small>真人放水量待核對</small>'}</div>
       <div class="stack">${pill('看這七天發生什麼 '+arrow,'film',true)}
-      <div class="actions"><button class="text" data-act="card">做成一張圖</button><button class="text" data-act="again">再選一次</button></div></div>
-    </div>`,`<div class="next">${pill('換一種想法 '+arrow,'go-minds',true)}${pill('重看揭曉','reopen')}</div>`+gameNotes()+extra)
+      <div class="actions"><button class="text" data-act="go-minds">換一種想法 →</button>
+        <button class="text" data-act="card">做成一張圖</button><button class="text" data-act="again">再選一次</button></div></div>
+    </div>`,`<div class="next">${pill('重看揭曉','reopen')}</div>`+gameNotes()+extra)
   stage.set({A:lineWorld(weekLine(g.amount,true),'you'),B:valid?lineWorld(weekLine(q.amount,true),'ai'):null})
-  if(valid)$('marks').innerHTML='<div class="divider"></div><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>'
+  if(valid)$('marks').innerHTML='<div class="divider"></div><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>'+twoLevels(q)
   say(title)
 }
 actions.reopen=()=>{app.play.phase='drop';openingDrop()}
@@ -202,11 +215,21 @@ actions.film=()=>{
   $('marks').innerHTML=`<div class="divider"></div><div class="twin-names">
     <span class="you">◆ 你 <b id="levelA"></b> ${badge()}</span>
     <span class="${role}">${valid?'■':'┄'} ${otherName} <b id="levelB"></b> ${badge()}</span></div>
-    <div class="magnify" hidden id="loupe"><div id="etching"></div><small>同段岸線 · 蓄水率差距放大 8 倍</small></div>`
+    <div class="magnify" hidden id="loupe"><div id="etching"></div><small></small></div>`
   const gap=(left[6].end-right[6].end)/week.capacity
   const near=Math.abs(gap)<.03
-  $('etching').innerHTML=`<i class="you" style="bottom:${50+gap*400}%"></i><i class="${role}" style="bottom:${50-gap*400}%"></i>`
-  if(gap===0)$('loupe').querySelector('small').textContent='兩條線重合，蓄水率相同'
+  let magnification=8
+  // Scale the difference in storage fractions, never the elevation of the terrain.
+  while(Math.abs(gap)>0&&Math.abs(gap)*magnification<.22&&magnification<8192)magnification*=2
+  const offset=gap*magnification
+  $('etching').innerHTML=`<svg viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="coast" x2="0" y2="1"><stop stop-color="#997d57"/><stop offset="1" stop-color="#d7b880"/></linearGradient></defs>
+      <path d="M0 12 10 10 14 15 37 17 54 24 60 23 86 32 125 41 163 55 217 62 234 68 300 73V80H0Z" fill="url(#coast)"/>
+      <path d="M0 22 29 25 90 43 137 58 171 67 233 76M0 38 25 40 105 63 149 78" stroke="#745237" fill="none"/>
+      <path d="M0 ${40+Math.abs(offset)*40}H300V80H0Z" fill="#4dd7ce" opacity=".34"/>
+    </svg><i class="you" style="bottom:${50+offset*50}%"></i><i class="${role}" style="bottom:${50-offset*50}%"></i>`
+  $('loupe').querySelector('small').textContent=Math.abs(gap)<1e-12?'兩條線重合，蓄水率相同':
+    `同段岸線示意 · 蓄水率差距放大 ${fmt(magnification)} 倍`
   let last=-1
   stage.play(10,p=>{
     const day=p*7, i=clamp(Math.ceil(day)-1,0,6)
@@ -215,9 +238,10 @@ actions.film=()=>{
     const zoom=near?ease((p-.82)/.18):0
     const aspect=$('land').clientWidth/$('land').clientHeight/2
     stage.set({A,B,rain,dry:1-rain,camera:interpolate(viewFor('',aspect),viewFor('edge',aspect),zoom)})
-    $('loupe').hidden=zoom<.54
-    $('levelA').textContent=percent(A.fill[0])
-    $('levelB').textContent=percent(B.fill[0])
+    $('loupe').hidden=!near||p<1
+    const precision=zoom>.54&&Math.abs(gap)<.002?3:1
+    $('levelA').textContent=fmt(A.fill[0]*100,precision)+'%'
+    $('levelB').textContent=fmt(B.fill[0]*100,precision)+'%'
     $('duration').value=day
     if(last===i)return
     last=i

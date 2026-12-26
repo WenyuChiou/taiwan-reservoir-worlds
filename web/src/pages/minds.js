@@ -1,5 +1,5 @@
 // The profile is a transparent vessel. All heads use the same vertical scale.
-function portrait(m,index,amount,max) {
+function portrait(m,index,amount,max,reference) {
   const shape='M26 112Q30 96 22 85C-2 53 12 12 46 7Q89 0 92 46L103 63Q104 67 92 68L94 74 91 78 93 82 90 90Q89 97 79 96L68 95 67 112Z'
   const line=112-106*clamp((amount||0)/max)
   return `<svg viewBox="0 0 114 120" class="profile" aria-hidden="true">
@@ -24,22 +24,25 @@ function portrait(m,index,amount,max) {
       ${({plain:'<circle r="10"/>',habit:'<path d="M9 -5A10 10 0 1 0 9 4M2 -5H10V-13"/>',
        loss:'<path d="M-12 0H12M0 0V13M-5 8L0 13 5 8M-12 -6H12"/>',
        threat:'<path d="M0 -12L11 -7 9 3Q7 9 0 13Q-7 9 -9 3L-11 -7Z"/>'})[m.id]||'<circle r="7"/>'}
-    </g></svg>`
+    </g>
+    <path d="M1 ${112-106*clamp(reference/max)}h112" stroke="#eff5f6" stroke-width="2.3" stroke-dasharray="7 5" fill="none"/>
+  </svg>`
 }
 
 function minds(){
   const list=data.minds
   const lookup=list.map(m=>people.items['mind_'+m.id])
-  const max=Math.max(220,...lookup.map(row=>row.amount||0))
   const comparison=week.comparison
   const ref=comparison?.release??week.reference
-  const refWord=comparison?'當年的水庫人員':'照規線放水'
+  const max=Math.max(220,ref,...lookup.map(row=>row.amount||0))
+  const refWord=comparison?'當年的水庫人員':'照規線放'
   const buttons=list.map((m,i)=>{
     const row=lookup[i]
     return `<button type="button" class="mind" data-act="mind" data-index="${i}" aria-pressed="false">
-      ${portrait(m,i,row.amount,max)}
+      ${portrait(m,i,row.amount,max,ref)}
       <b>${esc(m.name_zh)}</b>
-      <span class="ai attribution">AI 演的</span><span class="mind-n">${fmt(row.amount)} ${badge()}</span></button>`
+      <span class="ai attribution">AI 演的</span><span class="mind-n">${fmt(row.amount)} ${badge()}</span>
+      <span class="mind-result">${Number.isFinite(row.amount)?remaining(row.amount,'ai'):'沒有回答'}</span></button>`
   }).join('')
   const details=list.map((m,i)=>{
     const item=lookup[i]
@@ -58,11 +61,14 @@ function minds(){
     <p id="mindEffect"></p>
    </div>
    <div class="console mind-controls">
-     <div class="heads" role="group" aria-label="選一種想法">${buttons}</div>
-     <div class="mind-reference"><p>頭裡的水就是每天的放水量（萬 m³）</p>
+     <div class="heads" role="group" aria-label="選一種想法">
+       <span id="together" class="all-seen" hidden>七天沒進水，各剩多少？滿格是起點</span>
+       ${buttons}</div>
+     <div class="mind-reference"><p>頭裡的水是每天放的量（萬 m³）</p>
+       <small>虛線是${comparison?'當年七天的平均':'按蓄水量限制供水的基準'}</small>
        ${spoken(refWord,ref,comparison?'human':'rule',comparison?'推估':badge())}
        <small>${comparison?'平均每天的放水量':esc(week.rule_note)}</small>
-       <button class="text" data-act="theory">為什麼有這種想法？ ↗</button>
+       <button class="text" data-act="theory">為什麼這樣想 ↗</button>
      </div>
    </div>`,`<div class="next">${pill('讓 AI 猜你 '+arrow,'go-choose',true)}</div>
     <p>這是 AI 演的，不是當年的人心裡的話。只有一個早上，說不出哪一種想法比較對。</p>
@@ -82,7 +88,8 @@ function minds(){
   function change(index,live) {
     const m=list[index],item=lookup[index], amount=item.amount
     const before=stage.opts.A, after=dryWorld(amount)
-    const last=app.hot===null?null:lookup[app.hot].amount
+    const prior=app.hot
+    const last=prior===null?null:lookup[prior].amount
     app.seen.add(m.id);app.hot=index
     const all=app.seen.size===list.length
     controls.forEach((button,i)=>{
@@ -92,9 +99,9 @@ function minds(){
     const valid=Number.isFinite(amount)
     $('mindTitle').textContent=m.name_zh
     $('mindVoice').textContent=valid?'「'+item.answer.thought_zh+'」':'這次沒有有效的回答，放水量留白。'
-    const equal=valid&&lookup.some((q,k)=>k!==index&&app.seen.has(list[k].id)&&q.amount===amount)
-    const delta=last!==null&&last!==amount&&valid? `比剛才${amount>last?'多':'少'}放 ${fmt(Math.abs(last-amount))} 萬 m³。`:''
-    $('mindEffect').innerHTML=valid?`每天放 <b>${fmt(amount)}</b> 萬 m³ ${badge()}<br>${equal?'這兩種想法，這次放得一樣多。':delta||esc(m.line_zh)}`:''
+    const equal=valid&&prior!==null&&prior!==index&&last===amount
+    const delta=Number.isFinite(last)&&last!==amount&&valid? `比「${esc(list[prior].name_zh)}」${amount>last?'多':'少'}放 ${fmt(Math.abs(last-amount))} 萬 m³ ${badge()}`:''
+    $('mindEffect').innerHTML=valid?`每天放 <b>${fmt(amount)}</b> 萬 m³ ${badge()}<br>${equal?`和「${esc(list[prior].name_zh)}」相比，這兩種想法，這次放得一樣多。`:delta||esc(m.line_zh)}`:''
     say(m.name_zh+'，'+$('mindVoice').textContent)
     const button=controls[index], icon=button.querySelector('svg')
     const old=before.fill[0]
@@ -106,7 +113,7 @@ function minds(){
       setBlend(1)
       if(all) {
         $('stage').classList.add('compared')
-        $('marks').innerHTML='<div class="all-seen">四種想法都試過了 · 再點一顆來比較</div>'
+        $('together').hidden=false
       }
     }
     stage.running=null
@@ -116,11 +123,11 @@ function minds(){
     }
     if(!live||!valid||stopMotion.matches){finish();return}
     const land=$('land').getBoundingClientRect(),box=icon.getBoundingClientRect()
-    const start=[box.left+box.width*.76-land.x,box.top+box.height*.54-land.y]
-    stage.play(.91,(p)=>{
-      const turn=Math.sin(Math.PI*p)
+    const start=[box.left+box.width*.80-land.x,box.top+box.height*.55-land.y]
+    stage.play(.85,(p)=>{
+      const turn=Math.sin(Math.PI*clamp(p/.85))
       icon.style.transform=`translateY(${-turn*11}px) rotate(${turn*37}deg)`
-      icon.querySelector('.waterInHead').style.translate=`0 ${turn*31}px`
+      icon.querySelector('.waterInHead').style.translate=`0 ${turn*15}px`
       setBlend(ease(p/.82))
       stage.overlay=(ctx,w,h,t,s,projection)=>{
         const dam=projection?stage.scene.project(projection,[-2.38,.45,-.36]):[.25,.69]
@@ -135,16 +142,19 @@ function minds(){
 function pour(ctx,from,to,p){
   ctx.save()
   const tx=to[0]-from[0],ty=to[1]-from[1]
-  const height=Math.min(240,Math.abs(ty)*.57+100)
+  const height=Math.min(75,Math.abs(ty)*.12+28)
+  const head=clamp(p/.62),tail=clamp((p-.4)/.6)
+  const px=v=>from[0]+tx*v,py=v=>from[1]+ty*v-4*height*v*(1-v)
   ctx.globalCompositeOperation='lighter'
-  for(let i=0;i<75;i++){
-    const v=(p-i/200)/.57
-    if(v<0||v>1)continue
-    const spread=(i%7-3)*(1-v)
-    const x=from[0]+tx*v+spread, y=from[1]+ty*v-4*height*v*(1-v)
-    ctx.beginPath()
-    ctx.arc(x,y,1+i%5,0,Math.PI*2)
-    ctx.fillStyle=i%3?'#71f0ff9c':'#ceacffab';ctx.fill()
+  ctx.lineCap='round'
+  ctx.beginPath()
+  ctx.moveTo(px(tail),py(tail))
+  for(let i=1;i<=28;i++){
+    const v=mix(tail,head,i/28)
+    ctx.lineTo(px(v),py(v))
+  }
+  for(const [size,color] of [[10,'#907cf142'],[4,'#84c8ff8c'],[1.4,'#ead9fff3']]){
+    ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke()
   }
   if(p>.56){
     ctx.strokeStyle=`rgba(210,205,255,${1-p})`
