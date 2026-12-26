@@ -1,8 +1,8 @@
 {
   "name": "石門水庫",
   "id": "shihmen",
-  "reservoir_id": null,
-  "effective_capacity": null,
+  "reservoir_id": "10201",
+  "effective_capacity": 20351,
   "rule_curve": "shihmen_2022",
   "drain_days": 7,
   "demand_method": "The annual public and industrial volumes form public demand. Allocate annual public and farm volumes by calendar days in each month, then equally across days. Estimates require an earlier published demand plan.",
@@ -25,5 +25,9 @@
       "farm": 85
     },
     "daily_adjustment": 0
-  }
+  },
+  "capacity_unit": "10k_m3",
+  "survey": "2025-11",
+  "capacity_reference": "data/annual/shimen.csv",
+  "id_reference": "https://www-ws.wra.gov.tw/001/Upload/OldFileWranb//media/382057/ed000499%E6%95%B4%E5%90%88.pdf#page=43"
 }

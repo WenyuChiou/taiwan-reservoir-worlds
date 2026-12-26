@@ -1,7 +1,7 @@
 """As-of inputs for the Shimen demonstration and the separately audited run."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 from hashlib import sha256
 import json
@@ -10,8 +10,9 @@ from pathlib import Path
 from statistics import fmean, median
 
 from pipeline.balance import finite
-from pipeline.simulate.history import feedback, prior_adjustment, read_days, reconcile
-from pipeline.simulate.rules import CASE, CURVES, Demand, MissingSource, ROOT, curve
+from pipeline.simulate.history import feedback, read_days
+from pipeline.simulate.published import ANNOUNCEMENTS, calendar_data
+from pipeline.simulate.rules import CASE, CURVES, Demand, MissingSource, ROOT, capacity_for, curve
 
 START = date(2020, 9, 1)
 WEEK = date(2021, 5, 25)
@@ -49,12 +50,17 @@ class Inputs:
     corrections: dict
     operators: dict | None
     source_hash: str
+    operator_weeks: tuple = field(default_factory=tuple)
+    sources_by_day: dict = field(default_factory=dict)
+
+    def cap(self, day):
+        return capacity_for(day, self.capacity)
 
     def __post_init__(self):
         scale_check(self.scale)
         for d in (START, WEEK):
-            finite(self.openings[d], self.capacity[d.year])
-            if not 0 <= self.openings[d] <= self.capacity[d.year]:
+            finite(self.openings[d], self.cap(d))
+            if not 0 <= self.openings[d] <= self.cap(d):
                 raise ValueError("Opening balance outside capacity")
 
     def snapshot(self, day, days, storage, *, people=False):
@@ -73,7 +79,7 @@ class Inputs:
         month = ("early " if day.day <= 10 else "middle of " if day.day <= 20 else "late ")
         state = {
             "days": days, "month": month + MONTHS[day.month - 1],
-            "capacity": volume(self.capacity[day.year]), "storage_now": volume(storage),
+            "capacity": volume(self.cap(day)), "storage_now": volume(storage),
             "planned_demand_per_day": {k: volume(v) for k, v in asdict(self.plan[day]).items()},
             "inflow_per_day_last_4_weeks": weeks(flow),
             "rain_mm_last_4_weeks": [round(fsum(wet[i:i + 7]), 2) for i in range(0, 28, 7)],
@@ -106,10 +112,15 @@ def example_inputs():
                   None, sha256(trigger.encode()).hexdigest())
 
 
+def text_hash(path):
+    """Match Git text blobs across Windows and Unix. Binary source digests stay byte-for-byte."""
+    return sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def pinned(folder, evidence):
-    """Resolve an existing file inside the evidence package and verify its bytes."""
+    """Verify a UTF-8 JSON receipt confined to the evidence package."""
     path = (folder / evidence["path"]).resolve()
-    if not path.is_relative_to(folder.resolve()) or not path.is_file() or file_hash(path) != evidence["sha256"]:
+    if not path.is_relative_to(folder.resolve()) or not path.is_file() or text_hash(path) != evidence["sha256"]:
         raise MissingSource("Missing or changed evidence file")
     return path
 
@@ -129,77 +140,98 @@ def check_availability(year, row):
             raise MissingSource(f"{year} {key} was unavailable before {cutoff}")
 
 
+def measured_inputs(scale=1.37):
+    """Audited historical scenario for local tests. Ineligible for a shared ledger."""
+    scale_check(scale)
+    asof, results, choice = calendar_data()
+    observations = check_series(START - 28 * ONE, END)
+    demand, capacity, corrections, sources = {}, {}, {}, {}
+    for day in observations:
+        demand[day], capacity[day], corrections[day] = asof.values(day)
+        py, cy = asof.sources(day)
+        sources[day] = dict(plan=py, capacity=cy, adjustment=asof.prior(day))
+    for year, start in ((2020, START), (2021, date(2021, 1, 1))):
+        py, cy = asof.sources(start)
+        check_availability(year, {
+            "capacity_available_on": str(asof.issues[cy].capacity),
+            "plan_available_on": str(asof.issues[py].operations),
+            "start_available_on": str(asof.issues[year - 1].operations),
+        })
+    # A separate lookup for retrospective comparison. A snapshot may take only
+    # releases through yesterday, and only when asked to guess human decisions.
+    operators = {}
+    for y in (2020, 2021):
+        for row in results[y].history:
+            operators[row.observation.day] = dict(release=row.observation.candidate_release,
+                                                  storage=float(row.closing))
+    starts = {d: asof.origin(d) for d in (START, WEEK)}
+    origin = file_hash(ROOT / "data/annual/weeks.json") + file_hash(ANNOUNCEMENTS)
+    return Inputs(True, scale, observations, starts, capacity, demand, corrections, operators,
+                  sha256(origin.encode()).hexdigest(), tuple(choice["weeks"]), sources)
+
+
+def earlier_week(day, scale):
+    """Early reports lack dated plans and stocks. Include only observed prior weeks."""
+    first = day - 28 * ONE
+    past = check_series(first, day - ONE)
+    inflow, rain = feedback(first, day - ONE, past)
+    release = [o.candidate_release for o in past.values()]
+    if any(v is None or v < 0 for v in release):
+        raise MissingSource("Missing earlier weekly releases")
+    scale_check(scale)
+
+    def weekly(values):
+        return [round(scale * fmean(values[i:i+7]), 3) for i in range(0, 28, 7)]
+
+    month = ("early " if day.day <= 10 else "middle of " if day.day <= 20 else "late ")
+    return dict(period_days=7, month=month + MONTHS[day.month - 1],
+                release_per_day_last_4_weeks=weekly(release),
+                inflow_per_day_last_4_weeks=weekly(inflow),
+                rain_mm_last_4_weeks=[round(fsum(rain[i:i+7]), 2) for i in range(0, 28, 7)])
+
+
+def verify_readings(a, b):
+    reference = CURVES["shihmen_2022"]["rows"]
+    if len(reference) != 12 or b.get("answer", {}).get("unclear_cells") != []:
+        raise MissingSource("Incomplete rule check")
+    for key, heading in (("upper", "上限"), ("lower", "下限"), ("severe", "嚴重下限")):
+        values = [m[key] for m in reference]
+        if a.get(key) != values or b["answer"].get(heading + "有效蓄水量") != values:
+            raise MissingSource("Rule readings disagree")
+
+
 def audited_inputs(manifest, multiplier):
-    """Require frozen, independently reconciled inputs. Never fill a gap with the demo."""
+    """Private evidence refers to the published frozen data. Never require raw archives on a second PC."""
     manifest = Path(manifest)
     if not manifest.is_file() or not Path(multiplier).is_file():
         raise MissingSource("The verified annual package or volume multiplier is missing")
-    package = json.loads(manifest.read_text("utf-8"))
-    if package.get("sample") is not False or package.get("version") != "shimen-annual-1":
+    pkg = json.loads(manifest.read_text("utf-8"))
+    if pkg.get("sample") is not False or pkg.get("version") != "shimen-annual-2":
         raise MissingSource("No approved annual data package")
-    folder = manifest.parent
-    for key in ("32726", "32727", "32728", "reading_a", "reading_b", "checks"):
-        pinned(folder, package["evidence"][key])
-    if package["evidence"]["reading_a"]["sha256"] == package["evidence"]["reading_b"]["sha256"]:
-        raise MissingSource("Two independent readings are needed")
-    expected = CURVES["shihmen_2022"]["rows"]
-    for key in ("reading_a", "reading_b"):
-        if package[key] != expected:
-            raise MissingSource("Rule readings disagree")
-    proof = json.loads(pinned(folder, package["evidence"]["checks"]).read_text("utf-8"))
-    if not all(proof.get(str(test)) == "pass" for test in (1, 2, 3, 17, 20, 21, 22, 23, 24, 28, 29, 30, 39)):
-        raise MissingSource("Mandatory checks have not passed")
-    if not proof.get("mock_complete") or proof.get("data_sha256") != file_hash(pinned(folder, package["annual"])):
-        raise MissingSource("Offline proof does not cover these inputs")
-    scale = scale_check(json.loads(Path(multiplier).read_text("utf-8"))["factor"])
-    if file_hash(multiplier) != package["multiplier_sha256"]:
+    if text_hash(multiplier) != pkg["multiplier_sha256"]:
         raise MissingSource("Multiplier changed")
-    rows = json.loads(pinned(folder, package["annual"]).read_text("utf-8"))
-    capacity, operators, audits, plans = {}, {}, [], {}
-    previous = None
-    for year in range(2018, 2022):
-        if file_hash(ROOT / f"data/history/shimen-{year}-daily.csv") != package["daily"][str(year)]:
-            raise MissingSource("Daily series changed")
-        a = rows[str(year)]
-        check_availability(year, a)
-        series = list(read_days(date(year, 1, 1), date(year, 12, 31)))
-        if any(o.candidate_release is None for o in series):
-            raise MissingSource(f"Incomplete release record for {year}")
-        annual = fsum(o.candidate_release for o in series)
-        # Comparison at the recorded precision, in ten thousand cubic metres.
-        finite(a["release"], a["resolution"])
-        if not 0 < a["resolution"] <= 1 or abs(annual - a["release"]) > a["resolution"] / 2:
-            raise MissingSource(f"Unconfirmed release composition for {year}")
-        if previous is not None and abs(a["start"] - previous) >= .01:
-            raise MissingSource("Annual balances do not join")
-        if a.get("end") is None:
-            raise MissingSource(f"Missing year-end storage for {year}")
-        previous = a["end"]
-        capacity[year] = a["capacity"]
-        report, replay = reconcile(year, a["start"], a["end"], a["capacity"], series,
-                                   definition_checked=True, published_on=date.fromisoformat(a["published_on"]))
-        if not report.usable:
-            raise MissingSource(f"Annual storage mismatch for {year}")
-        audits.append(report)
-        for obs, result in zip(series, replay, strict=True):
-            operators[obs.day] = dict(release=obs.candidate_release, storage=result.end)
-        plans[year] = (date.fromisoformat(a["plan_available_on"]),
-                       Demand.annual(a["public"], a["industry"], a["agriculture"], year))
-    observations = check_series(START - 28 * ONE, END)
-    demand, adjustments = {}, {}
-    for day in observations:
-        if day < START:
-            continue
-        available, demand[day] = plans[day.year]
-        if available >= day:
-            raise MissingSource("Demand estimate uses a later publication")
-        adjustments[day] = prior_adjustment(day, audits)
-    # A retrospective curve may close with the year's residual. Each scenario starts
-    # from an as-of reconstruction, using prior-year corrections even in the lead-in.
-    openings = {}
-    for day in (START, WEEK):
-        before = [o for o in read_days(date(day.year, 1, 1), day - ONE)]
-        openings[day] = rows[str(day.year)]["start"] + fsum(
-            o.inflow - o.candidate_release + prior_adjustment(o.day, audits) for o in before)
-    return Inputs(False, scale, observations, openings, capacity, demand, adjustments,
-                  operators, file_hash(manifest))
+    scale = scale_check(json.loads(Path(multiplier).read_text("utf-8"))["factor"])
+
+    def load(name):
+        item = pkg["evidence"][name]
+        return json.loads(pinned(manifest.parent, item).read_text("utf-8"))
+
+    verify_readings(load("reading_a"), load("reading_b"))
+    hits, receipt = load("comparison"), load("intake")
+    for key in ("32726", "32727", "32728"):
+        sha = receipt["hashes"].get(key + ".csv", "")
+        if len(sha) != 64 or hits[key]["matched_rows"] != 1 or not hits[key]["matched_columns"]:
+            raise MissingSource("Unverified annual cross-check")
+        for _, _, offset in hits[key]["matched_columns"]:
+            error = float(offset)
+            finite(error)
+            if not 0 <= error <= 0.05:
+                raise MissingSource("Annual precision mismatch")
+    check = load("checks")
+    if not all(check.get(str(i)) == "pass" for i in (1, 2, 3, 17, 20, 21, 22, 23, 24, 28, 29, 30, 39, 40)):
+        raise MissingSource("Mandatory checks have not passed")
+    base = measured_inputs(scale)
+    if (check.get("mock_complete") is not True or check.get("data_sha256") != base.source_hash
+            or load("weeks") != json.loads((ROOT / "data/annual/weeks.json").read_text("utf-8"))):
+        raise MissingSource("Offline proof does not cover these dates and inputs")
+    return replace(base, sample=False, source_hash=text_hash(manifest))

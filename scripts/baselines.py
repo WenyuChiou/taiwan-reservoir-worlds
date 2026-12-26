@@ -1,6 +1,7 @@
-"""Audit the frozen daily calendar and compute two labelled scenario baselines."""
+"""Replay the two drought baselines and their separately reconciled operator record."""
 
-from datetime import date
+import argparse
+from datetime import date, timedelta
 import json
 from pathlib import Path
 import sys
@@ -20,8 +21,14 @@ def sample_scenario():
     return days, cfg["start"], capacities, demand, residuals
 
 
-def report():
-    sample = sample_scenario()
+def report(example=True):
+    if example:
+        sample = sample_scenario()
+    else:
+        from pipeline.llm.inputs import measured_inputs, START
+        inputs = measured_inputs()
+        sample = ([r for d, r in inputs.observations.items() if d >= START],
+                  inputs.openings[START], inputs.capacity, inputs.plan, inputs.corrections)
     lines = {}
     for policy in ("rule", "full"):
         rows = baseline(*sample, policy)
@@ -33,15 +40,26 @@ def report():
                              worst_balance_error=max(abs(r["start"] + obs.inflow +
                                  r["adjustment"] + r["underflow"] - r["applied"] -
                                  r["spill"] - r["end"]) for obs, r in zip(sample[0], rows, strict=True)))
-    years = {}
-    for year in range(2018, 2027):
-        days = list(read_days(date(year, 1, 1), min(date(year, 12, 31), date(2026, 12, 25))))
-        years[year] = dict(days=len(days), absent_inflow=sum(d.inflow is None for d in days),
-                           missing_components=sum(d.candidate_release is None for d in days),
-                           status="annual anchors unavailable", operator_replay_error=None)
-    return dict(sample=True, note="樣本。實測入流，起點、容量、需求和修正量為示範設定。",
-                rule_note=RULE_NOTE, baselines=lines, annual_audit=years)
+    if example:
+        return dict(sample=True, note="樣本。實測入流，起點、容量、需求和修正量為示範設定。",
+                    rule_note=RULE_NOTE, baselines=lines, annual_audit={})
+    from pipeline.simulate.calendar_audit import verified
+    from pipeline.llm.inputs import WEEK
+    audit = {y: r.report for y, r in verified()[0].items()}
+    actual = [inputs.operators[d.day] for d in sample[0]]
+    if len(actual) != 308:
+        raise ValueError("Incomplete operator comparison")
+    return dict(sample=False, note="真人（推估）包含發電與洪水調節。用後來的修正版。",
+                rule_note=RULE_NOTE, baselines=lines, annual_audit=audit,
+                start=inputs.openings[START], week_start=inputs.openings[WEEK],
+                comparison=dict(days=len(actual), first=str(sample[0][0].day), last=str(sample[0][-1].day),
+                                estimated_release=sum(v["release"] for v in actual),
+                                final=actual[-1]["storage"]),
+                chronology={str(d): v for d, v in inputs.sources_by_day.items()
+                            if d >= START and (d == START or v != inputs.sources_by_day[d - timedelta(days=1)])})
 
 
 if __name__ == "__main__":
-    print(json.dumps(report(), ensure_ascii=False, indent=2))
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--example", action="store_true", help="retain the illustrative initial conditions")
+    print(json.dumps(report(cli.parse_args().example), ensure_ascii=False, indent=2))

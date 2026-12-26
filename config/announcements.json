@@ -1,0 +1,43 @@
+{
+  "title": "經濟部水利署統計動態",
+  "version": "營運數字用後來的修正版。依原年度刊物已確認的公告日隔天起算。2020 容量採修正版的公告日。",
+  "source": "https://www.wra.gov.tw/News.aspx?n=2881&sms=9052",
+  "retrieved": "2026-12-26",
+  "editions": [
+    {
+      "year": 2016,
+      "operations": "2017-05-01",
+      "capacity": "2017-05-01",
+      "operations_page": 18,
+      "capacity_page": 18
+    },
+    {
+      "year": 2017,
+      "operations": "2018-04-30",
+      "capacity": "2018-04-30",
+      "operations_page": 15,
+      "capacity_page": 15
+    },
+    {
+      "year": 2018,
+      "operations": "2019-04-30",
+      "capacity": "2019-04-30",
+      "operations_page": 14,
+      "capacity_page": 14
+    },
+    {
+      "year": 2019,
+      "operations": "2020-05-01",
+      "capacity": "2020-05-01",
+      "operations_page": 14,
+      "capacity_page": 14
+    },
+    {
+      "year": 2020,
+      "operations": "2021-04-30",
+      "capacity": "2021-06-04",
+      "operations_page": 14,
+      "capacity_page": 13
+    }
+  ]
+}

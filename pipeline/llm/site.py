@@ -28,7 +28,7 @@ def files_for(inputs, result):
                     rule_note=RULE_NOTE, rule_verified=CURVES["verified"],
                     rebuilt=[] if inputs.sample else ["storage"],
                     sources=["石門水庫營運統計", "2022 年版石門水庫運用要點",
-                             "示範情境，非實際 AI 回答" if inputs.sample else "年度營運資料與已保存決定"],
+                             "示範情境，非實際 AI 回答" if inputs.sample else "水利署營運與容量資料，用後來的修正版。重播已保存的決定。"],
                     **kwargs)
 
     proposed = result["people"]
@@ -41,7 +41,7 @@ def files_for(inputs, result):
                           days=[inputs.operators[d] for d in week], estimated=True)
     choose = document("choose/2021-05-25.json", "換你決定", arms=result[CHOOSE],
                       start=inputs.openings[WEEK], demand=inputs.plan[WEEK].total,
-                      capacity=inputs.capacity[WEEK.year], comparison=comparison,
+                      capacity=inputs.cap(WEEK), comparison=comparison,
                       reference=inputs.plan[WEEK].baseline(inputs.openings[WEEK], curve(WEEK)),
                       inflows=[inputs.observations[d].inflow for d in week],
                       rain=[inputs.observations[d].rain_mm for d in week],
@@ -51,7 +51,7 @@ def files_for(inputs, result):
                            inputs.corrections, name) for name in ("rule", "full")}
     policy = document("policy/drought_2020_21.json", "四種管法與兩條程式對照線",
                       arms=result[DRY], baselines=base, levels=[curve(d) for d in period],
-                      capacity=[inputs.capacity[d.year] for d in period],
+                      capacity=[inputs.cap(d) for d in period],
                       demand=[inputs.plan[d].total for d in period],
                       comparison=[inputs.operators[d] for d in period] if inputs.operators else None)
     return {
@@ -134,6 +134,26 @@ def review(files, *, production, models=None):
             raise ValueError("people: missing visitor branches")
         for item in people.values():
             real(item["receipt"], allowed, "people")
+        earlier = files["people/2021-05-25.json"].get("earlier_weeks", [])
+        from pipeline.simulate.calendar_audit import verified
+        expected = [w for w in verified()[2]["weeks"] if not w.get("fixed")]
+        if len(earlier) != len(expected):
+            raise ValueError("people: missing historical comparison or reason")
+        for entry, selection in zip(earlier, expected, strict=True):
+            if any(selection[k] != entry[k] for k in ("date", "year")):
+                raise ValueError("people: wrong historical dates")
+            if entry["date"] is None:
+                if entry != dict(year=selection["year"], date=None, status="unavailable",
+                                 reason=selection["reason"]):
+                    raise ValueError("people: unsupported week")
+            elif entry["status"] == "budget":
+                if set(entry) != {"year", "date", "status", "reason"} or entry["reason"] != ["core_reserved"]:
+                    raise ValueError("people: incorrect omission")
+            else:
+                real(entry["receipt"], allowed, "earlier week")
+                if entry["status"] not in ("ok", "failed") or (
+                        (entry["status"] == "ok") != (entry["amount"] is not None)):
+                    raise ValueError("people: inconsistent earlier guess")
         real(files["index.json"]["recall"]["receipt"], allowed, "recall")
 
 

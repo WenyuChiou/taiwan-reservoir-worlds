@@ -10,9 +10,18 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from pipeline.llm.book import Book, digest
-from pipeline.llm.inputs import audited_inputs, example_inputs
+from pipeline.llm.inputs import audited_inputs, example_inputs, measured_inputs
 from pipeline.llm.rounds import api, run_round, DRY
 from pipeline.llm.site import files_for, write_files
+
+
+def input_signature(inputs):
+    return digest({"sources": inputs.source_hash, "mode": inputs.sample, "packages": {
+        str(f.relative_to(ROOT).as_posix()): digest(f.read_text("utf-8"))
+        for pattern in ("starter/*.py", "config/*.json", "minds/*.json", "prompts/*.txt",
+                        "schemas/*.json", "pipeline/llm/*.py", "pipeline/simulate/*.py", "pipeline/balance.py",
+                        "scripts/ai_round.py")
+        for f in sorted(ROOT.glob(pattern)) if not f.name.startswith("test_")}})
 
 
 def execute(inputs, ledger, folder, *, fixture=None, stop_after=None, verbose=True, production=False):
@@ -23,11 +32,7 @@ def execute(inputs, ledger, folder, *, fixture=None, stop_after=None, verbose=Tr
         raise api.Stop("A test answerer cannot write to this ledger")
     folder.mkdir(parents=True, exist_ok=True)
     state = folder / "input.sha256"
-    fingerprint = digest({"sources": inputs.source_hash, "mode": inputs.sample, "packages": {
-        str(f.relative_to(ROOT).as_posix()): digest(f.read_text("utf-8"))
-        for pattern in ("starter/*.py", "config/*.json", "minds/*.json", "prompts/*.txt",
-                        "schemas/*.json", "pipeline/llm/*.py", "pipeline/simulate/*.py", "pipeline/balance.py")
-        for f in sorted(ROOT.glob(pattern)) if not f.name.startswith("test_")}})
+    fingerprint = input_signature(inputs)
     if state.is_file():
         if state.read_text("ascii").strip() != fingerprint:
             raise api.Stop("Code or input changed. Do not issue a second batch")
@@ -77,16 +82,21 @@ def main(argv=None):
     parser.add_argument("--mock", action="store_true", help="detached offline exercise")
     parser.add_argument("--work", type=Path, help="directory for the offline exercise")
     parser.add_argument("--production", action="store_true", help="also require all public release checks")
+    parser.add_argument("--measured", action="store_true", help="test the published calendar with fake answers")
     opts = parser.parse_args(argv)
+    if opts.measured and not opts.mock:
+        parser.error("--measured is for the offline --mock test only")
     if opts.mock:
         if opts.production:
             raise api.Stop("An offline example cannot be published")
         from pipeline.llm.example import fake_round
-        work = (opts.work or ROOT / "data/ai/demo").resolve()
+        name = "measured-example" if opts.measured else "demo"
+        work = (opts.work or ROOT / "data/ai" / name).resolve()
         if any((path / ".git").exists() and (path / "ledger.jsonl").exists()
                for path in (work, *work.parents)):
             raise api.Stop("Keep examples away from the shared ledger")
-        execute(example_inputs(), api.Ledger(work / "questions"), work, fixture=fake_round)
+        inputs = measured_inputs() if opts.measured else example_inputs()
+        execute(inputs, api.Ledger(work / "questions"), work, fixture=fake_round)
         return 0
     if opts.work:
         raise api.Stop("--work is only for the offline example")

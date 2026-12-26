@@ -1,6 +1,7 @@
 """Replay a week and ten drought decisions per arm, one locked decision at a time."""
 from __future__ import annotations
 
+from datetime import date
 import json
 from math import fsum
 from statistics import fmean
@@ -10,7 +11,7 @@ from pipeline.balance import step
 from pipeline.simulate.rules import ROOT, RULE_NOTE, curve, zone
 from .book import timestamp
 from .checks import fields, evaluate
-from .inputs import WEEK, ONE
+from .inputs import WEEK, ONE, earlier_week
 
 sys.path.insert(0, str(ROOT / "starter"))
 import ask_ai as api
@@ -86,12 +87,57 @@ def pilot(inputs, ledger):
                 passed=valid >= 10, questions=people.GAME["questions"], minds=people.minds())
 
 
+def previous_operator_guesses(inputs, ledger):
+    """Resolve extra blinded weeks only after the existing 13 pass.
+
+    Reserve all 3 + 1 + 30 core questions before permitting an optional week.
+    An existing question is always looked up, never abandoned or resubmitted.
+    """
+    rows = []
+    for pick in inputs.operator_weeks:
+        if pick.get("fixed"):
+            continue
+        week = dict(year=pick["year"], date=pick["date"])
+        if pick["date"] is None:
+            rows.append(dict(**week, status="unavailable", reason=pick["reason"]))
+            continue
+        day = date.fromisoformat(pick["date"])
+        facts = earlier_week(day, inputs.scale)
+        body = people.request(people.text("guess_people_v1"), json.dumps(facts, ensure_ascii=False),
+                              people.GUESS)
+        key = api.digest(body)
+        pending = {q["key"] for q in ledger.open()}
+        known = pending | {r["key"] for r in ledger.rows()}
+        free = api.BUDGET["calls_max"]["r1"] - ledger.calls("r1") - len(pending)
+        if key not in known and free <= 34:
+            rows.append(dict(**week, status="budget", reason=["core_reserved"]))
+            continue
+        # Waiting ends this pass. No other prompt can overtake this selection.
+        try:
+            answer, meta = api.ask(body, "r1", ledger, send=api.outbox)
+            # The cache returns an empty object for a terminal schema failure.
+            answer = json.loads(answer) if meta["status"] == "ok" else None
+        except api.CallFailed:
+            meta = next(r for r in ledger.rows() if r["key"] == key)
+            answer = None
+        if not inputs.sample and (meta["source"] != "outbox" or meta["test_only"]):
+            raise api.Stop("Test receipt on the real path")
+        if answer is not None and (not meta.get("usage_verified") or answer["guess_per_day"] < 0
+                                   or not answer["because_zh"].strip()):
+            answer = None
+        rows.append(dict(**week, status="ok" if answer is not None else "failed",
+                         information="prior_four_weeks_only", receipt=measured(meta), request=body,
+                         amount=inputs.volume(answer["guess_per_day"]) if answer else None,
+                         answer=answer))
+    return rows
+
+
 def simulate(inputs, day, days, start, release, failed=False):
     result = []
     stock = start
     for i in range(days):
         current = day + i * ONE
-        obs, cap, plan = inputs.observations[current], inputs.capacity[current.year], inputs.plan[current]
+        obs, cap, plan = inputs.observations[current], inputs.cap(current), inputs.plan[current]
         adjustment = inputs.corrections[current]
         r = step(stock, obs.inflow, release, adjustment, cap)
         result.append(dict(date=current.isoformat(), start=stock, inflow=obs.inflow, rain=obs.rain_mm,
@@ -238,6 +284,7 @@ def run_round(inputs, ledger, book):
     first = pilot(inputs, ledger)
     if not first["passed"]:
         raise api.Stop("Fewer than ten usable answers. Do not queue more")
+    first["earlier_weeks"] = previous_operator_guesses(inputs, ledger)
     result, wait = {"people": first, CHOOSE: {}, DRY: {}}, False
     primary_keys = set()
     for key in (CHOOSE, DRY):

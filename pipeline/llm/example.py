@@ -22,6 +22,9 @@ def example_answer(body, *, stubborn=False, broken=False):
         dates = schema["schema"]["properties"]["days"]["items"]["properties"]["date"]["enum"]
         return {"days": [dict(date=day, storage=None, release=None) for day in dates]}
     state = json.loads(facts)
+    if name == "answer" and "guess_per_day" in keys and "planned_demand_per_day" not in state:
+        return {"guess_per_day": state["release_per_day_last_4_weeks"][-1],
+                "because_zh": "我先猜他們會延續上星期的作法。"}
     total = state["planned_demand_per_day"]["total"]
     if name == "answer":
         if "guess_per_day" in keys:

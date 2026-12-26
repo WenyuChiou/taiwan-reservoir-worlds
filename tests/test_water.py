@@ -115,8 +115,14 @@ class Policy(unittest.TestCase):
         self.assertTrue(result["sample"])
         self.assertTrue(all(x["worst_balance_error"] < 1e-7
                             for x in result["baselines"].values()))
-        self.assertTrue(all(row["operator_replay_error"] is None
-                            for row in result["annual_audit"].values()))
+        self.assertFalse(result["annual_audit"])
+        measured = report(example=False)
+        self.assertFalse(measured["sample"])
+        self.assertEqual(measured["comparison"]["days"], 308)
+        self.assertEqual(len(measured["annual_audit"]), 26)
+        self.assertTrue(all(r["replay_max_error"] == 0 for r in measured["annual_audit"].values() if r["ok"]))
+        for row in measured["baselines"].values():
+            self.assertLess(row["worst_balance_error"], 1e-7)
 
 
 class Timing(unittest.TestCase):

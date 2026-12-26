@@ -82,10 +82,11 @@ def zone(storage: float, levels: dict, companion: float = 0.0) -> str:
     return "upper_to_lower"
 
 
-def capacity_for(day: date, by_year: dict[int, float]) -> float:
-    if day.year not in by_year or by_year[day.year] is None:
+def capacity_for(day: date, by_year: dict[int | date, float]) -> float:
+    key = day if day in by_year else day.year
+    if key not in by_year or by_year[key] is None:
         raise MissingSource(f"Missing effective capacity for {day.year}")
-    cap = by_year[day.year]
+    cap = by_year[key]
     finite(cap)
     if cap <= 0:
         raise ValueError("Non-positive capacity")
