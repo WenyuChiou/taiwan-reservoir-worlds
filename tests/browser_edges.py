@@ -125,3 +125,78 @@ def incomplete_week(page):
     assert "七天放水紀錄不完整" in word and "真人（推估）0。" not in word, word[:410]
     assert page.evaluate("()=>window.deltaForTest(10.04,10.06)") == "少猜了不到 0.05"
     assert page.evaluate("()=>window.deltaForTest(10.04,10.03)") == "四捨五入到小數一位相同"
+
+
+def transcript(page):
+    """Every cue is selectable. Opening the index must halt replay."""
+    page.locator('#stage[data-page="record"]').wait_for()
+    page.locator('[data-act="repeat-record"]').click()
+    page.locator('#content [data-act="choose-record"]').click()
+    assert page.locator("#logControl").text_content() == "繼續"
+    assert page.locator("dialog .record-list button").count() == 44
+    page.locator('dialog [data-filter="rejected"]').click()
+    page.locator("dialog .record-list button").first.click()
+    page.locator('dialog').wait_for(state="hidden")
+    dots = page.locator("#trackDots button")
+    assert dots.count() == 9
+    for k in range(9):
+        dots.nth(k).click()
+        assert dots.nth(k).get_attribute("aria-pressed") == "true"
+        assert page.locator("#stage").get_attribute("data-beat") == f"record-{k+1}"
+        assert page.locator("#stage").get_attribute("data-record-state") == ("locked" if k >= 7 else "held")
+        assert ("閘門關閉" in page.locator("#gateStamp").inner_text()) == (k < 7)
+        if k == 1:
+            assert page.locator("#logFrame .candidate").count() == 3
+            assert "改答" in page.locator("#logFrame .chosen").inner_text()
+        if k == 4:
+            assert "原答" in page.locator("#logFrame").inner_text()
+            assert "AI 改答" in page.locator("#logFrame").inner_text()
+            assert "上限" in page.locator("#logFrame").inner_text()
+    page.locator('[data-act="back-record"]').click()
+    assert page.locator('#logTitle').inner_text() == '鎖定'
+    page.locator('[data-act="next-record"]').click()
+    assert page.locator('#logTitle').inner_text() == '揭曉'
+    page.locator('#content [data-act="choose-record"]').click()
+    page.locator('dialog [data-filter="failed"]').click()
+    assert "找不到" in page.locator(".record-list").inner_text()
+    page.locator('dialog [data-filter="code"]').click()
+    page.locator("dialog .record-list button").first.click()
+    dots.nth(4).click()
+    assert "程式" in page.locator("#logFrame .adopted").inner_text()
+    page.locator('[data-act="all-record"]').click()
+    assert page.locator('#entireLog details').first.get_attribute('open') is not None
+    assert "鎖定指紋" in page.locator("#entireLog").inner_text()
+    assert "不代表它真正的思考過程" in page.locator("#below").inner_text()
+    raw = page.locator('#below > details').filter(has_text='原始判斷紀錄')
+    raw.locator("summary").first.click()
+    assert json.loads(raw.locator("pre").inner_text())["rule_check"]["decided_by"].startswith("code")
+
+
+def tape_reading(page):
+    """Scrolling the dam off a phone must not stop the visible transcript."""
+    page.locator('#stage[data-page="record"]').wait_for()
+    page.locator('[data-act="repeat-record"]').click()
+    page.evaluate("() => window.scrollBy(0, document.querySelector('#land').getBoundingClientRect().bottom+40)")
+    page.wait_for_timeout(450)
+    assert page.locator('#land').bounding_box()['y'] + page.locator('#land').bounding_box()['height'] < 0
+    assert 0 <= page.locator('#logTitle').bounding_box()['y'] < 470
+    page.locator('#stage[data-beat="record-2"]').wait_for(timeout=6200)
+    page.locator('#logControl').click()
+
+
+def tape_scope(page):
+    """Counts stay with their scenario even when the rule wording is identical."""
+    page.locator('#stage[data-page="record"]').wait_for()
+    data = json.loads(page.locator("#replay").text_content())
+    for field, term in (("week", "那一週"), ("policy", "大旱")):
+        gate = data[field]["arms"]["gate"]
+        page.locator('#content [data-act="choose-record"]').click()
+        page.locator('dialog [data-filter="gate"]').click()
+        page.locator('dialog [data-key="' + gate["records"][0]["decision_id"] + '"]').click()
+        page.locator('dialog').wait_for(state="hidden")
+        section = page.locator('#below > details').filter(has_text="把關怎麼做")
+        section.locator('summary').first.click()
+        summary = section.inner_text()
+        assert f"{term}的「有把關」" in summary, summary
+        count = sum(len(r["rejected"]) for r in gate["records"])
+        assert (f"共退回 {count} 次" if count else "沒有任何答案被退回") in summary, summary

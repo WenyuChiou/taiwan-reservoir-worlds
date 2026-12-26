@@ -1,5 +1,5 @@
 const pages={world:['開場',home],choose:['AI 猜你',choose],minds:['換一種想法',minds],
-  drought:['大旱逐日看',drought],rules:['四個 AI',four],
+  log:['判斷紀錄',decisionLog],drought:['大旱逐日看',drought],rules:['四個 AI',four],
   history:['真人水帶',river],island:['看台灣',island]}
 function route() {
   const key=location.hash.slice(1)
@@ -20,9 +20,11 @@ function render(){
 }
 function mount(name,html,extra=''){
   stage.reset()
+  $('land').classList.remove('unknown')
   const root=$('stage')
   root.dataset.page=name
   delete root.dataset.beat
+  delete root.dataset.recordState
   root.classList.remove('compared','no-level')
   $('nav').innerHTML=`<button type="button" class="brand" data-act="go-world">${logo}台灣水庫平行世界</button>
     <nav aria-label="主要頁面">${Object.entries(pages).map(([key,[title]])=>`<a href="#${key}" ${key===app.route?'aria-current="page"':''}>${title}</a>`).join('')}</nav>

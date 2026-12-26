@@ -70,7 +70,7 @@ function minds(){
        <small>${comparison?'平均每天的放水量':esc(week.rule_note)}</small>
        <button class="text" data-act="theory">為什麼這樣想 ↗</button>
      </div>
-   </div>`,`<div class="next">${pill('讓 AI 猜你 '+arrow,'go-choose',true)}${pill('看那一年怎麼走過來','go-drought')}</div>
+   </div>`,`<div class="next">${pill('讓 AI 猜你 '+arrow,'go-choose',true)}${pill('看它怎麼判斷','go-log')}${pill('看那一年怎麼走過來','go-drought')}</div>
     <p>這是 AI 演的，不是當年的人心裡的話。只有一個早上，說不出哪一種想法比較對。</p>
     ${catalog('看數字',sameWeekFacts()+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
       const n=lookup[i].amount,suffix=sample?' 樣本':''

@@ -2,17 +2,18 @@
 function gateCredit(){
   return `<p>參考 ${link('WAGF','https://github.com/WenyuChiou/WAGF')} 的把關方式。這裡執行本機數值檢查（local_numeric_precondition），用同一條上限分辨能否通過。通用的 WAGF 代理流程不能直接接進這套離線題庫。</p>`
 }
-function gateTrail(){
-  const records=policy.arms.gate.records
+function gateTrail(branch=policy){
+  const records=branch.arms.gate.records
+  const scope=branch===week?'那一週':'大旱'
   const returned=records.filter(r=>r.rejected.length)
-  const history=sample?'目前只有示意。':!records.length?'還沒有紀錄。':
+  const history=!records.length?'還沒有紀錄。':
     returned.length===0?'這次沒有任何答案被退回。':
-      `${records.length} 次決定裡，程式共退回 ${policy.arms.gate.stats.rejected} 次。`
+      `${records.length} 次決定裡，程式共退回 ${records.reduce((n,r)=>n+r.rejected.length,0)} 次。`
   return `<h2>水閘前，多一道檢查。</h2>
-    <ol class="process"><li>和「要遵守」收到同一題。</li>
+    <ol class="process"><li>和「要遵守」用同一套問法。若前一次放水不同，這次看到的蓄水就可能不同。題目完全相同才沿用原答。</li>
       <li>如果放太多，程式說明超過多少，連原答一起留下。</li>
       <li>有額度才請它改。仍過不了，就明寫這次由程式決定。</li></ol>
-    <p>${history} ${sample?'離線演練沒有呼叫模型。':'每一題只問了一次。'}退回後帶著原因的改答另記。</p>
+    <p>${scope}的「有把關」${badge()}　${history} ${sample?'離線演練沒有呼叫模型。':'每一題只問了一次。'}退回後帶著原因的改答另記。</p>
     ${gateCredit()}`
 }
 function failureList(key,arm){
@@ -88,7 +89,7 @@ function four(){
      <div class="date-stamp">${calendarTitle()}<small>水尺短線是起點</small></div>
      ${dateBar('四座山谷一起走')}
    </div>`,
-   `<div class="next">${pill('你猜哪一個先見底？','reveal-arms',true)}${pill('回到大旱','go-drought')}</div>
+   `<div class="next">${pill('你猜哪一個先見底？','reveal-arms',true)}${pill('看一次判斷紀錄','go-log')}${pill('回到大旱','go-drought')}</div>
     <div id="peek" hidden></div>
     <p>${sample?'這裡用樣本演示四種管法。':'每一題只問了一次。四種管法都沿用同一個模型。'}44 週有 10 個事先定好的決定日，只在那天檢查規線，中間即使跨過另一條線也不會再問。其他日子由程式逐日計算，水不夠就只放得出手上有的。</p>
     ${gateTrail()}

@@ -161,6 +161,26 @@ LIB+`varying vec3 vP,vN;varying float vY;uniform vec3 uC;uniform float uGlow,uA;
 void main(){vec3 n=normalize(vN),v=normalize(uEye-vP);float r=pow(max(0.,1.-abs(dot(n,v))),2.);vec3 c;
  if(uGlow>.5){c=uC*(.75+.35*vY)+vec3(1)*r*.35;gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.85)),uA*(.55+.45*r+(.2*smoothstep(.93,1.,vY))));}
  else{c=uC*(uSunC*max(dot(n,uSun),0.)*(1.-uRain*.7)+mix(uSkyT,uSkyH,.5)*.9)*1.5;c*=.93+.07*step(.5,fract(vY*7.));gl_FragColor=vec4(tone(air(c,vP,.5)),uA);}}`);
+// An unbroken sheet below each opening. Its endpoints are fixed to the
+// panel and the foot of the dam. The animation is illustrative.
+const fall=prog(`attribute vec4 a0;uniform mat4 uM;uniform vec3 uO,uEnd;
+uniform vec2 uDir;uniform float uT2,uPow;varying vec2 vFlow;
+void main(){
+ float t=a0.x;
+ vec3 p=mix(uO,uEnd,t);
+ p.y+=(uO.y-uEnd.y+.014)*t*(1.-t);
+ p.xz+=vec2(-uDir.y,uDir.x)*a0.y*(.017+.010*uPow+.012*t*t);
+ p.y+=.002*sin(t*31.-uT2*16.)*t;
+ vFlow=a0.xy;
+ gl_Position=uM*vec4(p,1.);
+}`,`varying vec2 vFlow;uniform float uT2;
+void main(){
+ float t=vFlow.x,s=vFlow.y;
+ float white=.36+.18*cos(28.*t-13.*uT2+2.*sin(s*6.))+.14*sin(12.*s+8.*t-2.*uT2);
+ float edge=smoothstep(.68,1.,abs(s));
+ vec3 tint=mix(vec3(.20,.57,.65),vec3(.91,1.,1.),clamp(white+edge*.34+.46*t*t,0.,1.));
+ gl_FragColor=vec4(tint,(.92-.14*edge)*(1.-smoothstep(.88,1.,t)));
+}`);
 const jet=prog(`attribute vec4 a0;uniform mat4 uM;uniform vec3 uO;uniform vec2 uDir;uniform float uT2,uPow,uPx;varying float vL;
 void main(){float t=fract(a0.x+uT2*.55);vL=t;float sp=(.7+.6*a0.y)*uPow;vec2 o=uDir*sp*t+vec2(-uDir.y,uDir.x)*(a0.z-.5)*(.25+.9*t)*uPow*.6;float y=.32*uPow*t-(.62*uPow+.02)*t*t;gl_Position=uM*vec4(uO+vec3(o.x,y+a0.w*.03*t,o.y),1.);gl_PointSize=clamp(uPx*(.5+1.3*t)*uPow/gl_Position.w,1.,26.);}`,
 `varying float vL;uniform vec3 uC;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(mix(vec3(1),uC,.12),(1.-smoothstep(.1,1.,d))*(1.-vL)*.55);}`);
@@ -171,6 +191,11 @@ const box=(()=>{const v=[];const F=[[[1,0,0],[1,-1],[0,1]],[[-1,0,0]],[[0,1,0]],
  f([1,0,-1],[1,0,1],[1,1,-1],[1,1,1],[1,0,0]);f([-1,0,1],[-1,0,-1],[-1,1,1],[-1,1,-1],[-1,0,0]);f([-1,1,-1],[1,1,-1],[-1,1,1],[1,1,1],[0,1,0]);f([-1,0,1],[1,0,1],[-1,1,1],[1,1,1],[0,0,1]);f([1,0,-1],[-1,0,-1],[1,1,-1],[-1,1,-1],[0,0,-1]);
  return{b:vbo(new Float32Array(v)),n:v.length/8}})();
 let sd=5;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+const fallB=(()=>{
+  const v=[]
+  for(let i=0;i<=24;i++)v.push(i/24,-1,i/24,1)
+  return vbo(new Float32Array(v))
+})()
 const NJ=520,jetB=(()=>{const v=[];for(let i=0;i<NJ*4;i++)v.push(rnd());return vbo(new Float32Array(v))})();
 /* 解開高程 */
 const G={};
@@ -265,8 +290,62 @@ function world(g,C,s,w){ // 畫一個世界。w = 這一邊的水位和流量
     gl.uniform3f(u.uS,.086,(top-bot)*g.ex+.021,.009);
     gl.drawArrays(gl.TRIANGLES,0,box.n);
   }
-  if(w.out>0){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);off(1);gl.bindBuffer(gl.ARRAY_BUFFER,jetB);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.useProgram(jet.p);u=jet.u;gl.uniformMatrix4fv(u.uM,false,C.M);gl.uniform3f(u.uO,a[0]+ux*L*.54,(bot+(top-bot)*.6)*g.ex,a[1]+uz*L*.54);gl.uniform2f(u.uDir,ux,uz);gl.uniform1f(u.uT2,s.t);gl.uniform1f(u.uPow,.12+.53*w.out);gl.uniform1f(u.uPx,s.hpx*.19);gl.uniform3fv(u.uC,tint);gl.drawArrays(gl.POINTS,0,Math.round(NJ*Math.min(1,.25+w.out)));gl.depthMask(true);gl.disable(gl.BLEND)}}
-
+  const level=bot*g.ex,height=(top-bot)*g.ex,face=L*.32
+  const lift=w.out>0?Math.min(1,.26+.86*w.out):0
+  // These small illustrative panels share the dam's local basis. The open
+  // portion, outlet and starting point of the spray move together.
+  const panel=(across,z,y,halfDepth,rise,halfWidth,colour)=>{
+    gl.uniform3fv(u.uC,colour)
+    gl.uniform3f(u.uO,a[0]+ux*z-uz*across,y,a[1]+uz*z+ux*across)
+    gl.uniform3f(u.uS,halfDepth,rise,halfWidth)
+    gl.drawArrays(gl.TRIANGLES,0,box.n)
+  }
+  const outlet=level+.37*height, liftHeight=height*.27*lift
+  const panels=[-.1095,-.0365,.0365]
+  if(s.shot==='gate'){
+    for(const q of panels){
+      panel(q,face+.069,outlet,.004,height*.37,.027,[.042,.06,.069])
+      panel(q,face+.076,outlet+liftHeight,.004,height*.36,.026,[.16,.32,.37])
+      panel(q,face+.083,outlet+liftHeight,.003,.009,.026,[.95,.69,.30])
+      if(liftHeight>0)panel(q,face+.074,outlet,.001,liftHeight,.025,[.25,.60,.64])
+    }
+    panel(-.0365,face+.072,level+height*.92,.02,.015,.125,[.53,.63,.63])
+    panel(0,face-.045,level+height+.02,.006,.009,.33,[.96,.72,.32])
+  }
+  if(w.out>0){
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+    gl.depthMask(false);off(1)
+    const outlets=s.shot==='gate'?panels:[0]
+    if(s.shot==='gate'){
+      gl.bindBuffer(gl.ARRAY_BUFFER,fallB)
+      gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
+      gl.useProgram(fall.p);u=fall.u
+      gl.uniformMatrix4fv(u.uM,false,C.M)
+      gl.uniform2f(u.uDir,ux,uz);gl.uniform1f(u.uPow,lift)
+      for(const q of outlets){
+        const z=face+.083
+        gl.uniform3f(u.uO,a[0]+ux*z-uz*q,outlet+liftHeight*.69,a[1]+uz*z+ux*q)
+        gl.uniform3f(u.uEnd,b[0]+ux*.134-uz*q,level+.008,b[1]+uz*.134+ux*q)
+        gl.uniform1f(u.uT2,s.t+q*9)
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,50)
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,jetB)
+    gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.useProgram(jet.p);u=jet.u
+    gl.uniformMatrix4fv(u.uM,false,C.M)
+    gl.uniform2f(u.uDir,ux,uz);gl.uniform1f(u.uPow,.12+.53*w.out)
+    gl.uniform1f(u.uPx,s.hpx*(s.shot==='gate'?.060:.19));gl.uniform3fv(u.uC,tint)
+    const count=Math.round(NJ*Math.min(1,.25+w.out)/outlets.length)
+    for(const q of outlets){
+      const z=s.shot==='gate'?face+.142:L*.54
+      const y=s.shot==='gate'?outlet+liftHeight*.42:level+height*.6
+      gl.uniform3f(u.uO,a[0]+ux*z-uz*q,y,a[1]+uz*z+ux*q)
+      gl.uniform1f(u.uT2,s.t+q*3)
+      gl.drawArrays(gl.POINTS,0,count)
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND)
+  }
+ }
   if(!g.isl&&w.supply>0){
     const city=g.city ||= settlement(g);
     gl.enable(gl.BLEND);

@@ -29,7 +29,7 @@ class Landscape {
     this.fx=$('weather').getContext('2d')
     this.time=0; this.previous=0; this.frames=0; this.lastSample=0
     this.scale=1; this.fps=0; this.slow=0; this.yaw=0
-    this.visible=true; this.opts=null; this.frame=0
+    this.visible=true; this.landVisible=true; this.opts=null; this.frame=0
     this.tick=this.tick.bind(this)
     $('fps').hidden=new URLSearchParams(location.search).get('fps')!=='1'
     try {this.scene=makeScene(this.cv,terrain)} catch(error) {
@@ -39,7 +39,16 @@ class Landscape {
     else this.cv.addEventListener('webglcontextlost',e=>{e.preventDefault();this.useFlat()},{once:true})
     this.resize=new ResizeObserver(()=>this.wake())
     this.resize.observe($('land'))
-    this.observer=new IntersectionObserver(([item])=>{this.visible=item.isIntersecting;this.resume()})
+    // The transcript and the water share one clock. On a phone the reader
+    // may have scrolled below the water, so skip drawing but keep the cues.
+    this.observer=new IntersectionObserver(items=>{
+      for(const item of items){
+        if(item.target===$('stage'))this.visible=item.isIntersecting
+        else this.landVisible=item.isIntersecting
+      }
+      this.resume()
+    })
+    this.observer.observe($('stage'))
     this.observer.observe($('land'))
     document.addEventListener('visibilitychange',()=>this.resume())
     stopMotion.addEventListener('change',()=>this.resume())
@@ -113,19 +122,19 @@ class Landscape {
       if(stopMotion.matches||elapsed>=task.seconds)this.finish()
       else task.update(elapsed/task.seconds,elapsed)
     }
-    if(this.opts)this.paint()
+    if(this.opts&&this.landVisible)this.paint()
     if(!this.lastSample)this.lastSample=now
     this.frames++
     if(now-this.lastSample>=860){
       this.fps=(this.frames-1)*1000/(now-this.lastSample)
-      if(this.scene&&!stopMotion.matches){
+      if(this.scene&&this.landVisible&&!stopMotion.matches){
         this.slow=this.fps<42?this.slow+1:0
         if(this.slow>=2&&this.scale>.58){this.scale=Math.max(.58,this.scale*.82);this.slow=0}
       }
       this.lastSample=now;this.frames=1
       this.metrics()
     }
-    if(this.running||(!stopMotion.matches&&this.scene&&this.opts))this.wake()
+    if(this.running||(!stopMotion.matches&&this.scene&&this.opts&&this.landVisible))this.wake()
     else {this.previous=0;this.lastSample=0;this.metrics()}
   }
   metrics(){
@@ -145,7 +154,7 @@ class Landscape {
     const aspect=w/h/(opt.B&&!opt.Q?2:1)
     const t=stopMotion.matches?1:this.time
     const cam={...viewFor(opt.shot,aspect),...opt.camera}
-    cam.yaw+=this.yaw+(stopMotion.matches?0:Math.sin(t*.17)*.019)
+    if(!opt.fixed)cam.yaw+=this.yaw+(stopMotion.matches?0:Math.sin(t*.17)*.019)
     const state={id:'shihmen',rain:0,dry:1,...opt,t,cam,twin:!!opt.B&&!opt.Q}
     let projection=null
     if(this.scene)projection=this.scene.frame(state)
