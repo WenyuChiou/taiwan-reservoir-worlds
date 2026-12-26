@@ -313,10 +313,17 @@ def reading_sections(page):
     page.locator('nav a[aria-current=page][href="#rules"]').wait_for()
 
 
+def story_views(records):
+    start = any(row["period"]["from"] == "2020-09-01" for row in records)
+    pair = ["before", "record"] if start else ["absent", "absent"]
+    return ["island", "guide", *pair, "guideWeek", "river", "guideWeek", "four", "trial"]
+
+
 def tour_steps(page, capture=None):
     """Each step must change something before going on. Only hashes may change."""
     page.locator('button.story-link').click()
-    names = ['island', 'guide', 'before', 'record', 'guideWeek', 'river', 'guideWeek', 'four', 'trial']
+    records = json.loads(page.locator("#replay").text_content())["policy"]["arms"]["gate"]["records"]
+    names = story_views(records)
     for index, name in enumerate(names, 1):
         page.locator(f'#stage[data-tour="{index}"][data-page="{name}"]').wait_for()
         assert page.url.endswith(f'#tour-{index}')
@@ -338,6 +345,9 @@ def tour_steps(page, capture=None):
         elif index == 2:
             page.locator('#monthPick').press('End')
             assert "12 月底" in page.locator('#monthRead').inner_text()
+        elif name == "absent":
+            assert "缺少九月初的判斷紀錄" in page.locator("#stage").inner_text()
+            assert not page.locator("#stage [data-act=cue], #stage [data-rain]").count()
         elif index == 3:
             page.locator('[data-rain="4"]').click()
             assert "還不能看" in page.locator('#beforeText').inner_text()
@@ -351,7 +361,9 @@ def tour_steps(page, capture=None):
             daily_note(page)
             page.locator('[data-act=open-guide-day]').last.click()
             assert page.locator('#guideDate').inner_text() == ('2020.09.07' if index == 5 else '2021.05.31')
-            if 'AI 樣本' in page.locator('.tour-mode').inner_text() and index == 5:
+            if index == 5 and names[2] == "absent":
+                assert "缺少這天的決定" in page.locator("#dailyGuide").inner_text()
+            elif 'AI 樣本' in page.locator('.tour-mode').inner_text() and index == 5:
                 assert '？ 示意' in page.locator('#dailyGuide').inner_text()
         elif index == 6:
             page.locator('[data-act=river-go][data-date="2015-04-08"]').click()

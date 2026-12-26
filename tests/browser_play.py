@@ -14,8 +14,6 @@ import struct
 from tempfile import TemporaryDirectory
 import time
 
-from playwright.sync_api import sync_playwright
-
 from tests import browser_edges as edge
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,7 +136,7 @@ def isolated(browser, document, width, *, phone=False, video=None, reduced=False
             assert video.read_bytes()[:4] == b"\x1a\x45\xdf\xa3" and video.stat().st_size > 10000
 
 
-def answer(page, bits, capture=None):
+def answer(page, bits, capture=None, *, entries=None):
     here(page, "quiz")
     for i, digit in enumerate(bits):
         assert f"{i+1} / 3" in page.locator(".eyebrow").inner_text()
@@ -147,7 +145,11 @@ def answer(page, bits, capture=None):
         act(page, "answer", int(digit), by_key=True)
     here(page, "slide")
     assert page.locator("#release").evaluate("s=>s===document.activeElement")
-    assert page.locator(".sealed").is_visible()
+    if entries is None:
+        entries = json.loads(page.locator("#replay").text_content())
+    valid = entries["people"]["items"]["you"+bits]["amount"] is not None
+    assert page.locator(".sealed").is_visible() == valid
+    assert ("沒有有效的猜測" in page.locator("#stage").inner_text()) != valid
     assert not page.locator(".bars").count()
     assert page.url.endswith("#choose")
 
@@ -163,6 +165,21 @@ def adjust(page):
     assert 0 < value < 400 and page.locator("#amount").inner_text() == str(value)
     assert str(value) in box.get_attribute("aria-valuetext")
     return value
+
+
+def card_rows(entries, amount, bits):
+    """The operator estimate stays on the card even when either prediction failed."""
+    items, week = entries["people"]["items"], entries["week"]
+    label = "樣本" if entries["info"]["sample"] else "真的紀錄 · AI"
+    guest = items["you"+bits]["amount"]
+    operator = items["people"]["amount"]
+    observed = ("當年的水庫人員", week["comparison"]["release"], "真的紀錄 · 推估")
+    visitor = ("你的選擇", amount, "我選的")
+    if guest is not None:
+        return [visitor, ("AI 猜你", guest, label), observed]
+    other = (("AI 猜水庫人員", operator, label) if operator is not None
+             else ("照規線放水", week["reference"], "規線試算"))
+    return [visitor, observed, other]
 
 
 def save_result(page, dest, amount, bits, capture=None):
@@ -215,11 +232,7 @@ def save_result(page, dest, amount, bits, capture=None):
             }""", b64encode(png).decode("ascii"))
             assert same, "Saved image differs from the preview"
         entries = json.loads(page.locator("#replay").text_content())
-        guess = entries["people"]["items"]["you"+bits]["amount"]
-        real = entries["week"]["comparison"]["release"]
-        tag = "樣本" if entries["info"]["sample"] else "真的紀錄 · AI"
-        trio = [("你的選擇", amount, "我選的"), ("AI 猜你", guess, tag),
-                ("當年的水庫人員", real, "真的紀錄 · 推估")]
+        trio = card_rows(entries, amount, bits)
         for i, (name, n, source) in enumerate(trio):
             row = [t for t, x, y in labels if abs(y - (285 + 70*i)) <= 2]
             assert len(row) == 3 and (row[0], row[-1]) == (name, source), (name, row)
@@ -774,10 +787,16 @@ def map_inputs(browser, document):
     print("Invalid level and shoreline data rejected before display")
 
 
-def preview_links(browser, source, width):
+def preview_links(browser, source, width, *, example=True):
     """Open the actual standalone documents and decode each declared poster offline."""
     paths = dict(ROUTES)
-    story = ["island", "guide", "before", "record", "guideWeek", "river", "guideWeek", "four", "trial"]
+    if not example:
+        paths.pop("system")
+        assert not (source.parent/"system.html").exists()
+        assert not (source.parent/"cards/system.jpg").exists()
+    document = source.read_text(encoding="utf-8")
+    data = json.loads(re.search(r'id="replay">(.+?)</script>', document)[1])
+    story = edge.story_views(data["policy"]["arms"]["gate"]["records"])
     paths.update({f"tour-{n}": title for n, title in enumerate(story, 1)})
     for name, view in paths.items():
         file = source if name == "world" else source.with_name(name + ".html")
@@ -853,6 +872,8 @@ def file_check(browser, source):
 
 
 def main():
+    from playwright.sync_api import sync_playwright
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("browser", choices=["chromium", "webkit", "firefox", "phone", "atlas"])
     parser.add_argument("--site", type=Path, default=ROOT / "web/dist/index.html")
