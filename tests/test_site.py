@@ -18,6 +18,41 @@ from scripts.ai_round import execute
 from scripts.build_site import build, encode, WEB
 
 
+def page_parts(html):
+    """Separate the drawing program from the changing times of an example run."""
+    from datetime import datetime
+    from pipeline.llm.book import verify
+
+    start = html.index('id="replay">') + len('id="replay">')
+    stop = html.index("</script>", start)
+    replay = json.loads(html[start:stop])
+    if encode(replay) != html[start:stop] or replay["info"]["sample"] is not True:
+        raise ValueError("Expected an encoded offline sample")
+    for chapter in ("week", "policy"):
+        for arm in replay[chapter]["arms"].values():
+            verify(arm["records"])
+
+    def normalize(item):
+        if isinstance(item, list):
+            return [normalize(row) for row in item]
+        if not isinstance(item, dict):
+            return item
+        out = {}
+        for key, value in item.items():
+            if key in ("at", "received", "locked_at") and value is not None:
+                if not isinstance(value, str) or datetime.fromisoformat(value).tzinfo is None:
+                    raise ValueError("Expected an execution timestamp")
+                out[key] = "recorded"
+            elif key in ("record_sha256", "prev_record_sha256"):
+                # The validated chains include timestamps. Each fresh run has different hashes.
+                out[key] = bool(value)
+            else:
+                out[key] = normalize(value)
+        return out
+
+    return html[:start] + html[stop:], encode(normalize(replay))
+
+
 class Replay(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -121,6 +156,12 @@ class Replay(unittest.TestCase):
             path = run.demo(show=False)
             html = path.read_text(encoding="utf8")
             data = json.loads(re.search('id="replay">(.+?)</script>', html).group(1))
+            from hashlib import sha256
+            offline = (WEB / "play.html").read_text(encoding="utf8")
+            scan_text(offline, "play.html")
+            pages = [[sha256(part.encode()).hexdigest() for part in page_parts(doc)]
+                     for doc in (html, offline)]
+            self.assertEqual(*pages, "Refresh web/play.html from the current offline demo")
             week = data["week"]
             self.assertTrue(week["sample"])
             self.assertIn("5 月 25 日上午 10 時 15 分", html)
