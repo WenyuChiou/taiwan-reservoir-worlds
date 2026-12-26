@@ -10,17 +10,17 @@ Taiwan, the drought of 2021. The reservoir is at 10%. That morning, how much wat
 
 *Design mock-up. The reservoir, the numbers and the AI's words in the picture are samples, not records.*
 
-> **Work in progress.** The site is not built yet. This repository starts with a small part that is written and tested: the questions for the AI, the limit on calls, four ways of thinking, and the run through the drought.
+> **Work in progress.** You can play the offline sample, switch the mind, and save a picture. The site is not live.
 
 ## How it will play
 
-1. **The AI guesses you.** You answer three questions and the AI's guess is sealed in a drop of water. You choose a daily release, then open the guess. After that you see what the real operators did.
+1. **The AI guesses you.** Answer three questions. A drop of water holds a sealed guess. Choose a daily release and open the drop. The operators’ release stays blank pending verification.
 2. **Switch the mind.** The same morning and the same water, decided with four ways of thinking: just asked, loss aversion, habit, and threat and coping. The last three come with a theory and a paper.
 3. **Watch it decide.** Every decision has a record: the numbers it read, the three plans it compared, and why. The same AI also runs under four kinds of rules, and in one of them code checks the answer and sends it back when it breaks the rule.
 
 The site only plays results that were run and saved before. A visit never asks the AI anything.
 
-The model is gpt-oss-120b, which has open weights.
+The intended model is gpt-oss-120b. The example uses deterministic test answers.
 
 ## Try it now
 
@@ -29,11 +29,12 @@ Python 3.11 or newer. No packages, no key.
 ```
 git clone https://github.com/WenyuChiou/taiwan-reservoir-worlds
 cd taiwan-reservoir-worlds
-python -m unittest discover -s starter
-python starter/ask_ai.py plan
+python run.py setup
+python run.py demo
+python run.py test
 ```
 
-The third line runs the tests with a fake AI, the fourth lists how many AI calls are planned. Neither contacts an AI. On some computers `python` is called `python3`.
+`setup` checks the files. `demo` runs the offline drought and opens `web/dist/index.html`. You can also double-click that file. `test` runs both offline suites. The interface is in Traditional Chinese. On some systems, use `python3`.
 
 ## Add a way of thinking
 
@@ -54,8 +55,8 @@ One file is one mind: a name, a theory, a source and a few sentences. The senten
 
 - **This is a simulation made as a showpiece.** It is not operating advice and not official water information. For that, see the [Water Resources Agency](https://www.wra.gov.tw/).
 - **No water agency takes part in it or endorses it.**
-- **The AI has not been run on real reservoir data yet.** All tests so far use made-up reservoirs.
-- **Nobody has checked the rule-curve numbers against the gazette yet,** so they are not in here.
+- **No real model answers yet.** The example uses measured inflow and rainfall. Starting storage, demand, capacity, releases and model responses are samples.
+- **The rule table awaits human verification.** See the [curve settings](config/rule_curves.json).
 - In "switch the mind" an AI plays a way of thinking. It does not show what the people of 2021 thought, or which theory is right.
 - "The AI guesses you" is a game, not a personality test. Your answers and your choice are not sent anywhere.
 

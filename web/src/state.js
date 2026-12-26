@@ -1,0 +1,84 @@
+// The full game state lives in this module's memory. Hashes contain routes only.
+const $ = id => document.getElementById(id)
+const clamp = (v, lo=0, hi=1) => Math.max(lo,Math.min(hi,v))
+const mix = (a,b,p) => a+(b-a)*p
+const ease = v => (v=clamp(v), v*v*(3-2*v))
+const esc = value => String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const fmt = (n, digits=1) => Number.isFinite(n) ? Number(n.toFixed(digits)).toLocaleString('zh-TW',{maximumFractionDigits:digits}) : '？'
+const percent = n => fmt(n*100)+'%'
+const stopMotion = matchMedia('(prefers-reduced-motion:reduce)')
+const actions = Object.create(null)
+const app = {route:'', play:null, hot:null, seen:new Set(), pageTime:0}
+const ink = {you:'#ffd166',ai:'#e2c4ff',human:'#80d8ff',rule:'#d3d9d9'}
+let data, week, people, policy, sample, stage
+const badge = (fallback='') => sample ? '<span class="sample">樣本</span>' : fallback
+const measured = () => '<span class="tag">真的紀錄</span>'
+function pill(text, action, primary=false, rest='') {
+  return `<button type="button" class="${primary?'primary':'ghost'}" data-act="${action}" ${rest}>${text}</button>`
+}
+const arrow='<i aria-hidden="true">↗</i>'
+const logo=`<svg viewBox="0 0 46 36" class="logo" aria-hidden="true"><path d="M2 20 15 5l8 9L33 2l11 17M4 25q6-4 13 0t13 0t13 0M11 31q5-3 11 0t11 0"/></svg>`
+function catalog(title, body, open=false) {
+  return `<details class="info" ${open?'open':''}><summary>${title}</summary><div>${body}</div></details>`
+}
+function rows(labels, entries) {
+  return `<div class="tablewrap"><table><thead><tr>${labels.map(t=>`<th scope="col">${esc(t)}</th>`).join('')}</tr></thead>
+    <tbody>${entries.map(r=>`<tr>${r.map((x,i)=>`<td data-title="${esc(labels[i])}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+function say(text) { $('notice').textContent=text }
+function detail(title, content) {
+  const modal=$('modal')
+  modal.innerHTML=`<header><h2 id="modalTitle">${title}</h2>${pill('關閉 ×','close')}</header><div class="inside">${content}</div>`
+  modal.setAttribute('aria-labelledby','modalTitle')
+  modal.showModal()
+}
+actions.close=()=>$('modal').close()
+function resetGame(skip=false) {
+  const actual=week.comparison?.release
+  app.play={answers:[],skip,amount:Math.round(actual)===120?137:120, phase:skip?'slide':'ask'}
+}
+function guess(){
+  const g=app.play
+  return g?.answers.length===3 && !g.skip ? people.items['you'+g.answers.join('')] : null
+}
+function verdict(q, pick) {
+  if(!Number.isFinite(q)) return '這次沒有猜測'
+  const distance=Math.abs(q-pick)
+  const key=distance<=15?'up_to_15':q>pick?'more':'less'
+  return data.game.verdict_zh[key].replace('{n}',fmt(distance))
+}
+// Daily continuity in units of 10,000 m³. The slider preview assumes zero new water.
+function weekLine(request,dry=false) {
+  let stock=week.start
+  return week.inflows.map((observed,i)=>{
+    const inflow=dry?0:observed, correction=dry?0:week.adjustments[i]
+    const start=stock, available=Math.max(0,start+inflow+correction)
+    const applied=Math.min(request,available)
+    const spill=Math.max(0,available-applied-week.capacity)
+    stock=Math.max(0,available-applied-spill)
+    return {start,end:stock,inflow,applied,spill,capacity:week.capacity,
+      demand:week.demand,rain:dry?0:week.rain[i],requested:request}
+  })
+}
+function world(fill,release=0,role='human',supply=release/week.demand) {
+  return {fill:[clamp(fill)],out:Math.pow(clamp(release/400),.69),role,supply:clamp(supply)}
+}
+function lineWorld(line,role,day=7) {
+  const k=clamp(Math.ceil(day)-1,0,line.length-1), d=line[k]
+  const t=clamp(day-k)
+  const delivered=line.slice(0,k).reduce((sum,a)=>sum+Math.min(a.applied,a.demand),0)+Math.min(d.applied,d.demand)*t
+  return world(mix(d.start,d.end,t)/d.capacity,d.applied,role,day>0?delivered/(day*d.demand):0)
+}
+function link(text,url) {
+  return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`
+}
+function sameWeekFacts() {
+  return `<p>5 月 25 日清晨的蓄水量 ${fmt(week.start)} 萬 m³ ${badge('（重建）')}，每天計畫用水 ${fmt(week.demand)} 萬 m³ ${badge()}。滑桿只做七天零入流預演。播放時才放入當週每天的進水。</p>
+    <p>1 萬 m³ 是一千萬公升。以每人每天 282 公升換算，約是 3.5 萬人用一天的水。${link('水利署的統計說明','https://www.wra.gov.tw/News_Content.aspx?n=2868&s=6999')}</p>`
+}
+function fallbackNote(){
+  return week.comparison?'真人是官網每日放水量的七日平均（推估）。':'尚缺年度出流核對，真人放水量與 AI 對真人的猜測都先留白。'
+}
+function footnote(){
+  return `<p class="limits">${sample?'目前是離線樣本，所有 AI 數字與說明都是測試資料。':'只重播事先存好的回答。'}${fallbackNote()}${esc(week.rule_note)}。</p>`
+}

@@ -15,3 +15,11 @@ The reservoirs in `starter/test_states.json` are made up.
 
 See [source addresses, timestamps and SHA-256 digests](data/PROVENANCE.csv)
 and [units, gaps and reproducibility](docs/history.md).
+
+## 地形與海岸線 / Terrain and coast
+
+石門展示網格以公里為平面單位，垂直放大 2.1 倍。台灣全島放大 5 倍。
+地形經取樣和差分編碼，湖底由岸邊與壩前位置推估，並無實測水位保證。
+
+- [Copernicus DEM](https://registry.opendata.aws/copernicus-dem/). Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The providers do not endorse this use.
+- [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 1:10m coast, simplified. Public domain.

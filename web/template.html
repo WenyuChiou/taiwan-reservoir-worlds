@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061e26">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'">
+<title>AI 猜得到人會怎麼決定嗎？｜台灣水庫平行世界</title>
+<meta name="description" content="石門水庫剩一成。讓 AI 猜猜你每天會放多少水。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%2380e7de' d='M20 1Q34 19 34 25A14 14 0 1 1 6 25Q6 19 20 1Z'/%3E%3C/svg%3E">
+<style>/* STYLES */</style>
+</head>
+<body>
+<a class="skip" href="#content">跳到操作區</a>
+<main id="app">
+ <section id="stage" aria-label="石門水庫互動場景">
+  <div id="land" class="land">
+   <canvas id="view" tabindex="0" role="img" aria-label="石門水庫。左右方向鍵可轉動視角。"></canvas>
+   <canvas id="weather" aria-hidden="true"></canvas>
+   <div class="shade"></div>
+   <div id="marks"></div>
+  </div>
+  <header id="nav"></header>
+  <div id="content" tabindex="-1"></div>
+  <output id="fps" hidden></output>
+ </section>
+ <section id="below" aria-label="數字和資料說明"></section>
+ <footer>
+  <p id="caveat"></p>
+  <p>這是模擬的展示作品，不是操作建議，也不是官方水情</p>
+  <p>入流量、運轉水量和雨量取自經濟部水利署北區水資源分署的<a href="https://web.wra.gov.tw/shihmen/cl.aspx?n=7471" target="_blank" rel="noopener noreferrer">石門水庫營運統計</a>。資料按日期重排。提供單位未參與或背書本作品。</p>
+  <p>立體地形來自 Copernicus DEM，石門高度放大 2.1 倍，台灣放大 5 倍。湖底推估，壩體、燈火和供水均為示意。</p>
+  <details><summary>地形授權</summary><p lang="en">Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><p>資料提供單位不為本用途負責。平面海岸線由公有領域 Natural Earth 簡化。</p></details>
+ </footer>
+</main>
+<dialog id="modal"></dialog>
+<div class="sr" aria-live="polite" id="notice"></div>
+<noscript>請啟用 JavaScript。畫面和重播資料都在這一頁，不需要連線。</noscript>
+<script type="application/json" id="terrain"><!-- TERRAIN --></script>
+<script type="application/json" id="replay"><!-- REPLAY --></script>
+<script type="module">
+/* PROGRAM */
+</script>
+</body>
+</html>

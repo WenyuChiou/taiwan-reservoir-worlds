@@ -1,0 +1,106 @@
+"""A saved game must be usable offline and impossible to ship as a real run."""
+
+import gzip
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from pipeline.llm.inputs import example_inputs
+from pipeline.llm.example import fake_round
+from pipeline.llm.rounds import api, DRY, CHOOSE
+from pipeline.llm.site import scan_text
+from scripts.ai_round import execute
+from scripts.build_site import build, encode, WEB
+
+
+class Replay(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.work = Path(cls.tmp.name)
+        cls.data = example_inputs()
+        cls.ledger = api.Ledger(cls.work / "mock-account")
+        with patch("socket.socket.connect", side_effect=AssertionError("network")):
+            cls.pages, _ = execute(cls.data, cls.ledger, cls.work, fixture=fake_round, verbose=False)
+            cls.entry = build(cls.work / "site", cls.work / "offline")
+
+    def test_08_32_all_guesses_in_initial_document(self):
+        html = self.entry.read_text("utf8")
+        scan_text(html, "index.html")
+        self.assertIn("connect-src 'none'", html)
+        self.assertNotRegex(html, r"<script[^>]*\bsrc=")
+        replay = json.loads(re.search('id="replay">(.+?)</script>', html).group(1))
+        self.assertTrue(replay["info"]["sample"])
+        self.assertIsNone(replay["week"]["comparison"])
+        self.assertEqual(replay["people"], self.pages["people/2021-05-25.json"])
+        for k in range(8):
+            self.assertTrue(replay["people"]["items"][f"you{k:03b}"]["receipt"]["test_only"])
+        self.assertEqual(len(replay["minds"]), len(list((WEB.parent / "minds").glob("*.json"))))
+        for key in ["fetch(", "XMLHttpRequest", ".sendBeacon", "document.cookie", "localStorage",
+                    "sessionStorage", "indexedDB", "new WebSocket", "navigator.serviceWorker"]:
+            self.assertNotIn(key, html)
+        self.assertIn("這是模擬的展示作品，不是操作建議，也不是官方水情", html)
+
+    def test_standalone_credit_and_flat_map_label(self):
+        text = self.entry.read_text("utf8")
+        footer = text.split("<footer>")[1].split("</footer>")[0]
+        self.assertIn("經濟部水利署北區水資源分署", footer)
+        self.assertIn("https://web.wra.gov.tw/shihmen/cl.aspx?n=7471", footer)
+        self.assertIn("平面示意圖", text)
+
+    def test_quiz_and_minds_must_match_the_saved_questions(self):
+        from copy import deepcopy
+        from pipeline.llm.rounds import people
+        from scripts.build_site import replay
+        altered = deepcopy(people.GAME)
+        altered["questions"][0]["answers_zh"].reverse()
+        with patch.object(people, "GAME", altered), self.assertRaisesRegex(ValueError, "Saved quiz"):
+            replay(self.work / "site")
+        minds = people.minds()
+        minds[0]["name_zh"] += "?"
+        with patch.object(people, "minds", return_value=minds), self.assertRaisesRegex(ValueError, "Saved quiz"):
+            replay(self.work / "site")
+
+    def test_31_38_release_cannot_emit_a_demo(self):
+        target = self.work / "release"
+        with self.assertRaisesRegex(ValueError, r"index\.json"):
+            build(self.work / "site", target, production=True)
+        self.assertFalse(target.exists())
+
+    def test_projection_escapes_the_script_end_and_does_not_change_answers(self):
+        data = {"說明": "一個 <字> & </script> 也能保存"}
+        text = encode(data)
+        self.assertNotIn("<", text)
+        self.assertEqual(json.loads(text), data)
+
+    def test_rotated_elevation_has_no_opaque_identifiers(self):
+        for name in ("shihmen", "taiwan"):
+            path = WEB / "terrain" / f"{name}.json"
+            data = json.loads(path.read_text(encoding="utf8"))
+            self.assertEqual(len(data["z"]), data["w"] * data["h"])
+            self.assertTrue(all(type(n) is int for n in data["z"]))
+            self.assertLess(len(gzip.compress(path.read_bytes())), 110000)
+            scan_text(path.read_text(encoding="utf8"), name)
+
+    def test_27_fresh_interrupted_experiment_matches_unbroken_run(self):
+        # Wall times and chained hashes differ. Compare the questions and physical outcomes.
+        folder = self.work / "interrupted"
+        ledger = api.Ledger(folder / "questions")
+        out, first = execute(self.data, ledger, folder, fixture=fake_round, stop_after=6, verbose=False)
+        self.assertIsNone(out)
+        resumed, rest = execute(self.data, ledger, folder, fixture=fake_round, verbose=False)
+        self.assertEqual(len(ledger.rows()), sum(first + rest))
+        self.assertEqual([r["key"] for r in ledger.rows()], [r["key"] for r in self.ledger.rows()])
+        for name, case in (("choose/2021-05-25.json", CHOOSE), ("policy/drought_2020_21.json", DRY)):
+            for arm, line in resumed[name]["arms"].items():
+                with self.subTest(case=case, arm=arm):
+                    other = self.pages[name]["arms"][arm]
+                    for key in ("days", "stats", "stopped"):
+                        self.assertEqual(line[key], other[key])
+                    for fresh, saved in zip(line["records"], other["records"], strict=True):
+                        for key in ("period", "release_per_day", "answer", "checks", "rule_check", "status"):
+                            self.assertEqual(fresh[key], saved[key])

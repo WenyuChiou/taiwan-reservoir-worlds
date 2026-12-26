@@ -23,9 +23,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: tests with a fake AI, no key
-        run: python -m unittest discover -s starter
-      - name: planned calls, nothing is asked
+      - name: Check the inputs
+        run: python run.py setup
+      - name: Run the complete offline example
+        run: python run.py demo
+      - name: Run both suites
+        run: python run.py test
+      - name: Show the planned limit without asking anything
         run: python starter/ask_ai.py plan
-      - name: offline data checks
-        run: python -m unittest discover -s tests
