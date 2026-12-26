@@ -74,9 +74,12 @@ def isolated(browser, document, width, *, phone=False, video=None, reduced=False
     errors, network = [], []
     if flat:
         context.add_init_script(NO_GL)
-    if file:
+    if file and browser.browser_type.name != "webkit":
         context.set_offline(True)
     page = context.new_page()
+    navigations = []
+    page.on("framenavigated", lambda f: navigations.append(f.url.split("#")[0])
+            if f == page.main_frame else errors.append("unexpected frame"))
     page.set_default_timeout(9500)
     page.on("pageerror", lambda e: errors.append(str(e)[:280]))
     page.on("console", lambda m: errors.append(m.text[:280]) if m.type == "error" else None)
@@ -95,8 +98,13 @@ def isolated(browser, document, width, *, phone=False, video=None, reduced=False
     context.route(re.compile("^https?://"), serve)
     entry = file.as_uri() if file else URL
     try:
+        # WebKit applies its offline flag even to file navigation. HTTP(S)
+        # interception and request auditing start before loading the local file.
         page.goto(entry + ("#" + route if route else ""), wait_until="load", timeout=30000)
         context.set_offline(True)
+        if file:
+            assert page.url.split("#")[0] == entry
+            assert page.evaluate("document.readyState") == "complete"
         if not fault:
             page.locator("#stage[data-page]").wait_for()
             if flat:
@@ -114,7 +122,11 @@ def isolated(browser, document, width, *, phone=False, video=None, reduced=False
             quiet(page)
         assert not errors, errors
         if file:
-            assert network and all(event == ("GET", entry) for event in network), network
+            # Firefox reports no request event for a file:// load. Check
+            # committed navigations separately and reject any unexpected GET.
+            assert navigations and set(navigations) == {entry}, navigations
+            assert all(event == ("GET", entry) for event in network), network
+            assert page.evaluate("()=>!navigator.onLine")
         else:
             assert network == [("GET", URL)], network
         print("Offline check passed", route or "world", "GETs", len(network), "errors", len(errors))
