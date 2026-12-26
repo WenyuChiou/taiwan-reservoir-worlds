@@ -169,9 +169,25 @@ function openingDrop() {
     </div><button class="text skip-film" data-act="finish">略過動畫 →</button>`,gameNotes())
   const label=valid?verdict(q.amount,g.amount):g.skip?'你跳過了猜測。':'這次沒有有效的猜測。'
   const at=valid?1.58:.45
-  // The landing takes 220 ms of delay and 430 ms of motion. Leave another
-  // 1.5 seconds for the two guesses, including a modest allowance for frame pacing.
-  const humanAt=at+(valid?.65+1.5+.10:.15)
+  const impact=at+.65
+  const humanAt=valid?impact+1.6:at+.15
+  const landing=$('aiLanding')
+  let landed=null
+  const reached=e=>{
+    if(e.target===landing&&e.animationName==='fall')landed=performance.now()
+  }
+  landing.addEventListener('animationend',reached)
+  landing.addEventListener('animationcancel',reached)
+  // Reserve the comparison time after the drop has visibly landed, even
+  // when painting the second valley delayed the start of the CSS animation.
+  const pace=elapsed=>{
+    if(!valid||elapsed<=impact)return elapsed
+    if(landed===null){
+      if(landing.getAnimations?.().some(a=>a.animationName==='fall'&&a.playState==='running'))return impact
+      landed=performance.now()
+    }
+    return Math.min(elapsed,impact+(performance.now()-landed)/1000)
+  }
   const mask=$('dropMask')
   let last=-1
   stage.play(humanAt+(showPeople?1.95:.36),(_,time)=>{
@@ -187,7 +203,7 @@ function openingDrop() {
     $('peopleLine').hidden=turn<3
     $('moreLine').hidden=turn<4
     stage.set({A:left,B:turn>=2?right:null})
-  },()=>{g.phase='result';outcome()})
+  },()=>{g.phase='result';outcome()},pace)
 }
 function amountRows() {
   const g=app.play, q=guess(), old=week.comparison

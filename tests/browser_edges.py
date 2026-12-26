@@ -733,7 +733,7 @@ def reveal_sequence(page, capture=None):
     assert layout['operator'] == 'rgb(128, 216, 255)', layout
     assert layout['guess'] == 'rgb(226, 196, 255)', layout
     assert min(layout['before'],layout['next']) >= 0, layout
-    assert events['operators'] - events['landed'] >= 1450, events
+    assert events['operators'] - events['landed'] >= 1500, events
     assert page.locator('.bars b').count() == 4
     return events
 

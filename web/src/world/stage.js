@@ -28,7 +28,7 @@ class Landscape {
     this.cv=$('view')
     this.fx=$('weather').getContext('2d')
     this.time=0; this.previous=0; this.frames=0; this.lastSample=0
-    this.scale=1; this.fps=0; this.slow=0; this.yaw=0
+    this.scale=1; this.fps=0; this.slow=0; this.stalls=0; this.yaw=0
     this.visible=true; this.landVisible=true; this.opts=null; this.frame=0
     this.tick=this.tick.bind(this)
     $('fps').hidden=new URLSearchParams(location.search).get('fps')!=='1'
@@ -61,12 +61,16 @@ class Landscape {
   }
   useFlat(){
     if(!this.cv.isConnected)return
+    const focused=document.activeElement===this.cv
+    this.scene?.dispose()
     this.scene=null
+    this.scale=1
     const replacement=this.cv.cloneNode(false)
     this.cv.replaceWith(replacement); this.cv=replacement
     this.ctx=this.cv.getContext('2d')
     $('stage').classList.add('flat')
     if(this.opts){this.bindControl();this.wake()}
+    if(focused)this.cv.focus({preventScroll:true})
   }
   bindControl(){
     const c=this.cv
@@ -100,8 +104,8 @@ class Landscape {
     $('marks').replaceChildren()
     $('land').style.removeProperty('--wash')
   }
-  play(seconds,update,done){
-    this.running={seconds,update,done,start:this.time}
+  play(seconds,update,done,pace=null){
+    this.running={seconds,update,done,pace,start:this.time}
     if(stopMotion.matches||seconds===0) this.finish()
     else {update(0,0);this.wake()}
   }
@@ -119,7 +123,11 @@ class Landscape {
     this.time+=Math.min(.45,dt)
     const task=this.running
     if(task){
-      const elapsed=this.time-task.start
+      const raw=this.time-task.start
+      // A late CSS transition may hold this cue. Discard elapsed time spent
+      // waiting, so the next beat cannot catch up by skipping a scene.
+      const elapsed=task.pace?clamp(task.pace(raw),0,raw):raw
+      task.start+=raw-elapsed
       if(stopMotion.matches||elapsed>=task.seconds)this.finish()
       else task.update(elapsed/task.seconds,elapsed)
     }
@@ -131,6 +139,10 @@ class Landscape {
       if(this.scene&&this.landVisible&&!stopMotion.matches){
         this.slow=this.fps<42?this.slow+1:0
         if(this.slow>=2&&this.scale>.58){this.scale=Math.max(.58,this.scale*.82);this.slow=0}
+        // A software renderer can expose WebGL but leave the slider stuck.
+        // Give a smaller buffer a chance first, then preserve the interaction in 2D.
+        this.stalls=this.fps<10?this.stalls+1:0
+        if(this.stalls>=3)this.useFlat()
       }
       this.lastSample=now;this.frames=1
       this.metrics()

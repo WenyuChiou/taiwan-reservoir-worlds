@@ -458,6 +458,54 @@ def fixtures(browser, document, folder):
                 edge.offline_failure(page)
 
 
+def delayed_landing(browser, document):
+    """A delayed CSS landing cannot take away the visitor's comparison time."""
+    with isolated(browser, document, 390, flat=True, route="choose") as page:
+        page.add_style_tag(content="#aiLanding { animation-duration: 1.22s !important }")
+        answer(page, "101")
+        edge.reveal_sequence(page)
+        act(page, "reopen")
+        page.locator('#stage[data-beat="guess"]').wait_for()
+        act(page, "finish")
+        page.locator('#stage[data-page="result"]').wait_for(timeout=1100)
+        act(page, "reopen")
+        here(page, "reveal")
+        page.emulate_media(reduced_motion="reduce")
+        page.locator('#stage[data-page="result"]').wait_for(timeout=1100)
+
+
+def slow_renderer(browser, document):
+    """An unusably slow 3D context must hand the controls to the 2D canvas."""
+    # Advance only the app's frame clock. Do not keep the device busy to simulate lag.
+    original = "this.tick=this.tick.bind(this)"
+    assert document.count(original) == 1
+    modified = document.replace(original, """
+    let at=performance.now()
+    this.tick=()=>Landscape.prototype.tick.call(this,at+=280)""")
+    modified = modified.replace("if (!this.scene) this.useFlat()", """
+    window.startedIn3D=Boolean(this.scene)
+    if (!this.scene) this.useFlat()""")
+    with isolated(browser, modified, 390, route="minds") as page:
+        assert page.evaluate("window.startedIn3D")
+        here(page, "minds")
+        # This is a synthetic frame-clock check. Rendering twelve frames on a
+        # software-only runner can take longer than on accelerated devices.
+        page.locator("#stage.flat").wait_for(timeout=24000)
+        assert page.locator(".flatText").is_visible()
+        view = page.locator("#view")
+        frame = """c => new Promise(done=>requestAnimationFrame(()=>
+            requestAnimationFrame(()=>done(c.toDataURL()))))"""
+        view.press("Home")
+        before = view.evaluate(frame)
+        view.press("ArrowRight")
+        assert before != view.evaluate(frame), "The flat view did not turn"
+        act(page, "mind", 1)
+        assert page.locator(".mind-shore").count() == 1
+        visit(page, "history")
+        page.locator("#historyDate").fill("2021-04-15")
+        assert not page.locator("#view").is_visible()
+
+
 def file_check(browser, source):
     with isolated(browser, "", 390, file=source, reduced=True, route="tour-9") as page:
         edge.tour_return(page)
@@ -501,11 +549,13 @@ def main():
                 for w in SCREENS:
                     exercise(f"Atlas {w}", gallery_run, browser, document, folder / str(w), w)
                 exercise("Damaged copies", fixtures, browser, document, folder)
+                exercise("Very slow renderer", slow_renderer, browser, document)
             else:
                 exercise("Saved decision", play, browser, document, folder, args.browser, width, phone)
                 exercise("Keyboard", reduced, browser, document, width, phone, folder, phone)
                 if engine == "chromium" and not phone:
                     exercise("Single file", file_check, browser, source)
+                    exercise("Delayed drop", delayed_landing, browser, document)
         finally:
             browser.close()
     if errors:
