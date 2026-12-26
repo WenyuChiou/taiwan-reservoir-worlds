@@ -199,14 +199,14 @@ const fallB=(()=>{
 const NJ=520,jetB=(()=>{const v=[];for(let i=0;i<NJ*4;i++)v.push(rnd());return vbo(new Float32Array(v))})();
 /* 解開高程 */
 const G={};
-function load(id){if(G[id])return G[id];const D=DEM[id],W=D.w,H=D.h,n=W*H,isl=id==='taiwan',d=D.z,z=new Float32Array(n),q=D.q||1;
- let c0=0;for(let y=0;y<H;y++){c0+=d[y*W];let c=c0;for(let x=0;x<W;x++){if(x)c+=d[y*W+x];z[y*W+x]=c*q}}
+function load(id){if(G[id])return G[id];const D=DEM[id],W=D.w,H=D.h,n=W*H,isl=id==='taiwan';
+ const {heights:z,basins:lk}=terrainGrid(D);
  const la=(D.bbox[0]+D.bbox[1])/2,cx=isl?(D.bbox[3]-D.bbox[2])*111.32*Math.cos(la*Math.PI/180)/W:D.cx,cz=isl?(D.bbox[1]-D.bbox[0])*111.32/H:D.cell,ex=isl?.0050:.0021;
  const px=x=>(x+.5-W/2)*cx,pz=y=>(y+.5-H/2)*cz,sun=isl?SUN.isl:SUN.val;
  // 河道：到折線的距離變成 0..1
  const riv=[0,1,2].map(()=>new Float32Array(n)),dist=new Float32Array(n);
  if(!isl)[D.down,D.up,D.chan].forEach((p,k)=>{if(!p)return;let s=0;const R=5;for(let i=1;i<p.length;i++){const[a,b]=p[i-1],[c,e]=p[i],dx=c-a,dy=e-b,L=Math.hypot(dx,dy)||1e-6;for(let y=Math.max(0,Math.floor(Math.min(b,e)-R));y<=Math.min(H-1,Math.max(b,e)+R);y++)for(let x=Math.max(0,Math.floor(Math.min(a,c)-R));x<=Math.min(W-1,Math.max(a,c)+R);x++){const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/L/L)),r=1-Math.hypot(x-a-dx*t,y-b-dy*t)/R,j=y*W+x;if(r>riv[k][j]){riv[k][j]=r;dist[j]=(s+t*L)*cz}}s+=L}});
- const lk=new Uint8Array(n),idxL=[];(D.lakes||[]).forEach((l,k)=>{let p=0,on=0;for(const r of l.rle){const e=p+r;if(on)lk.fill(k+1,p,e);p=e;on^=1}});
+
  // 河床挖一點，讓水看起來在谷底
  const f=new Float32Array(n*12);
  if(isl)for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,e=Math.min(x,y,W-1-x,H-1-y)/12;if(z[i]<0&&e<1)z[i]=Math.min(z[i],-240*(1-e))}
@@ -229,7 +229,7 @@ function cam(c,asp){const cp=Math.cos(c.pitch),e=[c.t[0]+Math.sin(c.yaw)*cp*c.d,
  const V=[R[0],U[0],-F[0],0,R[1],U[1],-F[1],0,R[2],U[2],-F[2],0,-R[0]*e[0]-R[1]*e[1]-R[2]*e[2],-U[0]*e[0]-U[1]*e[1]-U[2]*e[2],F[0]*e[0]+F[1]*e[1]+F[2]*e[2],1],P=[sx,0,0,0,0,sy,0,0,-ox,-oy,a,-1,0,0,b,0],M=new Float32Array(16);
  for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=P[k*4+j]*V[i*4+k];M[i*4+j]=s}
  return{M,e,F,R,U,tan:[tx,ty],ox,oy}}
-const lvl=(l,q)=>{const p=Math.max(0,Math.min(1,q))*20,i=Math.min(19,Math.floor(p));return l.lv[i]+(l.lv[i+1]-l.lv[i])*(p-i)};
+const lvl=lakeLevel;
 const lights=prog(`
 attribute vec4 a0;uniform mat4 uM;uniform float uDensity,uPx;
 varying float vOn;

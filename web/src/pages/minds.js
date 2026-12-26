@@ -197,7 +197,7 @@ function mindStream(icon,flow){
   let p=0,direction=0
   function paint(ctx,w,h,t,state,projection){
     const box=svg.getBoundingClientRect()
-    const dest=projection?stage.scene.project(projection,projection.outlet):[162/640,438/640]
+    const dest=projection?stage.scene.project(projection,projection.outlet):state.flatOutlet
     if(!dest||!box.width)return
     const x=(state.twin ? .5+dest[0]*.5 : dest[0])*w,y=dest[1]*h
     if(!direction)direction=x<icon.getBoundingClientRect().left-box.left+icon.clientWidth/2?-1:1

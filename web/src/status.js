@@ -54,7 +54,18 @@ function replayProblem(){
 }
 function loadLandscape(){
   const map=JSON.parse($('terrain').textContent)
-  if(!map.coast.length||[map.shihmen,map.taiwan].some(g=>!(g.w>0&&g.h>0&&g.w*g.h===g.z.length)))
-    throw Error('Incomplete terrain')
+  const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite)
+  const point=v=>vector(v,2)
+  const path=v=>Array.isArray(v)&&v.length>=2&&v.every(point)
+  const dim=n=>Number.isInteger(n)&&n>1
+  const grid=g=>dim(g.w)&&dim(g.h)&&vector(g.z,g.w*g.h)&&vector(g.bbox,4)
+  const {shihmen:d,taiwan,coast}=map
+  if(!grid(d)||!grid(taiwan)||!Array.isArray(coast)||!coast.length||!coast.every(path)||
+     !point(d.lip)||!point(d.toe)||!path(d.up)||!path(d.down)||!(d.cell>0&&d.cx>0)||
+     !Array.isArray(d.lakes)||d.lakes.length!==1)throw Error('Incomplete terrain')
+  const {full,c,lv,rle}=d.lakes[0]
+  if(!Number.isFinite(full)||!point(c)||!vector(lv,21)||lv.some((z,i)=>i&&z<=lv[i-1])||
+     !Array.isArray(rle)||rle.length<2||rle.some((n,i)=>!Number.isSafeInteger(n)||n<(i?1:0))||
+     rle.reduce((total,n)=>total+n,0)>d.z.length)throw Error('Incomplete lake')
   return map
 }

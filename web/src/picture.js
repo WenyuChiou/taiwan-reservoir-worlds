@@ -42,7 +42,7 @@ function resultCard(){
   print((week.comparison?'真人為七日平均放水量（推估）。':'示範版省略真人對照。')+week.rule_note,60,539,19,500,'#c6d7d9',697)
   print('github.com/WenyuChiou/taiwan-reservoir-worlds',60,594,19,600,'#e9f4f0')
   print('模擬展示 · 非官方水情與操作建議',775,592,20,600,'#fff',390)
-  print(stage.scene?'Copernicus DEM · 高度 ×2.1 · 湖底推估':'平面示意圖 · 湖形與燈火為示意',775,558,17,600,'#fffcf5')
+  print(stage.scene?'Copernicus DEM · 高度 ×2.1 · 湖底推估':'平面示意圖 · Copernicus DEM · 湖底推估',775,558,17,600,'#fffcf5')
   return canvas
 }
 actions.card=()=>{

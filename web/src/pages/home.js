@@ -81,7 +81,7 @@ function home(){
       const aspect=body.clientWidth/body.clientHeight
       const final=homeCamera(aspect)
       const high={...final,pitch:.91,d:narrow?10.7:10.2,yaw:-1.23}
-      stage.set({A:dryStart,camera:interpolate(high,final,ease((t-2.33)/3.65)),dry:1})
+      stage.set({shot:'home',A:dryStart,camera:interpolate(high,final,ease((t-2.33)/3.65)),dry:1})
     }
     body.style.setProperty('--wash',String(.77*(1-ease(Math.abs(2.33-t)/.26))))
   }
@@ -117,12 +117,12 @@ function drawTubes(ctx,x,y,length,fraction,color) {
 }
 function pillars(ctx,w,h,t,state,projection){
   const progress=state.growth??1
-  const scale=Math.min(w/2.6,h/4.3)
+  const {x,y,scale}=islandFrame(w,h)
   for(const [id,label,lat,lng] of reservoirPoints){
     const position=projection?stage.scene.project(projection,islandPoint(id)):null
     if(projection&&!position)continue
     const [u,v]=position?[position[0]*w,position[1]*h]:
-      [w*.54+(lng-121)*.91*scale,h*.52+(23.65-lat)*scale]
+      [x+(lng-121)*.91*scale,y+(23.65-lat)*scale]
     const item=data.reservoirs.items.find(q=>q.id===id&&q.public)
     const hot=id===spot[0]
     const level=item?.latest?.storage_fraction
@@ -142,6 +142,11 @@ function pillars(ctx,w,h,t,state,projection){
       if(daily)drawTubes(ctx,6,0,height,daily.end/daily.capacity,ink.ai)
       ctx.fillStyle='#fff9df'
       ctx.font='bold 17px "Noto Sans TC",sans-serif';ctx.shadowColor='#061e26';ctx.shadowBlur=4
+      if(!projection){
+        ctx.strokeStyle='#041a23'
+        ctx.lineWidth=3;ctx.lineJoin='round'
+        ctx.strokeText(label,17,6)
+      }
       ctx.fillText(label,17,6)
     }else if(Number.isFinite(level))drawTubes(ctx,0,0,47*progress,level,'#fff')
     ctx.restore()

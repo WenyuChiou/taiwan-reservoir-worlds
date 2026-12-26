@@ -83,7 +83,7 @@ function mount(name,html,extra=''){
     <button class="chapter-btn" data-act="chapters" aria-haspopup="dialog" aria-label="所有章節"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H22M2 12H22M2 19H16" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     <span class="mode">${sample?'AI 樣本 · 離線':week.rule_verified?'已封存 · 離線重播':'重播 · 規線待核對'}</span>`
   fitNavigation()
-  $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">無法顯示 3D，改用平面示意圖 · 湖形與燈火為示意</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
+  $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">3D 轉平面示意圖 · Copernicus DEM · ${name==='island'?'位置約略':'湖底推估'}</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
   $('below').innerHTML=extra+(app.tour?'<p class="stair">'+pill(app.tour===9?'開始遊戲 '+arrow:'故事下一步 '+arrow,'turn-next',true)+'</p>':'')
   $('caveat').textContent='用過去的資料重播，AI 可能已看過部分答案。這個例子無法證明 AI 能預測真人。'
   window.scrollTo(0,0)

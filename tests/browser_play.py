@@ -393,11 +393,31 @@ def gallery(page, dest, prefix=""):
     return snap
 
 
+def landscape_still(page, dest):
+    """Copy a clean view of the site's terrain for link artwork. Leave layout intact."""
+    assert not page.locator("#stage.flat").count()
+    assert page.locator("#view").is_visible(), f"Missing or unverified terrain for {dest.name}"
+    style = page.add_style_tag(content="""
+      #nav, #content, #marks, #weather, #fps, .shade {visibility:hidden !important}
+    """)
+    try:
+        page.locator("#view").screenshot(path=dest)
+    finally:
+        style.evaluate("node=>node.remove()")
+
+
 def gallery_run(browser, document, dest, width):
     """One responsive atlas, including dialogs and state exercises, per requested size."""
     dest.mkdir(parents=True, exist_ok=False)
     with isolated(browser, document, width, reduced=True) as page:
-        snap = gallery(page, dest)
+        capture = gallery(page, dest)
+
+        def snap(name, top=True):
+            capture(name, top)
+            if width == 1280 and name in {"home", "quiz-1", "quiz-2", "quiz-3", "slide", "island",
+                                           "history-2015-04-08", "history-2024-11-01"}:
+                landscape_still(page, dest.parent / "terrain" / f"{name}.png")
+
         here(page, "home")
         if page.locator("#stage.flat").count():
             raise RuntimeError("Gallery needs a WebGL context")
@@ -480,24 +500,66 @@ def gallery_run(browser, document, dest, width):
         gallery(page, dest)("compare-minds")
 
 
-def fixtures(browser, document, folder):
+def contingency_views(browser, document, folder, width):
+    """Exercise real status components in addition to the demo's labelled state examples."""
+    before = document.replace('<script type="module">', '<script type="text/plain">', 1)
+    assert before != document
+    with isolated(browser, before, width, fault=True, reduced=True) as page:
+        assert page.locator("#startup").is_visible()
+        gallery(page, folder)("startup")
+    with isolated(browser, edge.damage_page(document, "missing-day"), width, fault=True) as page:
+        edge.incomplete_strip(page)
+        gallery(page, folder)("unreadable")
+    with isolated(browser, document, width, flat=True, reduced=True) as page:
+        snap = gallery(page, folder, "flat-")
+        snap("home")
+        visit(page, "island")
+        snap("island")
+        visit(page, "choose")
+        answer(page, "101")
+        adjust(page)
+        snap("slide")
+        act(page, "decide")
+        here(page, "result")
+        snap("result")
+        visit(page, "minds")
+        act(page, "mind", 3)
+        snap("minds")
+
+    cases = [
+        (edge.missing_mind, "minds", edge.no_phantom_shore),
+        ("failed", "log", edge.record_failure), ("cut", "rules", edge.cut_arm),
+        ("budget-rule", "rules", edge.budget_rules),
+    ]
+    for builder, route, test in cases:
+        body = builder(document) if callable(builder) else edge.damage_page(document, builder)
+        with isolated(browser, body, width, reduced=True, flat=True, route=route) as page:
+            test(page)
+            if test == edge.no_phantom_shore:
+                act(page, "mind", 3)
+                assert "沒有有效的回答" in page.locator("#mindVoice").inner_text()
+            elif test == edge.cut_arm:
+                page.locator("#calendar").press("End")
+                assert "AI 跑到這裡" in page.locator("[data-arm=gate]").inner_text()
+            elif test == edge.budget_rules:
+                page.locator("details", has_text="哪些決定缺了").last.evaluate(
+                    "el=>el.scrollIntoView({block:'start',behavior:'instant'})")
+            gallery(page, folder)("example-" + test.__name__, test != edge.budget_rules)
+
+
+def fixtures(browser, document):
     cases = [
         (edge.tie_case, "minds", edge.compare_ties),
         (edge.tie_case, "choose", edge.played_ties),
         (edge.short_week, "log", edge.mock_and_missing),
         (edge.missing_week_page, "history", edge.incomplete_week),
         (edge.counter_fixture, "choose", edge.counter_edges),
-        (edge.missing_mind, "minds", edge.no_phantom_shore),
-        ("failed", "log", edge.record_failure), ("cut", "rules", edge.cut_arm),
-        ("budget-rule", "rules", edge.budget_rules),
     ]
     for builder, route, test in cases:
         print("Exercise", test.__name__, flush=True)
         body = builder(document) if callable(builder) else edge.damage_page(document, builder)
         with isolated(browser, body, 390, reduced=True, flat=True, route=route) as page:
             test(page)
-            if test in (edge.cut_arm, edge.record_failure, edge.no_phantom_shore):
-                gallery(page, folder)("example-" + test.__name__)
     with TemporaryDirectory() as tmp:
         file = (Path(tmp) / "incomplete.html").resolve()
         for name in ("terrain", "missing-day", "missing-coverage", "mixed", "no-rejections",
@@ -506,8 +568,6 @@ def fixtures(browser, document, folder):
             file.write_text(edge.damage_page(document, name), encoding="utf-8")
             with isolated(browser, "", 390, file=file, route="history", fault=True) as page:
                 edge.incomplete_strip(page)
-                if name == "missing-day":
-                    gallery(page, folder)("unreadable")
                 edge.offline_failure(page)
 
 
@@ -559,6 +619,99 @@ def slow_renderer(browser, document):
         assert not page.locator("#view").is_visible()
 
 
+def flat_handoff(browser, document):
+    """Landing or skipping the opening should not snap the outlet across the map."""
+    with isolated(browser, document, 1280, flat=True) as page:
+        page.evaluate("""()=>{
+          const proto=CanvasRenderingContext2D.prototype, draw=proto.drawImage
+          const d=JSON.parse(document.querySelector('#terrain').textContent).shihmen
+          const outlet=new DOMPoint(d.lip[0]+.5,(d.lip[1]+d.toe[1])/2+.5)
+          window.outletX=[]
+          proto.drawImage=function(image,...args){
+            if(this.canvas.id==='view' && args[2]===d.w && args[3]===d.h)
+              window.outletX.push(outlet.matrixTransform(this.getTransform()).x)
+            return draw.call(this,image,...args)
+          }
+        }""")
+        page.locator('#stage[data-beat=valley]').wait_for(timeout=20000)
+        act(page, "finish")
+        page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
+        xs = page.evaluate("window.outletX")
+        assert len(xs) >= 2 and max(xs) - min(xs) < 1, xs[-12:]
+        print("Map outlet across landing", len(xs), min(xs), max(xs))
+
+
+def flat_marker(page):
+    """The historical Shimen marker must clear the phone heading."""
+    page.evaluate("""()=>{
+      const proto=CanvasRenderingContext2D.prototype, write=proto.fillText
+      window.resetMapObserver=()=>{proto.fillText=write}
+      proto.fillText=function(text,x,y,...args){
+        if(this.canvas.id==='weather' && text==='石門'){
+          const p=new DOMPoint(x,y).matrixTransform(this.getTransform())
+          const rect=this.canvas.getBoundingClientRect()
+          window.labelTop=rect.top+p.y*rect.height/this.canvas.height-18
+        }
+        return write.call(this,text,x,y,...args)
+      }
+    }""")
+    try:
+        visit(page, "island")
+        page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
+        top, below = page.evaluate("""()=>[window.labelTop,
+            document.querySelector('#content h1').getBoundingClientRect().bottom]""")
+        assert top is not None and top >= below + 8, (top, below)
+    finally:
+        page.evaluate("window.resetMapObserver()")
+
+
+def map_inputs(browser, document):
+    """The fallback must depend on the same elevations and storage levels as 3D."""
+    first = document.index('id="terrain">') + len('id="terrain">')
+    end = document.index("</script>", first)
+    grid = json.loads(document[first:end])
+
+    def picture(route, body):
+        with isolated(browser, body, 390, flat=True, reduced=True, route=route) as page:
+            result = page.locator("#view").evaluate("""c=>new Promise(done=>
+                requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                  const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+                  let hash=2166136261,water=0
+                  for(let i=0;i<a.length;i+=4){
+                    hash=Math.imul(hash^a[i],16777619)
+                    if(a[i+2]>a[i]+68 && a[i+1]>a[i]+72) water++
+                  }
+                  done([hash,water,a.length/4])
+                })))""")
+            assert result[2] > 1000
+            return result
+
+    def changed():
+        payload = json.dumps(grid, ensure_ascii=False).replace("<", r"\u003c")
+        return document[:first] + payload + document[end:]
+
+    with isolated(browser, document, 390, flat=True, reduced=True) as page:
+        flat_marker(page)
+    original = picture("world", document)
+    # Only in this disposable renderer probe, set every knot below the basin.
+    lake = grid["shihmen"]["lakes"][0]
+    lake["lv"] = [z - 1000 for z in lake["lv"]]
+    dry = picture("world", changed())
+    assert original[0] != dry[0] and original[1] > dry[1], (original, dry)
+    island = picture("island", document)
+    grid["taiwan"]["z"] = [0] * len(grid["taiwan"]["z"])
+    assert island[0] != picture("island", changed())[0]
+    print("Map input checks", original, dry, island)
+
+    for name, invalid in (("lv", [206]), ("lv", [206]*21), ("rle", [0, -1]), ("rle", [])):
+        grid = json.loads(document[first:end])
+        grid["shihmen"]["lakes"][0][name] = invalid
+        with isolated(browser, changed(), 390, flat=True, fault=True, route="world") as page:
+            assert "地形檔案無法讀取" in page.locator("body").inner_text(), (name, invalid)
+            edge.incomplete_strip(page)
+    print("Invalid level and shoreline data rejected before display")
+
+
 def file_check(browser, source):
     with isolated(browser, "", 390, file=source, reduced=True, route="tour-9") as page:
         edge.tour_return(page)
@@ -601,8 +754,11 @@ def main():
             if atlas:
                 for w in SCREENS:
                     exercise(f"Atlas {w}", gallery_run, browser, document, folder / str(w), w)
-                exercise("Damaged copies", fixtures, browser, document, folder)
+                    exercise(f"Status {w}", contingency_views, browser, document, folder / str(w), w)
+                exercise("Damaged copies", fixtures, browser, document)
                 exercise("Very slow renderer", slow_renderer, browser, document)
+                exercise("Terrain with WebGL disabled", map_inputs, browser, document)
+                exercise("Map landing", flat_handoff, browser, document)
             else:
                 exercise("Saved decision", play, browser, document, folder, args.browser, width, phone)
                 exercise("Keyboard", reduced, browser, document, width, phone, folder, phone)
