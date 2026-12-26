@@ -88,5 +88,5 @@ function fallbackNote(){
   return week.comparison?'真人是官網每日放水量的七日平均（推估）。':'這份遊戲示範省略了真人對照。日表仍可到「真人水帶」查閱。'
 }
 function footnote(){
-  return `<p class="limits">${sample?'目前是離線樣本，所有 AI 數字與說明都是測試資料。':'只重播事先存好的回答。'}${fallbackNote()}${week.rule_note?esc(week.rule_note)+'。':''}</p>`
+  return `<p class="limits">${sample?'AI 的數字與說明來自離線樣本，沒有問模型。':'只重播事先存好的回答。'}${fallbackNote()}${week.rule_note?esc(week.rule_note)+'。':''}</p>`
 }

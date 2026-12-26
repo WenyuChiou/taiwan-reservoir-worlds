@@ -41,7 +41,7 @@ def setup():
 
 def demo(show=True):
     from pipeline.llm.example import fake_round
-    from pipeline.llm.inputs import example_inputs
+    from pipeline.llm.inputs import measured_inputs
     from pipeline.llm.rounds import api
     from scripts.ai_round import execute
     from scripts.build_site import build
@@ -49,14 +49,15 @@ def demo(show=True):
     # Only demo inputs get a versioned example cache. Production has one fixed ledger.
     config = sha256()
     for pattern in ("config/*.json", "starter/*.py", "prompts/*.txt", "schemas/*.json", "minds/*.json",
-                    "pipeline/**/*.py", "scripts/ai_round.py", "data/history/shimen-202[01]-daily.csv"):
+                    "pipeline/**/*.py", "scripts/ai_round.py", "data/history/shimen-*-daily.csv",
+                    "data/annual/*.csv", "data/annual/weeks.json"):
         for path in sorted(ROOT.glob(pattern)):
             if not path.name.startswith("test_"):
                 config.update(path.relative_to(ROOT).as_posix().encode())
                 config.update(sha256(path.read_bytes()).digest())
     folder = ROOT / "data/ai/examples" / config.hexdigest()[:16]
-    print("Running an offline sample. No model will be called.", flush=True)
-    execute(example_inputs(), api.Ledger(folder / "questions"), folder, fixture=fake_round, verbose=False)
+    print("Using historical water data with offline sample answers. No model will be called.", flush=True)
+    execute(measured_inputs(), api.Ledger(folder / "questions"), folder, fixture=fake_round, verbose=False)
     target = build(folder / "site", ROOT / "web/dist")
     if show and not os.environ.get("CI"):
         webbrowser.open(target.as_uri(), new=2)

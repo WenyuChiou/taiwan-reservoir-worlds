@@ -76,7 +76,7 @@ function historicWeeks(){
     if(avg===null)return {real,text:`<div><b>${year} 年</b><p>七天放水紀錄不完整，無法比較。</p></div>`}
     const number=real&&Number.isFinite(q.amount)
     const msg=number?`AI 猜 ${fmt(q.amount)}，${operatorDelta(q.amount,avg)}。`:
-      sample?'離線樣本沒有真人猜測結果。':q?.status==='budget'?'保留其他題的額度，這週沒問。':'沒有可用的猜測。'
+      sample?'此處不把樣本算成 AI 猜測。':q?.status==='budget'?'保留其他題的額度，這週沒問。':'沒有可用的猜測。'
     return {real,number,text:`<div><button data-act="visit-week" data-date="${date}">${dated(date)} 起 ↗</button>
        <p>真人（推估）${fmt(avg)}。${msg}</p>
        <small>${year===2004?'只給月份時段與前四週水情。':'遊戲指定的那週，另有當天的估計水量與用水計畫。'}</small></div>`}

@@ -28,9 +28,10 @@ def files_for(inputs, result):
     def document(name, label, **kwargs):
         return dict(track=PATHS[name], label_zh=label, sample=inputs.sample,
                     rule_note=RULE_NOTE, rule_verified=CURVES["verified"],
-                    rebuilt=[] if inputs.sample else ["storage"],
+                    rebuilt=["storage"] if inputs.operators is not None else [],
                     sources=["石門水庫營運統計", "2022 年版石門水庫運用要點",
-                             "示範情境，非實際 AI 回答" if inputs.sample else "水利署營運與容量資料，用後來的修正版。重播已保存的決定。"],
+                             "水利署營運與容量資料，用後來的修正版。" if inputs.operators is not None else "起點、計畫和容量為示例。",
+                             "AI 回答來自離線樣本。" if inputs.sample else "重播已保存的決定。"],
                     **kwargs)
 
     proposed = result["people"]

@@ -203,7 +203,7 @@ def tape_scope(page):
 
 
 def actual_origins(page):
-    """Exercise an audited hydrology test build, with AI explicitly marked sample."""
+    """Exercise a historical replay with the sample model clearly marked."""
     page.locator('#stage[data-page="home"]').wait_for()
     data = json.loads(page.locator('#replay').text_content())
     assert data["info"]["sample"] is True and data['week']["comparison"]
@@ -463,3 +463,39 @@ def budget_rules(page):
     detail.locator('summary').click()
     note = detail.inner_text()
     assert '程式採用計畫量' in note and '程式採用規線上限' in note, note
+
+
+def inspect_answer(page):
+    """Measure the result as seen by a visitor and read the labels sent to the PNG."""
+    page.locator('#stage[data-page=result]').wait_for()
+    lines = page.locator('.bars li>span').evaluate_all("""labels=>labels.filter(el=>{
+      return el.getBoundingClientRect().height>parseFloat(getComputedStyle(el).lineHeight)+1
+    }).map(el=>el.textContent)""")
+    gap = page.evaluate("""()=>{
+      const bottom=selector=>document.querySelector(selector).getBoundingClientRect().bottom
+      return document.querySelector('.bars').getBoundingClientRect().top-bottom('#marks .rulers')
+    }""")
+    bar = page.locator('nav[aria-label=主要頁面]')
+    partial = bar.evaluate("""nav=>{
+      const box=nav.getBoundingClientRect()
+      return [...nav.children].filter(el=>{
+        const {left,right}=el.getBoundingClientRect()
+        return left<box.right-1&&right>box.left+1&&(left<box.left-1||right>box.right+1)
+      }).map(el=>el.textContent)
+    }""")
+    page.evaluate("""()=>{
+      const brush=CanvasRenderingContext2D.prototype, normal=brush.fillText
+      window.cardLabels=[]
+      brush.fillText=function(text,...args){
+        if(this.canvas.width===1200 && this.canvas.height===630)window.cardLabels.push(text)
+        return normal.call(this,text,...args)
+      }
+    }""")
+    page.locator('button[data-act=card]').first.click()
+    labels = page.evaluate('()=>window.cardLabels')
+    page.locator('dialog[open] [data-act=close]').click()
+    print('Answer geometry', lines, gap, partial, labels)
+    assert not lines and gap >= 6 and not partial, (lines, gap, partial)
+    assert '真的紀錄 · 推估' in labels and '樣本' in labels
+    assert any('當週進水' in t and '模擬' in t for t in labels)
+    return labels

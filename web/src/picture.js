@@ -32,12 +32,13 @@ function resultCard(){
   if(cards.length<3)cards.push(['照規線放水',week.reference,'rule'])
   cards.forEach(([name,amount,role],i)=>{
     const y=285+i*70
-    const note=role==='you'?'我選的':role==='human'?'推估':sample?'樣本':role==='rule'?'規線試算':'已封存'
+    const note=role==='you'?'我選的':role==='human'?'真的紀錄 · 推估':
+      role==='rule'&&week.comparison?'規線試算':sample?'樣本':'真的紀錄 · AI'
     print(name,60,y,25,700,ink[role],227)
     print(fmt(amount),309,y,43,900,ink[role],155)
-    print(note,481,y-2,20,700,ink[role])
+    print(note,481,y-2,20,700,ink[role],152)
   })
-  print(`七天後剩 ${fmt(stored)} 萬 m³ ${sample?'（樣本）':'（模擬）'}`,60,496,25)
+  print(`帶入當週進水，七天後剩 ${fmt(stored)} 萬 m³ ${week.comparison?'（模擬）':'（樣本）'}`,60,496,24,700,'#fff9ec',676)
   print((week.comparison?'真人為七日平均放水量（推估）。':'示範版省略真人對照。')+week.rule_note,60,539,19,500,'#c6d7d9',697)
   print('github.com/WenyuChiou/taiwan-reservoir-worlds',60,594,19,600,'#e9f4f0')
   print('模擬展示 · 非官方水情與操作建議',775,592,20,600,'#fff',390)

@@ -97,9 +97,9 @@ function slide(){
   $('release').style.setProperty('--percent',value/4+'%')
   $('release').setAttribute('aria-valuetext',`每天放 ${value} 萬立方公尺`)
   const days=value?week.start/value:Infinity
-  $('consequences').innerHTML=`<p>今天能供應平常的 <strong>${fmt(10*Math.min(1,dry[0].applied/week.demand))} 成</strong> ${badge()}</p>
-    <p>零入流能撐 <strong>${days>60?'60 天以上':fmt(days)+' 天'}</strong> ${badge()}</p>
-    <small>七天後剩 ${percent(choice.fill[0])} ${badge()} · 燈火為七天供水示意</small>`
+  $('consequences').innerHTML=`<p>今天能供應平常的 <strong>${fmt(10*Math.min(1,dry[0].applied/week.demand))} 成</strong> ${waterBadge('（試算）')}</p>
+    <p>零入流能撐 <strong>${days>60?'60 天以上':fmt(days)+' 天'}</strong> ${waterBadge('（試算）')}</p>
+    <small>七天後剩 ${percent(choice.fill[0])} ${waterBadge('（試算）')} · 燈火為七天供水示意</small>`
 }
 actions.decide=()=>{
   if(app.play?.phase!=='slide')return
@@ -113,7 +113,7 @@ function spoken(label,n,role,source){
 // A common scale, relative to the same starting storage, for two zero-inflow previews.
 function remaining(n,role){
   const row=weekLine(n,true)[6]
-  return `<span class="remains ${role}"><b>剩 ${percent(row.end/row.capacity)} ${badge()}</b>
+  return `<span class="remains ${role}"><b>剩 ${percent(row.end/row.capacity)} ${role==='you'?waterBadge():badge()}</b>
     <span aria-hidden="true"><i style="width:${clamp(row.end/week.start)*100}%"></i></span></span>`
 }
 function twoLevels(q){
@@ -206,7 +206,7 @@ actions.film=()=>{
   const other=guess()?.amount, valid=Number.isFinite(other)
   const right=weekLine(valid?other:week.reference)
   const role=valid?'ai':'rule', otherName=valid?'AI 猜你':'照規線'
-  const label=v=>fmt(v)+(sample?' 樣本':'')
+  const label=(v,fromAI=false)=>fmt(v)+(sample&&(fromAI||!week.comparison)?' 樣本':'')
   mount('weekfilm',`<div class="question">
     <p class="eyebrow" id="filmDate"></p>
     <h1 id="filmTitle"></h1></div>
@@ -217,10 +217,10 @@ actions.film=()=>{
         <div class="actions"><button class="text" data-act="card">做成一張圖</button><button class="text" data-act="film">重播</button>
           <button class="text" data-act="back-result">看猜測</button></div></div>
     </div>`,catalog('看數字',sameWeekFacts()+rows(['日期','雨量（mm）','入流（萬 m³）','你實放','你剩下',otherName+'剩下'],left.map((r,i)=>[
-        '5/'+(25+i),fmt(r.rain),fmt(r.inflow),label(r.applied),label(r.end),label(right[i].end)])))+footnote())
+        '5/'+(25+i),fmt(r.rain),fmt(r.inflow),label(r.applied),label(r.end),label(right[i].end,valid)])))+footnote())
   $('marks').innerHTML=`<div class="divider"></div><div class="twin-names">
-    <span class="you">◆ 你 <b id="levelA"></b> ${badge()}</span>
-    <span class="${role}">${valid?'■':'┄'} ${otherName} <b id="levelB"></b> ${badge()}</span></div>
+    <span class="you">◆ 你 <b id="levelA"></b> ${waterBadge()}</span>
+    <span class="${role}">${valid?'■':'┄'} ${otherName} <b id="levelB"></b> ${valid?badge():waterBadge()}</span></div>
     <div class="magnify" hidden id="loupe"><div id="etching"></div><small></small></div>`
   const gap=(left[6].end-right[6].end)/week.capacity
   const near=Math.abs(gap)<.03
@@ -256,7 +256,7 @@ actions.film=()=>{
     $('filmRain').innerHTML=`雨量 ${fmt(week.rain[i])} mm · 入流 ${fmt(week.inflows[i])} 萬 m³ ${measured()}`
   },()=>{
     $('endFilm').hidden=true;$('filmDone').hidden=false
-    $('filmRain').innerHTML=`第 6 天降雨 ${fmt(week.rain[5])} mm ${measured()}<br>${app.play.amount===0?'你沒有要求放水。':'你的七天實放 '+fmt(left.reduce((v,r)=>v+r.applied,0))+' 萬 m³ '+badge()}`
+    $('filmRain').innerHTML=`第 6 天降雨 ${fmt(week.rain[5])} mm ${measured()}<br>${app.play.amount===0?'你沒有要求放水。':'你的七天實放 '+fmt(left.reduce((v,r)=>v+r.applied,0))+' 萬 m³ '+waterBadge('（試算）')}`
     say('七天播完了。'+$('filmRain').textContent)
   })
 }

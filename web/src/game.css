@@ -62,7 +62,7 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
 .twin-names>span{width:48%;font-size:clamp(16px,1.6vw,24px)}
 .divider{position:absolute;left:50%;top:0;height:100%;width:1px;background:linear-gradient(transparent,#fff9 45%,transparent)}
 .bars{list-style:none;padding:0;margin:4px 0 10px}
-.bars li{display:grid;grid-template-columns:8em 1fr 7.8em;align-items:center;font-weight:650;font-size:17px;gap:16px;min-height:32px}
+.bars li{display:grid;grid-template-columns:8.8em 1fr 7.8em;align-items:center;font-weight:650;font-size:17px;gap:16px;min-height:32px}
 .bars li>div{height:8px;border-radius:12px;background:#eafcfc24}
 .bars i{display:block;height:100%;border-radius:12px;background:var(--ink);transform-origin:left;animation:grow-line .75s var(--delay) both}
 .bars li>span::before{content:"◆";color:var(--ink);font-size:.84em;margin-right:.5em}
@@ -114,14 +114,15 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
 .rulers small{font-weight:600;color:#eff7f5;margin:0 0 5px}
 .rulers>div{display:grid;grid-template-columns:1fr 1fr;gap:9%}
 #previewLines .rulers{top:65%}
-[data-page=result] .rulers{bottom:26%}
+[data-page=result] .rulers{bottom:max(212px,28%)}
+[data-page=result] blockquote{text-wrap:balance;max-width:35em}
 #etching svg{width:100%;height:100%}
 #stage .sample{padding:0 1px;background:transparent;color:#ead9ff;font-weight:600;text-shadow:0 1px 4px #130d24}
 #stage .eyebrow .sample{padding:2px 6px;background:#503261ba}
 .mind-reference .text{white-space:nowrap}
 [data-page=minds] .shade{background:linear-gradient(#02161fee,transparent 51%,#02141a99 68%,var(--page) 96%),linear-gradient(90deg,#06171dbf,transparent 65%)}
 @media(max-width:1020px){
-  .bars li{grid-template-columns:7.8em 1fr 6em;gap:10px;font-size:16px}
+  .bars li{grid-template-columns:8.8em 1fr 6.4em;gap:10px;font-size:16px}
   [data-page=slide] .console{display:grid;grid-template-columns:1fr auto}
   .release-control{grid-column:1/-1;width:100%}
   .mind-reference{max-width:245px}
@@ -152,7 +153,7 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
   [data-page=result] .land{bottom:186px}
   [data-page=result] blockquote{font-size:15px}
   [data-page=result] .console{padding-bottom:34px}
-  .bars li{grid-template-columns:7.1em 1fr 6.5em;font-size:14px;min-height:26px;gap:7px}
+  .bars li{grid-template-columns:8.8em 1fr 6.5em;font-size:14px;min-height:26px;gap:7px}
   .stack .primary,#filmDone .primary{width:100%}
   .twin-names{top:44%}
   .twin-names>span{font-size:15px}
@@ -174,7 +175,7 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
   #mindVoice{margin-top:6px;font-size:16px}
   #mindEffect{font-size:14px;line-height:1.45}
   .all-seen{width:100%;padding-bottom:6px;text-align:center;left:0;font-size:14px}
-  [data-page=result] .rulers{bottom:10%;width:100%;font-size:15px}
+  [data-page=result] .rulers{bottom:84px;width:100%;font-size:15px}
   [data-page=weekfilm] .land{bottom:152px}
   #stage .mind .remains b{font-size:13px}
   #stage .mind .remains .sample{display:block;line-height:1.1;margin:0 0 5px}

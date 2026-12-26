@@ -45,6 +45,26 @@ class Replay(unittest.TestCase):
             self.assertNotIn(key, html)
         self.assertIn("這是模擬的展示作品，不是操作建議，也不是官方水情", html)
 
+    def test_downloadable_demo_shows_observed_water_and_a_sample_guess(self):
+        import run
+        with tempfile.TemporaryDirectory() as temp, patch.object(run, "ROOT", Path(temp)), \
+                patch("socket.socket.connect", side_effect=AssertionError("no network")):
+            path = run.demo(show=False)
+            html = path.read_text(encoding="utf8")
+            data = json.loads(re.search('id="replay">(.+?)</script>', html).group(1))
+            week = data["week"]
+            self.assertTrue(week["sample"])
+            self.assertTrue(data["people"]["items"]["people"]["receipt"]["test_only"])
+            self.assertIsNotNone(week["comparison"])
+            self.assertEqual(week["rebuilt"], ["storage"])
+            self.assertAlmostEqual(week["comparison"]["release"], 170.45714285714286)
+            self.assertEqual(round(week["start"] / week["capacity"] * 100, 1), 8.4)
+            self.assertEqual(len(data["policy"]["comparison"]), 308)
+            self.assertEqual(data["people"]["earlier_weeks"][1]["year"], 2004)
+            count = len(list(Path(temp).rglob("decisions.sqlite")))
+            self.assertEqual(count, 1)
+            self.assertEqual(run.demo(show=False).read_text(encoding="utf8"), html)
+
     def test_07_local_status_exercises_are_absent_from_public_script(self):
         from scripts.build_site import program
         self.assertIn('function systemView()', self.entry.read_text('utf8'))

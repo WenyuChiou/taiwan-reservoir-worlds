@@ -132,7 +132,7 @@ function historicalCharts(){
   const human=policy.comparison
   const value=(key,measuredKey)=>[
     ...(human&&measuredKey?[{name:measuredKey==='storage'?'真人（重建）':'真人（推估）',color:ink.human,values:human.map(d=>d[measuredKey])}]:[]),
-    {name:'照規線',color:ink.rule,dash:'10 6',values:base.map(d=>d[key]),sample:true,tag:badge()}
+    {name:'照規線',color:ink.rule,dash:'10 6',values:base.map(d=>d[key]),sample:!human,tag:waterBadge('試算')}
   ]
   let html=curveChart()
   html+=chart('storage','每天夜裡還有多少水','萬 m³',dates,value('end','storage'),opts)
@@ -141,5 +141,5 @@ function historicalCharts(){
   html+=chart('release','每天實際能放的水','萬 m³',dates,value('applied','release'),opts)
   html+=chart('shortage','比計畫少供多少','萬 m³',dates,value('shortage'),opts)
   if(base.some(r=>r.spill>0))html+=chart('overflow','滿出來的水','萬 m³',dates,value('spill'),opts)
-  return html+`<p>沒有可核對的水位庫容表，不用公尺換算蓄水量。${human?'真人採官網可再利用的三項出流，蓄水量由期末差額校正。':'真人數字與累計差沒有可靠對照。'}歷史圖只放觀測與程式對照，四條 AI 情境另外看。</p>`
+  return html+`<p>沒有可核對的水位庫容表，不用公尺換算蓄水量。${human?'真人採官網可再利用的三項出流，蓄水量由期末差額校正。':'這份遊戲示範省略了真人對照。'}歷史圖只放觀測與程式對照，四條 AI 情境另外看。</p>`
 }

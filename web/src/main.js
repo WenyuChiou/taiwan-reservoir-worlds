@@ -43,6 +43,31 @@ function showRoute(){
   document.title=pages[app.route][0]+'｜台灣水庫平行世界'
   pages[app.route][1]()
 }
+// Fit whole links at the leading and trailing edges. The rest can still scroll.
+function fitNavigation(){
+  const nav=$('nav')?.querySelector('nav')
+  const current=nav?.querySelector('[aria-current]')
+  if(!current)return
+  nav.style.width=''
+  nav.lastElementChild.style.marginRight=''
+  nav.scrollLeft=0
+  if(nav.scrollWidth<=nav.clientWidth)return
+  const origin=nav.getBoundingClientRect().left
+  const items=[...nav.children].map(a=>a.getBoundingClientRect())
+  const end=current.getBoundingClientRect().right
+  const first=items.find(box=>box.left>=end-nav.clientWidth+4)
+  const left=first?Math.max(0,Math.round(first.left-origin)-2):0
+  const last=items.filter(box=>box.right-origin<=left+nav.clientWidth-2).pop()
+  if(last){
+    const width=Math.ceil(last.right-origin-left)+2
+    if(width>0)nav.style.width=width+'px'
+  }
+  const tail=Math.max(0,left+nav.clientWidth-nav.scrollWidth)
+  nav.lastElementChild.style.marginRight=(18+tail)+'px'
+  nav.scrollLeft=left
+}
+window.addEventListener('resize',fitNavigation)
+document.fonts?.ready.then(fitNavigation)
 function mount(name,html,extra=''){
   stage.reset()
   $('land').classList.remove('unknown')
@@ -56,19 +81,8 @@ function mount(name,html,extra=''){
   $('nav').innerHTML=app.tour?storyBar(app.tour):`<button type="button" class="brand" data-act="go-world">${logo}台灣水庫平行世界</button>
     <nav aria-label="主要頁面">${Object.entries(pages).map(([key,[title]])=>`<a href="#${key}" ${key===app.route?'aria-current="page"':''}>${title}</a>`).join('')}</nav>
     <button class="chapter-btn" data-act="chapters" aria-haspopup="dialog" aria-label="所有章節"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H22M2 12H22M2 19H16" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-    <span class="mode">${sample?'樣本體驗 · 無即時 AI':week.rule_verified?'已封存 · 離線重播':'重播 · 規線待核對'}</span>`
-  const nav=$('nav').querySelector('nav')
-  const current=nav?.querySelector('[aria-current]')
-  if(current&&nav.scrollWidth>nav.clientWidth){
-    // Reserve enough room after the last section to align a full leading label.
-    const origin=nav.getBoundingClientRect().left
-    const end=current.getBoundingClientRect().right-origin
-    const start=[...nav.children].find(a=>a.getBoundingClientRect().left-origin>=end-nav.clientWidth+19)
-    const left=start?Math.max(0,start.getBoundingClientRect().left-origin-2):0
-    const tail=Math.max(0,left+nav.clientWidth-nav.scrollWidth)
-    nav.lastElementChild.style.marginRight=(18+tail)+'px'
-    nav.scrollLeft=left
-  }
+    <span class="mode">${sample?'AI 樣本 · 離線':week.rule_verified?'已封存 · 離線重播':'重播 · 規線待核對'}</span>`
+  fitNavigation()
   $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">無法顯示 3D，改用平面示意圖 · 湖形與燈火為示意</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
   $('below').innerHTML=extra+(app.tour?'<p class="stair">'+pill(app.tour===9?'開始遊戲 '+arrow:'故事下一步 '+arrow,'turn-next',true)+'</p>':'')
   $('caveat').textContent='用過去的資料重播，AI 可能已看過部分答案。這個例子無法證明 AI 能預測真人。'

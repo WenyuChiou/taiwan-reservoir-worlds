@@ -24,10 +24,10 @@
 .chapter-btn{color:var(--aqua);display:grid;place-items:center;background:#0d323885;border:1px solid var(--border);border-radius:50%;flex:none;order:2}
 .chapter-btn svg{width:21px;height:21px}
 #nav .chapter-btn{margin-left:-12px}
-#nav nav{scroll-padding-inline:6px;mask-image:linear-gradient(to right,black calc(100% - 15px),transparent)}
-#nav nav a{scroll-margin-inline:6px}
+#nav nav{scroll-padding-inline:6px;scroll-snap-type:x proximity}
+#nav nav a{scroll-margin-inline:2px;scroll-snap-align:start}
 #nav nav a:last-child{margin-right:18px}
-#nav nav:focus-within{scroll-snap-type:none;mask-image:none}
+#nav nav:focus-within{scroll-snap-type:none}
 .chapter-menu{display:grid;grid-template-columns:repeat(2,1fr);gap:0 26px}
 .chapter-menu button{display:flex;gap:14px;align-items:center;padding:15px 6px;text-align:left;border-top:1px solid var(--border);color:var(--cream)}
 .chapter-menu small{font-size:14px;color:var(--muted);font-weight:400;line-height:1.5}
