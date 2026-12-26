@@ -42,11 +42,34 @@ function guess(){
   const g=app.play
   return g?.answers.length===3 && !g.skip ? people.items['you'+g.answers.join('')] : null
 }
+// Do not round a near miss onto the inclusive limit, or a small gap to zero.
+function guessDigits(distance){
+  return (distance>0&&distance<.051)||Math.abs(distance-15)<.051?3:1
+}
+function guessLabel(n,pick){
+  if(!Number.isFinite(n)||!Number.isFinite(pick))return fmt(n)
+  const digits=guessDigits(Math.abs(n-pick)),rounded=Number(n.toFixed(digits))
+  if(n!==rounded&&(rounded===pick||Math.abs(rounded-pick)===15)){
+    return (n>rounded?'＞':'＜')+fmt(rounded)
+  }
+  return fmt(n,digits)
+}
+function guessGap(distance){
+  const value=fmt(distance,guessDigits(distance))
+  if(distance>0&&value==='0')return {bound:'不到 ',value:'0.001'}
+  if(distance!==15&&value==='15')return {bound:distance>15?'超過 ':'不到 ',value}
+  return {bound:'',value}
+}
 function verdict(q, pick) {
   if(!Number.isFinite(q)) return '這次沒有猜測'
   const distance=Math.abs(q-pick)
   const key=distance<=15?'up_to_15':q>pick?'more':'less'
-  return data.game.verdict_zh[key].replace('{n}',fmt(distance))
+  const {bound,value}=guessGap(distance)
+  if(bound){
+    const label=distance<=15?'AI 猜中你了':q>pick?'AI 猜多了':'AI 猜少了'
+    return `${label}，差${bound}${value}`
+  }
+  return data.game.verdict_zh[key].replace('{n}',value)
 }
 // Daily continuity in units of 10,000 m³. The slider preview assumes zero new water.
 function weekLine(request,dry=false) {

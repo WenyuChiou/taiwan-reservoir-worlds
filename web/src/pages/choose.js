@@ -65,7 +65,7 @@ function askOne(i){
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
 function gameNotes(){
-  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。猜測與你選的數字相差 15 萬 m³ 以內，這個遊戲就稱為猜中。</p>`)+footnote('week')
+  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。用原始數字比較，相差 15 萬 m³ 以內就算猜中。</p>`)+footnote('week')
 }
 actions.answer=button=>{
   const g=app.play
@@ -128,8 +128,8 @@ actions.decide=()=>{
   openingDrop()
 }
 actions.finish=()=>stage.finish()
-function spoken(label,n,role,source){
-  return `<span class="measure ${role}">${label} <b>${fmt(n)}</b> ${source||''}</span>`
+function spoken(label,n,role,source,pick){
+  return `<span class="measure ${role}">${label} <b>${guessLabel(n,pick)}</b> ${source||''}</span>`
 }
 // A common scale, relative to the same starting storage, for two zero-inflow previews.
 function remaining(n,role){
@@ -163,7 +163,7 @@ function openingDrop() {
     <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(q,g):''}</div>
     <div class="horizon" id="waterlines">
       <div class="landing you">${spoken('你',g.amount,'you')}</div>
-      <div class="landing ai" id="aiLanding" hidden>${spoken('AI 猜你',q?.amount,'ai',badge())}</div>
+      <div class="landing ai" id="aiLanding" hidden>${spoken('AI 猜你',q?.amount,'ai',badge(),g.amount)}</div>
     </div>
     <div id="previewLines" hidden>${valid?twoLevels(q):''}</div>
     <div class="operator-lines">
@@ -217,7 +217,7 @@ function openingDrop() {
 function amountRows() {
   const g=app.play, q=guess(), old=week.comparison
   const list=[['你的選擇',g.amount,'you','']]
-  if(Number.isFinite(q?.amount))list.push(['AI 猜你',q.amount,'ai',badge()])
+  if(Number.isFinite(q?.amount))list.push(['AI 猜你',q.amount,'ai',badge(),g.amount])
   if(old){
     list.push(['當年的水庫人員',old.release,'human','推估'])
     if(Number.isFinite(people.items.people?.amount))list.push(['AI 猜水庫人員',people.items.people.amount,'ai',badge()])
@@ -226,9 +226,9 @@ function amountRows() {
 }
 function bars(list, max=400){
   const limit=Math.max(max,...list.map(x=>x[1]))
-  return `<ol class="bars">${list.map(([label,n,role,tag],i)=>`<li class="${role}"><span>${role==='human'?'水庫人員七日平均':esc(label)}</span>
+  return `<ol class="bars">${list.map(([label,n,role,tag,pick],i)=>`<li class="${role}"><span>${role==='human'?'水庫人員七日平均':esc(label)}</span>
     <div><i style="width:${n*100/limit}%;--delay:${i*.11}s"></i></div>
-    <b>${fmt(n)} ${tag}</b></li>`).join('')}</ol>`
+    <b>${guessLabel(n,pick)} ${tag}</b></li>`).join('')}</ol>`
 }
 function outcome(){
   const g=app.play, q=guess(),valid=Number.isFinite(q?.amount)
@@ -238,7 +238,7 @@ function outcome(){
     rows(['選擇','AI 猜的放水量（萬 m³／日）','封存時間（UTC）'],Array.from({length:8},(_,i)=>{
       const key=i.toString(2).padStart(3,'0'),v=people.items['you'+key]
       return [Array.from(key,(choice,n)=>data.game.questions[n].answers_zh[Number(choice)]).join(' · '),
-              fmt(v.amount)+(sample?' 樣本':''),v.receipt?.received?.slice(0,19).replace('T',' ')||'沒有回覆']
+              guessLabel(v.amount,g.amount)+(sample?' 樣本':''),v.receipt?.received?.slice(0,19).replace('T',' ')||'沒有回覆']
     }))):''
   const suggest=valid&&!g.triedAlternative
   const secondary=suggest?'<button class="text" data-act="film">看這七天 ↗</button>':

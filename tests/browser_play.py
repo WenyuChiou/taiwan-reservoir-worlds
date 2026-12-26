@@ -233,10 +233,18 @@ def save_result(page, dest, amount, bits, capture=None):
             assert same, "Saved image differs from the preview"
         entries = json.loads(page.locator("#replay").text_content())
         trio = card_rows(entries, amount, bits)
+        if entries["people"]["items"]["you"+bits]["amount"] is not None:
+            title = page.locator("#content h1").text_content()
+            assert [t for t, x, y in labels if y == 158] == [title]
+            shown = page.locator(".bars .ai b").first.text_content().split()[0]
+            assert [t for t, x, y in labels if x == 309 and y == 355] == [shown]
         for i, (name, n, source) in enumerate(trio):
             row = [t for t, x, y in labels if abs(y - (285 + 70*i)) <= 2]
             assert len(row) == 3 and (row[0], row[-1]) == (name, source), (name, row)
-            assert abs(float(row[1].replace(",", "")) - n) <= .050001, (n, row)
+            displayed = float(row[1].lstrip("＜＞").replace(",", ""))
+            if row[1].startswith(("＜", "＞")):
+                assert (n < displayed if row[1][0] == "＜" else n > displayed)
+            assert abs(displayed - n) <= .050001, (n, row)
         assert any("模擬" in t and "當週進水" in t for t, x, y in labels)
         assert any("github.com/" in t for t, x, y in labels)
         dest.write_bytes(png)
@@ -273,6 +281,10 @@ def play(browser, document, output, name, width, phone):
         here(page, "counter")
         act(page, "flip", 2)
         page.wait_for_timeout(830)
+        act(page, "reasons")
+        page.locator("dialog[open] .guess-pair").wait_for()
+        page.wait_for_timeout(1200)
+        act(page, "close")
         act(page, "keep")
         here(page, "result")
         act(page, "film")

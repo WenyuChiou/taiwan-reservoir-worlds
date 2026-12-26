@@ -638,6 +638,14 @@ def one_change(page, capture=None):
         if capture:
             page.wait_for_timeout(580)
             capture(f'if-{step}-{index}')
+        page.locator('[data-act=reasons]').press("Enter")
+        quotes = page.locator('dialog[open] .guess-pair blockquote')
+        assert quotes.all_text_contents() == ['「'+items['you'+key]['answer']['because_zh']+'」'
+                                               for key in (answers, other)]
+        if capture and step == 0:
+            capture("if-reasons")
+        page.keyboard.press('Escape')
+        page.locator("dialog").wait_for(state="hidden")
     page.locator('[data-act=keep]').press('Enter')
     assert page.locator('.bars').inner_text() == before
     final_card = inspect_answer(page)
@@ -663,10 +671,21 @@ def counter_edges(page):
     page.locator('[data-act=decide]').click()
     page.locator('[data-act=counter]').click()
     assert '一樣多' in page.locator('#changeTitle').inner_text()
+    controls = page.locator('[data-act=flip]')
+    controls.nth(2).hover()
+    colors = controls.evaluate_all("els=>els.map(e=>getComputedStyle(e).backgroundColor)")
+    assert colors[0] != colors[2], ("Hover looks selected", colors)
+    page.locator('[data-act=reasons]').click()
+    pair = page.locator('.guess-pair section b').all_text_contents()
+    assert len(pair) == 2 and pair[0] == pair[1]
+    page.locator('dialog[open] [data-act=close]').click()
     page.locator('[data-act=flip]').nth(2).click()
     assert '沒有有效的猜測' in page.locator('#changeTitle').inner_text()
     assert page.locator('#secondGuess').count() == 0
+    assert not page.locator('[data-act=reasons]').is_visible()
+    assert page.locator('#noPair').is_visible()
     page.locator('[data-act=flip]').nth(1).click()
+    assert page.locator('[data-act=reasons]').is_visible()
     page.locator('#secondGuess').wait_for()
     page.locator('[data-act=keep]').click()
     page.locator('[data-act=again]').click()

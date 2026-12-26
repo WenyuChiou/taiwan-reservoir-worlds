@@ -487,17 +487,31 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 .trials #trade{font-weight:700;margin-bottom:9px}
 .trials small{display:block;margin-bottom:8px;color:#f3e8d9;font-size:14px}
 .restore{flex:none;text-align:center}
+.restore .text{display:block;min-height:44px;margin:auto}
+.guess-pair>p strong{color:var(--gold);font-size:1.13em}
+.guess-pair section{border-top:1px solid var(--border);padding:16px 0}
+.paired-choice{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 16px}
+.paired-choice>span{color:var(--lilac);font-weight:650}
+.paired-choice b{font-size:1.35em}
+.guess-band{position:relative;height:8px;margin:14px 1px;background:#d1f1ff2b;border-radius:8px}
+.guess-band i{display:block;height:100%;background:var(--lilac);border-radius:8px}
+.guess-band::after{content:"";position:absolute;top:-6px;bottom:-6px;left:var(--pick);width:3px;transform:translateX(-50%);background:var(--gold);box-shadow:0 0 0 1px var(--deep)}
+.guess-pair blockquote{font-size:clamp(16px,1.6vw,21px);max-width:none;margin:0;white-space:pre-wrap}
+.guess-pair section:last-of-type{border-bottom:1px solid var(--border)}
+.guess-pair small{font-size:14px}
 .switches{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .switch-answer{background:#071f2bb0;border-radius:13px;text-align:left;padding:14px 19px;font-size:clamp(16px,1.3vw,20px);color:var(--cream);border:1px solid #dae6eb66}
 .switch-answer span,.switch-answer strong{text-wrap:balance}
 .switch-answer span{display:block;font-size:.85em;color:#cee0de;font-weight:450}
-.switch-answer:is(:hover,[aria-pressed=true]){background:#231f37c7;border-color:var(--lilac);color:var(--lilac)}
-.switch-answer[aria-pressed=true]{box-shadow:0 0 0 1px var(--lilac)}
+@media(hover:hover){
+  .switch-answer:hover{border-color:var(--cream)}
+}
+.switch-answer[aria-pressed=true]{background:#231f37c7;border-color:var(--lilac);color:var(--lilac);box-shadow:0 0 0 1px var(--lilac)}
 @media(max-width:970px){
   .switch-answer{padding:10px;font-size:15px}
   .trials{flex-direction:column;align-items:stretch;gap:10px}
   .restore{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .trials small{margin:0}
+  .trials small,.restore .text{margin:0}
 }
 @media(max-width:640px){
   [data-page=counter] .land{bottom:169px}
@@ -2152,11 +2166,34 @@ function guess(){
   const g=app.play
   return g?.answers.length===3 && !g.skip ? people.items['you'+g.answers.join('')] : null
 }
+// Do not round a near miss onto the inclusive limit, or a small gap to zero.
+function guessDigits(distance){
+  return (distance>0&&distance<.051)||Math.abs(distance-15)<.051?3:1
+}
+function guessLabel(n,pick){
+  if(!Number.isFinite(n)||!Number.isFinite(pick))return fmt(n)
+  const digits=guessDigits(Math.abs(n-pick)),rounded=Number(n.toFixed(digits))
+  if(n!==rounded&&(rounded===pick||Math.abs(rounded-pick)===15)){
+    return (n>rounded?'＞':'＜')+fmt(rounded)
+  }
+  return fmt(n,digits)
+}
+function guessGap(distance){
+  const value=fmt(distance,guessDigits(distance))
+  if(distance>0&&value==='0')return {bound:'不到 ',value:'0.001'}
+  if(distance!==15&&value==='15')return {bound:distance>15?'超過 ':'不到 ',value}
+  return {bound:'',value}
+}
 function verdict(q, pick) {
   if(!Number.isFinite(q)) return '這次沒有猜測'
   const distance=Math.abs(q-pick)
   const key=distance<=15?'up_to_15':q>pick?'more':'less'
-  return data.game.verdict_zh[key].replace('{n}',fmt(distance))
+  const {bound,value}=guessGap(distance)
+  if(bound){
+    const label=distance<=15?'AI 猜中你了':q>pick?'AI 猜多了':'AI 猜少了'
+    return `${label}，差${bound}${value}`
+  }
+  return data.game.verdict_zh[key].replace('{n}',value)
 }
 // Daily continuity in units of 10,000 m³. The slider preview assumes zero new water.
 function weekLine(request,dry=false) {
@@ -2415,7 +2452,7 @@ function askOne(i){
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
 function gameNotes(){
-  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。猜測與你選的數字相差 15 萬 m³ 以內，這個遊戲就稱為猜中。</p>`)+footnote('week')
+  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。用原始數字比較，相差 15 萬 m³ 以內就算猜中。</p>`)+footnote('week')
 }
 actions.answer=button=>{
   const g=app.play
@@ -2478,8 +2515,8 @@ actions.decide=()=>{
   openingDrop()
 }
 actions.finish=()=>stage.finish()
-function spoken(label,n,role,source){
-  return `<span class="measure ${role}">${label} <b>${fmt(n)}</b> ${source||''}</span>`
+function spoken(label,n,role,source,pick){
+  return `<span class="measure ${role}">${label} <b>${guessLabel(n,pick)}</b> ${source||''}</span>`
 }
 // A common scale, relative to the same starting storage, for two zero-inflow previews.
 function remaining(n,role){
@@ -2513,7 +2550,7 @@ function openingDrop() {
     <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(q,g):''}</div>
     <div class="horizon" id="waterlines">
       <div class="landing you">${spoken('你',g.amount,'you')}</div>
-      <div class="landing ai" id="aiLanding" hidden>${spoken('AI 猜你',q?.amount,'ai',badge())}</div>
+      <div class="landing ai" id="aiLanding" hidden>${spoken('AI 猜你',q?.amount,'ai',badge(),g.amount)}</div>
     </div>
     <div id="previewLines" hidden>${valid?twoLevels(q):''}</div>
     <div class="operator-lines">
@@ -2567,7 +2604,7 @@ function openingDrop() {
 function amountRows() {
   const g=app.play, q=guess(), old=week.comparison
   const list=[['你的選擇',g.amount,'you','']]
-  if(Number.isFinite(q?.amount))list.push(['AI 猜你',q.amount,'ai',badge()])
+  if(Number.isFinite(q?.amount))list.push(['AI 猜你',q.amount,'ai',badge(),g.amount])
   if(old){
     list.push(['當年的水庫人員',old.release,'human','推估'])
     if(Number.isFinite(people.items.people?.amount))list.push(['AI 猜水庫人員',people.items.people.amount,'ai',badge()])
@@ -2576,9 +2613,9 @@ function amountRows() {
 }
 function bars(list, max=400){
   const limit=Math.max(max,...list.map(x=>x[1]))
-  return `<ol class="bars">${list.map(([label,n,role,tag],i)=>`<li class="${role}"><span>${role==='human'?'水庫人員七日平均':esc(label)}</span>
+  return `<ol class="bars">${list.map(([label,n,role,tag,pick],i)=>`<li class="${role}"><span>${role==='human'?'水庫人員七日平均':esc(label)}</span>
     <div><i style="width:${n*100/limit}%;--delay:${i*.11}s"></i></div>
-    <b>${fmt(n)} ${tag}</b></li>`).join('')}</ol>`
+    <b>${guessLabel(n,pick)} ${tag}</b></li>`).join('')}</ol>`
 }
 function outcome(){
   const g=app.play, q=guess(),valid=Number.isFinite(q?.amount)
@@ -2588,7 +2625,7 @@ function outcome(){
     rows(['選擇','AI 猜的放水量（萬 m³／日）','封存時間（UTC）'],Array.from({length:8},(_,i)=>{
       const key=i.toString(2).padStart(3,'0'),v=people.items['you'+key]
       return [Array.from(key,(choice,n)=>data.game.questions[n].answers_zh[Number(choice)]).join(' · '),
-              fmt(v.amount)+(sample?' 樣本':''),v.receipt?.received?.slice(0,19).replace('T',' ')||'沒有回覆']
+              guessLabel(v.amount,g.amount)+(sample?' 樣本':''),v.receipt?.received?.slice(0,19).replace('T',' ')||'沒有回覆']
     }))):''
   const suggest=valid&&!g.triedAlternative
   const secondary=suggest?'<button class="text" data-act="film">看這七天 ↗</button>':
@@ -2679,6 +2716,24 @@ actions['back-result']=()=>outcome()
 
 // Flip one bit against the visitor's original answers, not the previous trial.
 // Both columns are cached guesses. The player's chosen release is never edited.
+function compareGuesses(g,original,{before,after,row},index){
+  const fixed=shortAnswers(g).filter((_,i)=>i!==index)
+  const view=(label,reply)=>{
+    const amount=reply.amount
+    return `<section>
+      <div class="paired-choice"><strong>${esc(label)}</strong>
+        <span>AI 猜 <b>${guessLabel(amount,g.amount)}</b> ${badge()}</span></div>
+      <div class="guess-band" aria-hidden="true"><i style="width:${amount/4}%"></i></div>
+      <blockquote>「${esc(reply.answer.because_zh)}」</blockquote>
+    </section>`
+  }
+  detail('為什麼這樣猜？',`<div class="guess-pair" style="--pick:${g.amount/4}%">
+    <p>金線是你選的 <strong>${g.amount}</strong> 萬 m³／天</p>
+    ${view('原本 · '+before,original)}${view('換成 · '+after,row)}
+    <p>另兩題沒變 · ${fixed.join('、')}</p>
+    <small>${sample?'每組各一份離線樣本。':'每組各一份預存的回答。'}兩段說明都照原文顯示，無法判斷是哪一題影響猜測。</small>
+  </div>`)
+}
 function tryOneAnswer(initial=0) {
   const g=app.play,original=guess()
   if(!Number.isFinite(original?.amount)||g.phase!=='result')return
@@ -2700,7 +2755,9 @@ function tryOneAnswer(initial=0) {
     <div class="trial-zone" id="duel"></div><div class="console trials">
       <div><p id="trade">挑一題換答案，另兩題保留。</p>
         <div class="switches" role="group" aria-labelledby="trade">${buttons}</div></div>
-      <div class="restore"><small>原本的結果會留著</small>
+      <div class="restore">
+        <button class="text" data-act="reasons" aria-haspopup="dialog">對照兩段理由</button>
+        <small id="noPair" hidden>原本的結果會留著</small>
       ${pill('回到我的結果 '+arrow,'keep',true)}</div>
     </div>`,`<p>三種試法都從原本的回答出發。水面是七天沒有進水的試算。每組${sample?'只有一份離線樣本':'事先問過一次'}，從這裡看不出哪個答案讓 AI 改了主意。</p>`+gameNotes())
   const controls=[...document.querySelectorAll('[data-act=flip]')]
@@ -2708,13 +2765,17 @@ function tryOneAnswer(initial=0) {
   const relative=n=>{
     const diff=n-g.amount
     if(diff===0)return '跟你一樣'
-    if(Math.abs(diff)<.05)return '跟你差不到 0.05'
-    return `比你${diff>0?'多':'少'} ${fmt(Math.abs(diff))}`
+    const {bound,value}=guessGap(Math.abs(diff))
+    return `比你${diff>0?'多':'少'}${bound||' '}${value}`
   }
   const first=lineWorld(weekLine(original.amount,true),'ai')
   function show(i){
     const {before,after,row}=choices[i]
     const valid=Number.isFinite(row?.amount)
+    const compare=document.querySelector('[data-act=reasons]')
+    compare.hidden=!valid
+    $('noPair').hidden=valid
+    actions.reasons=()=>{if(valid)compareGuesses(g,original,choices[i],i)}
     const delta=valid?row.amount-original.amount:0
     const change=delta===0?'兩個猜測一樣多。':Math.abs(delta)<.05?'兩個猜測相差不到 0.05。':
       `這次，AI 猜的量${delta>0?'多':'少'}了 ${fmt(Math.abs(delta))}。`
@@ -2722,7 +2783,7 @@ function tryOneAnswer(initial=0) {
     $('whyOther').textContent=valid?'「'+row.answer.because_zh+'」':'少了這一組，不能比較。'
     controls.forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)))
     const label=(id,text,n)=>`<div id="${id}">
-      <span>${esc(text)}</span><b>${fmt(n)}</b> ${badge()}<em>${relative(n)}</em></div>`
+      <span>${esc(text)}</span><b>${guessLabel(n,g.amount)}</b> ${badge()}<em>${relative(n)}</em></div>`
     $('marks').innerHTML=valid?'<div class="divider"></div>':''
     $('duel').innerHTML=`<div class="trial-centre"><div class="trial-labels">
           ${label('firstGuess','原本 · '+before,original.amount)}
@@ -4585,12 +4646,12 @@ function resultCard(){
   print('每天放多少水？     萬 m³／天',60,210,22,500,'#c2d1d2')
   const cards=amountRows().slice(0,3)
   if(cards.length<3)cards.push(['照規線放水',week.reference,'rule'])
-  cards.forEach(([name,amount,role],i)=>{
+  cards.forEach(([name,amount,role,,pick],i)=>{
     const y=285+i*70
     const note=role==='you'?'我選的':role==='human'?'真的紀錄 · 推估':
       role==='rule'&&week.comparison?'規線試算':sample?'樣本':'真的紀錄 · AI'
     print(name,60,y,25,700,ink[role],227)
-    print(fmt(amount),309,y,43,900,ink[role],155)
+    print(guessLabel(amount,pick),309,y,43,900,ink[role],155)
     print(note,481,y-2,20,700,ink[role],152)
   })
   print(`帶入當週進水，七天後剩 ${fmt(stored)} 萬 m³ ${week.comparison?'（模擬）':'（樣本）'}`,60,496,24,700,'#fff9ec',676)

@@ -30,12 +30,12 @@ function resultCard(){
   print('每天放多少水？     萬 m³／天',60,210,22,500,'#c2d1d2')
   const cards=amountRows().slice(0,3)
   if(cards.length<3)cards.push(['照規線放水',week.reference,'rule'])
-  cards.forEach(([name,amount,role],i)=>{
+  cards.forEach(([name,amount,role,,pick],i)=>{
     const y=285+i*70
     const note=role==='you'?'我選的':role==='human'?'真的紀錄 · 推估':
       role==='rule'&&week.comparison?'規線試算':sample?'樣本':'真的紀錄 · AI'
     print(name,60,y,25,700,ink[role],227)
-    print(fmt(amount),309,y,43,900,ink[role],155)
+    print(guessLabel(amount,pick),309,y,43,900,ink[role],155)
     print(note,481,y-2,20,700,ink[role],152)
   })
   print(`帶入當週進水，七天後剩 ${fmt(stored)} 萬 m³ ${week.comparison?'（模擬）':'（樣本）'}`,60,496,24,700,'#fff9ec',676)

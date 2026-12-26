@@ -12,17 +12,31 @@
 .trials #trade{font-weight:700;margin-bottom:9px}
 .trials small{display:block;margin-bottom:8px;color:#f3e8d9;font-size:14px}
 .restore{flex:none;text-align:center}
+.restore .text{display:block;min-height:44px;margin:auto}
+.guess-pair>p strong{color:var(--gold);font-size:1.13em}
+.guess-pair section{border-top:1px solid var(--border);padding:16px 0}
+.paired-choice{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 16px}
+.paired-choice>span{color:var(--lilac);font-weight:650}
+.paired-choice b{font-size:1.35em}
+.guess-band{position:relative;height:8px;margin:14px 1px;background:#d1f1ff2b;border-radius:8px}
+.guess-band i{display:block;height:100%;background:var(--lilac);border-radius:8px}
+.guess-band::after{content:"";position:absolute;top:-6px;bottom:-6px;left:var(--pick);width:3px;transform:translateX(-50%);background:var(--gold);box-shadow:0 0 0 1px var(--deep)}
+.guess-pair blockquote{font-size:clamp(16px,1.6vw,21px);max-width:none;margin:0;white-space:pre-wrap}
+.guess-pair section:last-of-type{border-bottom:1px solid var(--border)}
+.guess-pair small{font-size:14px}
 .switches{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .switch-answer{background:#071f2bb0;border-radius:13px;text-align:left;padding:14px 19px;font-size:clamp(16px,1.3vw,20px);color:var(--cream);border:1px solid #dae6eb66}
 .switch-answer span,.switch-answer strong{text-wrap:balance}
 .switch-answer span{display:block;font-size:.85em;color:#cee0de;font-weight:450}
-.switch-answer:is(:hover,[aria-pressed=true]){background:#231f37c7;border-color:var(--lilac);color:var(--lilac)}
-.switch-answer[aria-pressed=true]{box-shadow:0 0 0 1px var(--lilac)}
+@media(hover:hover){
+  .switch-answer:hover{border-color:var(--cream)}
+}
+.switch-answer[aria-pressed=true]{background:#231f37c7;border-color:var(--lilac);color:var(--lilac);box-shadow:0 0 0 1px var(--lilac)}
 @media(max-width:970px){
   .switch-answer{padding:10px;font-size:15px}
   .trials{flex-direction:column;align-items:stretch;gap:10px}
   .restore{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .trials small{margin:0}
+  .trials small,.restore .text{margin:0}
 }
 @media(max-width:640px){
   [data-page=counter] .land{bottom:169px}

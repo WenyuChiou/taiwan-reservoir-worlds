@@ -92,6 +92,35 @@ def check_choice(page, data, bits, player):
     return valid
 
 
+def compare_reasons(page, data, bits, other, index, capture):
+    """Read the saved words for this fork and return focus to the same control."""
+    button = page.locator("[data-act=reasons]")
+    assert button.get_attribute("aria-haspopup") == "dialog"
+    button.press("Enter")
+    pair = page.locator("dialog[open] .guess-pair")
+    pair.wait_for()
+    assert pair.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    assert pair.locator("section").count() == 2
+    choice = data["game"]["questions"][index]["answers_zh"]
+    for i, key in enumerate((bits, other)):
+        row = data["people"]["items"]["you"+key]
+        part = pair.locator("section").nth(i)
+        assert choice[int(key[index])] in part.locator("strong").text_content()
+        assert part.locator("blockquote").text_content() == "「"+row["answer"]["because_zh"]+"」"
+        assert bool(part.locator(".sample").count()) == data["info"]["sample"]
+        value(part.locator("b").inner_text(), row["amount"])
+        fraction = part.locator(".guess-band i").evaluate("el=>parseFloat(el.style.width)")
+        assert abs(fraction*4-row["amount"]) < .001
+    line = pair.evaluate("el=>parseFloat(el.style.getPropertyValue('--pick'))")
+    assert line*4 == int(re.search(r"\d+", page.locator(".trial-water").inner_text())[0])
+    assert page.url.endswith("#choose")
+    if capture and index == 0:
+        capture("both-reasons")
+    page.keyboard.press("Escape")
+    pair.wait_for(state="hidden")
+    assert button.evaluate("el=>el===document.activeElement")
+
+
 def flip_one(page, data, bits, index, capture=None):
     before = page.locator(".bars").inner_text()
     act(page, "rethink", index, by_key=True)
@@ -103,10 +132,12 @@ def flip_one(page, data, bits, index, capture=None):
     if row["amount"] is None:
         assert "沒有有效的猜測" in page.locator("#changeTitle").inner_text()
         assert not page.locator("#secondGuess").count()
+        assert not page.locator("[data-act=reasons]").is_visible()
     else:
         value(page.locator("#secondGuess b").inner_text(), row["amount"])
         assert row["answer"]["because_zh"] in page.locator("#whyOther").text_content()
         assert ("一樣多" in page.locator("#changeTitle").inner_text()) == (row["amount"] == original)
+        compare_reasons(page, data, bits, other, index, capture)
     if capture:
         capture("change-"+str(index+1))
     act(page, "keep", by_key=True)
@@ -304,7 +335,45 @@ def combinations(page, data):
     act(page, "go-minds", by_key=True)
     here(page, "minds")
     edge.check_shores(page, player)
-    print("All eight keyboard paths passed, including missing answers and available forks")
+    print("All eight keyboard paths passed, including saved reason pairs, missing answers and available forks")
+
+
+def verdict_edges(browser, document):
+    """Only an in-memory example may replace quantities for the boundary checks."""
+    data = read_bundle(document, True)
+    examples = [
+        (151.01, "151.01", "AI 猜中你了，只差 0.01", "比你多 0.01"),
+        (165.99, "165.99", "AI 猜中你了，只差 14.99", "比你多 14.99"),
+        (166.01, "166.01", "AI 多猜了 15.01", "比你多 15.01"),
+        (135.99, "135.99", "AI 少猜了 15.01", "比你少 15.01"),
+        (166, "166", "AI 猜中你了，只差 15", "比你多 15"),
+        (151, "151", "AI 猜中你了，只差 0", "跟你一樣"),
+        (166.000001, "＞166", "AI 猜多了，差超過 15", "比你多超過 15"),
+        (150.999999, "＜151", "AI 猜中你了，差不到 0.001", "比你少不到 0.001"),
+    ]
+    for i, (guess, _, _, _) in enumerate(examples):
+        item = data["people"]["items"][f"you{i:03b}"]
+        item["amount"] = item["answer"]["guess_per_day"] = guess
+    start, end = BUNDLE.search(document).span(1)
+    body = document[:start] + json.dumps(data, ensure_ascii=False).replace("<", r"\u003c") + document[end:]
+    with TemporaryDirectory() as tmp, isolated(browser, body, 390, route="choose", reduced=True, flat=True) as page:
+        for i, (_, number, title, relative) in enumerate(examples):
+            bits = f"{i:03b}"
+            if i:
+                act(page, "again")
+            answer(page, bits, entries=data)
+            page.locator("#release").fill("151")
+            act(page, "decide")
+            assert check_choice(page, data, bits, 151)
+            assert page.locator("#content h1").text_content() == title
+            assert page.locator(".bars .ai b").first.text_content().split()[0] == number
+            act(page, "counter")
+            here(page, "counter")
+            assert page.locator("#firstGuess em").text_content() == relative
+            assert page.locator("#secondGuess em").text_content() == examples[i ^ 4][3]
+            act(page, "keep")
+            save_result(page, Path(tmp)/f"edge-{i}.png", 151, bits)
+    print("Eight boundary verdicts matched result text, quantities and saved cards")
 
 
 def exercise(browser, document, view, example, output):
@@ -312,6 +381,8 @@ def exercise(browser, document, view, example, output):
     print("Example", example, "browser", browser.version, "view", view,
           "input", sha256(document.encode()).hexdigest(), flush=True)
     if view == "atlas":
+        if example:
+            verdict_edges(browser, document)
         for width in SCREENS:
             dest = output / str(width)
             dest.mkdir(parents=True, exist_ok=False)
