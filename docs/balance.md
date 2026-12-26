@@ -17,3 +17,40 @@
 ## Reproduce
 
 Run `python scripts/baselines.py` for two 308-day scenarios and the available operator record. Each baseline selects a seven-day action, then advances daily. The model uses dated observed inflow, a historical demand proxy, estimated starting storage and no fitted adjustment. Pass `--example` for fully illustrative settings. Run `python -m unittest tests.test_water tests.test_published` for closure, chronology, coupled flows, curve anchors and date boundaries.
+
+## Two short consistency checks
+
+[Daily test cases](../data/checks/daily-pairs.csv) use same-date reports from the
+[Southern Region Water Resources Branch](https://www.wra.gov.tw/wrasb/wm.aspx?n=31525&sms=500).
+Enter a report date in the form, for example `110/05/25`. Tsengwen totals end
+at 00:00 local time. Wushantou totals end at 07:00. All volumes are in 10,000 m³.
+The two reporting intervals overlap for 17 hours. These checks cannot establish
+travel time, causality, or how a different decision would change the transfer.
+
+Reproduce with `python -m unittest tests.test_linked_reports -v`.
+The two series cover 1–14 September 2020 and 25 May–7 June 2021, each with
+one opening observation. For all 28 days, substituting the reported upstream
+release as both arguments of the transfer calculation reproduces the downstream
+inflow to within 1e-9. That identity tests the implementation. It cannot validate
+the assumed transfer capacity or the closure threshold.
+
+The final Wushantou column has a sign. We kept it as printed. In the first
+seven days of each series, deducting it directly from Wushantou inflow and
+then subtracting Wushantou release missed the reported stock by more than one
+unit on 11 of 14 days. For example, on 28 May 2021 the two flows alone differ
+by 60, the measured increase. Deducting the last column of −37.9 again
+would add an extra 37.9.
+
+A different relationship emerged in those first weeks. Add Tsengwen release
+to the previous Wushantou storage, then subtract Wushantou release and the
+signed final column. We fixed this check before looking up the next two weeks.
+On those 14 further days, the largest absolute gap was 0.1 for one day and
+0.3 for a seven-day cumulative replay. Both fit the tolerance of one unit for
+the two whole-number storage readings. This is an accounting check only.
+The last column is not used to predict inflow. Neither series enters the game.
+
+Each `daily-pair/` entry in [the source register](../data/PROVENANCE.csv)
+identifies the report date. The source digest covers the seven displayed fields
+in CSV order as compact UTF-8 JSON strings in an array, including the ISO report
+date. It excludes page layout, unrelated rows and form state. The file digest
+covers the complete derived CSV.
