@@ -17,7 +17,8 @@ jobs:
           - {view: webkit, engine: webkit}
           - {view: phone, engine: chromium}
           - {view: atlas, engine: chromium}
-    runs-on: ubuntu-latest
+    # The pinned Playwright build supports 24.04. The moving image uses a newer OS.
+    runs-on: ubuntu-24.04
     timeout-minutes: 17
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

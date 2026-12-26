@@ -53,6 +53,14 @@ class WorkflowTests(unittest.TestCase):
                     check_workflow(name, example)
                 self.assertNotIn(example, str(error.exception))
 
+    def test_browser_build_uses_a_supported_runner(self):
+        text = (WORKFLOWS / "heavy.yml").read_text(encoding="utf-8")
+        targets = re.findall(r"^\s*runs-on:\s*([^\s#]+)", text, flags=re.MULTILINE)
+        self.assertIn("playwright==1.58.0", text)
+        self.assertTrue(targets)
+        self.assertEqual(set(targets), {"ubuntu-24.04"},
+                         "Upgrade Playwright and its supported runner together")
+
     def test_keyless_workflow(self):
         check_workflow("tests.yml", "run: python -m unittest discover -s starter")
         check_workflow("tests.yaml", "run: python -c 'import os; print(os.environ.get(\"CI\"))'")
