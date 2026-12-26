@@ -75,18 +75,44 @@ def write(path, blob):
         tmp.unlink(missing_ok=True)
 
 
+def verify_output(output, expected):
+    """Verify the exact set of pages and covers on disk, including their bytes."""
+    art = output / "cards"
+    if (output.is_symlink() or art.is_symlink() or not art.is_dir()
+            or set(output.iterdir()) != {art, *(p for p in expected if p.parent == output)}
+            or set(art.iterdir()) != {p for p in expected if p.parent == art}):
+        raise ValueError("Unexpected files in recorded output")
+    for path, digest in expected.items():
+        if path.is_symlink() or not path.is_file() or sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Recorded output changed: {path.name}")
+
+
 def publish_files(output, html, pages, cards):
     """Each entry is an offline copy. Relative paths also work under a subdirectory."""
-    if "system" not in pages and ((output / "system.html").exists() or (output / "cards/system.jpg").exists()):
-        raise ValueError("Demo output in this directory. Use a separate --out for recorded decisions")
+    recorded = "system" not in pages
+    expected = {}
+    if recorded:
+        if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
+            raise ValueError("Demo output or other files present. Choose a new or empty --out directory")
+        if set(pages) != set(ENTRIES) - {"system"} or any(
+                page["path"] != filename(key) for key, page in pages.items()):
+            raise ValueError("Unexpected recorded output routes")
+        art = json.loads((cards / "index.json").read_text("utf8"))["art"]
     # Validate shared content once, including the metadata for every supported route.
     scan_text(html, "index.html")
-    for key, page in pages.items():
+    for page in pages.values():
         scan_text(header(page), page["path"])
     for key, page in reversed(pages.items()):
         name = key + ".jpg"
-        write(output / "cards" / name, (cards / name).read_bytes())
+        cover = output / "cards" / name
+        path = output / page["path"]
         content = html.replace("<!-- SOCIAL -->", header(page), 1)
-        content = content.replace('data-entry=""', f'data-entry="{key}"', 1)
-        write(output / page["path"], content.encode("utf8"))
+        blob = content.replace('data-entry=""', f'data-entry="{key}"', 1).encode("utf8")
+        if recorded:
+            expected[cover] = art[key]["image"]
+            expected[path] = sha256(blob).hexdigest()
+        write(cover, (cards / name).read_bytes())
+        write(path, blob)
+    if recorded:
+        verify_output(output, expected)
     return output / "index.html"
