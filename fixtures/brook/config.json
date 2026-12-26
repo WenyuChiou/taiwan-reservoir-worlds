@@ -1,0 +1,10 @@
+{
+  "id": "brook",
+  "name_zh": "溪光水庫",
+  "source": "Fictional observations for the calendar and balance example.",
+  "unit": "10000 m3",
+  "capacity": 120,
+  "opening": 65,
+  "first_date": "2024-02-27",
+  "last_date": "2024-03-01"
+}

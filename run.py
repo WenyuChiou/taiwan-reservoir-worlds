@@ -70,6 +70,9 @@ def main():
     cmd.add_parser("setup", help="check the standard library, minds and input hashes")
     cmd.add_parser("demo", help="build and open the offline example").add_argument("--no-open", action="store_true")
     cmd.add_parser("test", help="run both offline suites")
+    for kind in ("reservoir", "mind"):
+        check = cmd.add_parser("check-" + kind, help=f"validate a proposed {kind} offline")
+        check.add_argument("path", type=Path)
     trial = cmd.add_parser("decide", help="compare prompts on a fictional week",
                            description="Without --offline this uses your configured Cloudflare account "
                                        "and sends up to three requests.")
@@ -83,6 +86,19 @@ def main():
     elif args.command == "decide":
         from pipeline.providers.trial import compare
         compare(ROOT, args.decisions, args.offline)
+    elif args.command in ("check-reservoir", "check-mind"):
+        from pipeline.contribute import check_mind, check_reservoir
+        try:
+            if args.command == "check-reservoir":
+                result = check_reservoir(args.path)
+                end, spill = (str(result[k]).removesuffix(".0") for k in ("end", "spill"))
+                print(f"OK {result['id']} / {result['days']} days / end {end} / overflow {spill} (10000 m3)")
+                print("Opening storage by band:", result["bands"])
+            else:
+                proposal = check_mind(args.path)
+                print(f"OK {proposal['id']} / proposal only. Check the source and wording by hand.")
+        except (OSError, csv.Error, ValueError, OverflowError, RecursionError) as error:
+            cli.error(str(error))
     elif args.command == "test":
         for group in ("starter", "tests"):
             subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", group, "-v"],

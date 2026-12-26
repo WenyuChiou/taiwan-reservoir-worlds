@@ -1,19 +1,30 @@
 # Minds
 
-One file is one way of thinking. The same morning, the same water, only the mind changes. Add a file and run the tests. A maintainer then asks the AI once, and the site will show one more head when it exists.
+The four roles face the same morning. Only the way of thinking changes.
 
-| Field | What goes in |
+[Try a one-file proposal](../docs/add-a-mind.md) using
+[cue.json](proposals/cue.json). Run the following command from the project root.
+
+```sh
+python run.py check-mind minds/proposals/cue.json
+```
+
+Only the four JSON files in this directory take part in the current
+experiment. A proposal belongs one level deeper in `proposals/`. Adding or
+editing an active file changes the inputs to the experiment. The site can
+show a role only after its decision has been recorded.
+
+| Field | How to write a proposal |
 |---|---|
-| `id` | file name without `.json`, letters only |
-| `order` | place on the page |
-| `name_zh`, `line_zh` | at most 6 and 20 characters. The line says how this person thinks, not what they release |
-| `theory`, `theory_zh` | the theory in English, and one plain explanation in Chinese |
-| `sources` | the original paper or a solid review, with DOI. Empty only for a mind without a theory. Read it before you write the prompt |
-| `prompt` | two to five English sentences, second person. Describe how the person weighs things |
-| `careful_zh` | what the page must not claim |
+| `id` | Use lowercase English letters and match the filename without `.json`. Choose a new ID. |
+| `order` | Use an integer after the active roles, starting at 5. |
+| `name_zh`, `line_zh` | Give a distinct short name and a line about how the person thinks. Keep them within 6 and 20 characters. |
+| `theory`, `theory_zh` | Name the theory in English and explain the idea in everyday Traditional Chinese. The existing plain role is the sole baseline without a theory. |
+| `sources` | Include at least one object with a full `cite` and a DOI `url` starting with `https://doi.org/`. Prefer the original paper or a review. |
+| `prompt` | Write 2 to 5 English sentences. Address the person with “you” or “your” in each sentence. Describe what they notice, weigh or remember. |
+| `careful_zh` | Explain what a reader cannot conclude from an answer. |
 
-**Never put the answer into the prompt.** No number, no "release less" or "save water", no word that names a direction. `python -m unittest discover -s starter` refuses such a file. If two minds give the same answer, the page shows it.
-
-A new mind costs one AI call for the drought morning. More events later cost one call for each mind and event. The budget is in `config/ai_budget.json`.
-
-Ideas for later, each needs a source first: following what others do, planned behaviour, trust in a forecast, being held responsible.
+Keep amounts, directions and preferred outcomes out of the prompt.
+Use single-line strings without leading or trailing spaces. The checker
+catches common leading words. A person still needs to read the role
+against its source. If different roles choose the same amount, keep the tie.
