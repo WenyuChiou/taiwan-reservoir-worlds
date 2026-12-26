@@ -1,0 +1,16 @@
+name: reach
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: One request to the previously reachable historical data host
+        shell: bash
+        run: |
+          curl --disable --silent --show-error --noproxy '*' --retry 0 \
+            --proto '=https' --max-time 30 --output /dev/null \
+            --write-out 'HTTP %{http_code} in %{time_total}s, %{size_download}B\n' \
+            'https://web.wra.gov.tw/shihmen/cl.aspx?n=7471'
