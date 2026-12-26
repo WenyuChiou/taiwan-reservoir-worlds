@@ -1,6 +1,8 @@
 """A saved game must be usable offline and impossible to ship as a real run."""
 
 import gzip
+from html.parser import HTMLParser
+import os
 import json
 from pathlib import Path
 import re
@@ -44,6 +46,73 @@ class Replay(unittest.TestCase):
                     "sessionStorage", "indexedDB", "new WebSocket", "navigator.serviceWorker"]:
             self.assertNotIn(key, html)
         self.assertIn("這是模擬的展示作品，不是操作建議，也不是官方水情", html)
+
+    def test_34_direct_starts_have_local_share_art(self):
+        class Tags(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tags = {}
+                self.key = None
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "meta":
+                    self.tags[attrs.get("property", attrs.get("name"))] = attrs.get("content")
+                if tag == "body":
+                    self.key = attrs.get("data-entry")
+
+        keys = {"world", "choose", "minds", "log", "drought", "rules", "island", "history",
+                "method", "about", "system", *(f"tour-{i}" for i in range(1, 10))}
+        root = self.entry.parent
+        entries = sorted(root.glob("*.html"))
+        self.assertEqual(len(entries), len(keys))
+        titles = set()
+        images = set()
+        for path in entries:
+            with self.subTest(page=path.name):
+                head = Tags()
+                head.feed(path.read_text("utf8").split('<main id="app">')[0])
+                self.assertIn(head.key, keys)
+                self.assertEqual(path.stem, "index" if head.key == "world" else head.key)
+                tags = head.tags
+                self.assertEqual(tags["twitter:card"], "summary_large_image")
+                self.assertIn("樣本", tags["description"])
+                self.assertEqual(tags["description"], tags["og:description"])
+                self.assertIn("台灣水庫平行世界", tags["og:title"])
+                self.assertEqual(tags["og:image"], "cards/"+head.key+".jpg")
+                art = (root / tags["og:image"]).read_bytes()
+                self.assertEqual(art[:2], b"\xff\xd8")
+                self.assertEqual(art[-2:], b"\xff\xd9")
+                titles.add(tags["og:title"])
+                images.add(art)
+        self.assertEqual(len(titles), len(keys))
+        self.assertEqual(len(images), len(keys))
+
+    def test_34_no_old_art_or_demo_tools_on_recorded_pages(self):
+        from shutil import copytree
+        from scripts.share import header, metadata, publish_files
+
+        cards = WEB / "previews"
+        pages = metadata(False, cards, "https://example.org/subdir/")
+        self.assertNotIn("system", pages)
+        self.assertNotIn("樣本", header(pages["choose"]))
+        self.assertIn('property="og:url" content="https://example.org/subdir/choose.html"',
+                      header(pages["choose"]))
+        self.assertNotIn('property="og:url"', header(metadata(True, cards)["world"]))
+        if os.name == "posix":
+            self.assertTrue(self.entry.stat().st_mode & 0o004)
+            self.assertTrue((self.entry.parent / "cards/world.jpg").stat().st_mode & 0o004)
+        self.assertEqual(pages["choose"]["image"], "https://example.org/subdir/cards/choose.jpg")
+        for value in ("http://example.com/", "//example.com/", "https://example.org/?local/"):
+            with self.assertRaises(ValueError):
+                metadata(True, cards, value)
+        with self.assertRaisesRegex(ValueError, "Demo output"):
+            publish_files(self.entry.parent, "", pages, cards)
+        with tempfile.TemporaryDirectory() as temp:
+            local = copytree(cards, Path(temp) / "covers")
+            (local / "world.jpg").write_bytes((local / "choose.jpg").read_bytes())
+            with self.assertRaisesRegex(ValueError, "world"):
+                metadata(True, local)
 
     def test_downloadable_demo_shows_observed_water_and_a_sample_guess(self):
         import run

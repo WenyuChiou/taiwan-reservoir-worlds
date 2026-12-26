@@ -4,7 +4,7 @@ Run via python -m tests.browser_play chromium after building the demo.
 Only the optional browser checks import Playwright. No running server is needed.
 """
 import argparse
-from base64 import b64decode
+from base64 import b64decode, b64encode
 from contextlib import contextmanager
 from hashlib import sha256
 import json
@@ -101,7 +101,12 @@ def isolated(browser, document, width, *, phone=False, video=None, reduced=False
             page.locator("#stage[data-page]").wait_for()
             if flat:
                 page.locator("#stage.flat").wait_for()
-                assert page.locator(".flatText").is_visible()
+                if page.locator('#stage.no-level[data-page=river]').count():
+                    assert not page.locator("#view").is_visible()
+                    assert page.locator("#highland").is_visible()
+                    assert "蓄水留白" in page.locator("#stock").inner_text()
+                else:
+                    assert page.locator(".flatText").is_visible()
         if not file:
             quiet(page)
         yield page
@@ -326,7 +331,7 @@ def reduced(browser, document, width, phone, dest, capture=False):
 
 def legibility(page, view):
     """Check actual line boxes, including the calendar's keyboard focus ring."""
-    if view not in {"quiz-1", "quiz-2", "quiz-3", "island", "slide", "quick",
+    if view not in {"home", "quiz-1", "quiz-2", "quiz-3", "island", "slide", "quick",
                     "record-4", "rules-end", "drought-home"}:
         return
     problems = page.evaluate("""view=>{
@@ -350,7 +355,10 @@ def legibility(page, view):
           }
           return groups.map(g=>g.text)
         }
-        if(view.startsWith('quiz') || view==='island'){
+        if(view==='home'){
+          const label=lines(q('.terrain-note'))
+          if(!label.length || label.some(t=>t.length<5 || t.startsWith("×"))) issues.push(label)
+        } else if(view.startsWith('quiz') || view==='island'){
           const title = lines(q('#content h1'))
           if(title.length>2 || title.some(t=>/[星時]$/.test(t))) issues.push(title)
         } else if(view==='slide' || view==='quick'){
@@ -712,6 +720,77 @@ def map_inputs(browser, document):
     print("Invalid level and shoreline data rejected before display")
 
 
+def preview_links(browser, source, width):
+    """Open the actual standalone documents and decode each declared poster offline."""
+    paths = dict(ROUTES)
+    story = ["island", "guide", "before", "record", "guideWeek", "river", "guideWeek", "four", "trial"]
+    paths.update({f"tour-{n}": title for n, title in enumerate(story, 1)})
+    for name, view in paths.items():
+        file = source if name == "world" else source.with_name(name + ".html")
+        with isolated(browser, "", width, file=file, flat=True, reduced=True) as page:
+            here(page, view)
+            assert page.locator("body").get_attribute("data-entry") == name
+            if name.startswith("tour-"):
+                assert page.locator("#stage").get_attribute("data-tour") == name[5:]
+            assert page.title() == page.locator('[property="og:title"]').get_attribute("content")
+            image = page.locator('[property="og:image"]').get_attribute("content")
+            assert image == f"cards/{name}.jpg"
+            body = (source.parent / image).read_bytes()
+            dimensions = page.evaluate("""data=>new Promise((resolve,reject)=>{
+                const image=new Image()
+                image.onload=()=>resolve([image.naturalWidth,image.naturalHeight])
+                image.onerror=()=>reject(new Error('Preview decode failed'))
+                image.src='data:image/jpeg;base64,'+data
+            })""", b64encode(body).decode("ascii"))
+            assert dimensions == [1200, 630]
+            if name == "choose":
+                act(page, "chapters")
+                check_copy(page, "https://github.com/WenyuChiou/taiwan-reservoir-worlds")
+                original = page.url
+                page.evaluate("()=>{location.hash='tour-1'}")
+                here(page, "island")
+                assert page.url == original + "#tour-1"
+                page.evaluate("()=>history.back()")
+                here(page, "quiz")
+                assert page.url == original
+                assert page.locator('[property="og:image"]').get_attribute('content') == image
+            print("Preview", file.name, dimensions, page.title(), flush=True)
+
+
+def check_copy(page, expected):
+    """Exercise both outcomes without requesting the operating system clipboard."""
+    page.evaluate("""()=>{
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+          writeText:async text=>{window.linkCopy=text}
+        }})
+    }""")
+    act(page, "copy-page", by_key=True)
+    assert page.evaluate("window.linkCopy") == expected
+    assert "已複製連結" in page.locator(".copy-box").inner_text()
+    page.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}}")
+    act(page, "copy-page")
+    assert page.locator(".copy-box input[readonly]").input_value() == expected
+    page.keyboard.press("Escape")
+
+
+def private_choice(browser, document, width):
+    with isolated(browser, document, width, flat=True, reduced=True, route="choose") as page:
+        page.evaluate("()=>history.replaceState(null,'','/example/index.html?fps=1#choose')")
+        answer(page, "101")
+        adjust(page)
+        act(page, "decide")
+        here(page, "result")
+        act(page, "card")
+        page.locator("#download a").wait_for()
+        check_copy(page, "http://127.0.0.1/example/choose.html")
+        visit(page, "world")
+        act(page, "go-tour-1")
+        here(page, "island")
+        act(page, "step-menu")
+        check_copy(page, "http://127.0.0.1/example/tour-1.html")
+        print("Only clean chapter links, denied clipboard fallback works")
+
+
 def file_check(browser, source):
     with isolated(browser, "", 390, file=source, reduced=True, route="tour-9") as page:
         edge.tour_return(page)
@@ -762,6 +841,8 @@ def main():
             else:
                 exercise("Saved decision", play, browser, document, folder, args.browser, width, phone)
                 exercise("Keyboard", reduced, browser, document, width, phone, folder, phone)
+                exercise("Static previews", preview_links, browser, source, width)
+                exercise("Copy only the chapter", private_choice, browser, document, width)
                 if engine == "chromium" and not phone:
                     exercise("Single file", file_check, browser, source)
                     exercise("Delayed drop", delayed_landing, browser, document)

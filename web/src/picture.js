@@ -47,7 +47,7 @@ function resultCard(){
 }
 actions.card=()=>{
   const img=resultCard()
-  detail('把這一刻帶走',`<div id="cardHolder"></div><div class="next" id="download"></div>
+  detail('把這一刻帶走',`<div id="cardHolder"></div><div class="next" id="download"></div>${shareLink()}
     <p>只有你按下分享才會開啟系統選單。圖中有你的選擇，不會由網站上傳。</p>`)
   $('cardHolder').append(img)
   const panel=$('download')

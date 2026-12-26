@@ -9,11 +9,12 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from pipeline.llm.site import PATHS, review, scan_text
+from pipeline.llm.site import PATHS, review
 from pipeline.llm.rounds import people
 from pipeline.simulate.history import read_days
 from pipeline.simulate.rules import CURVES
 from scripts.history_data import strip
+from scripts.share import metadata, publish_files
 
 WEB = ROOT / "web"
 JS = ("world/relief", "world/scene", "world/flat", "world/stage", "state", "graphs", "pages/choose",
@@ -123,22 +124,19 @@ def program(sample):
     return "\n".join(read(WEB / "src" / f"{name}.js") for name in names)
 
 
-def build(folder, output, production=False, *, preview=False):
+def build(folder, output, production=False, *, preview=False, base="", cards=WEB / "previews"):
     data = replay(folder, production, preview=preview)
     terrain = {name: json.loads(read(WEB / "terrain" / f"{name}.json"))
                for name in ("taiwan", "shihmen", "coast")}
     styles = "\n".join(read(WEB / "src" / f"{name}.css") for name in CSS)
     code = program(data["info"]["sample"])
-    html = (read(WEB / "template.html").replace("/* STYLES */", styles)
+    pages = metadata(data["info"]["sample"], Path(cards), base)
+    html = (read(WEB / "template.html").replace("<!-- LINKS -->", encode(pages)).replace("/* STYLES */", styles)
             .replace("/* PROGRAM */", code).replace("<!-- TERRAIN -->", encode(terrain))
             .replace("<!-- REPLAY -->", encode(data)))
-    scan_text(html, "index.html")
-    target = Path(output) / "index.html"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_suffix(".tmp")
-    temp.write_text(html, encoding="utf-8", newline="\n")
-    temp.replace(target)
-    print(f"{target} ({len(gzip.compress(html.encode())):,} gzip bytes, sample={data['info']['sample']})")
+    target = publish_files(Path(output), html, pages, Path(cards))
+    print(f"{target} ({len(gzip.compress(target.read_bytes())):,} gzip bytes, "
+          f"{len(pages)} entries, sample={data['info']['sample']})")
     return target
 
 
@@ -150,8 +148,10 @@ def main():
     mode.add_argument("--production", action="store_true")
     mode.add_argument("--preview", action="store_true",
                       help="local review of recorded decisions, retaining the rule-table warning")
+    opts.add_argument("--base-url", default="", help="HTTPS root for absolute social image URLs")
+    opts.add_argument("--cards", type=Path, default=WEB / "previews", help="rendered preview directory")
     cfg = opts.parse_args()
-    build(cfg.records, cfg.out, cfg.production, preview=cfg.preview)
+    build(cfg.records, cfg.out, cfg.production, preview=cfg.preview, base=cfg.base_url, cards=cfg.cards)
 
 
 if __name__ == "__main__":

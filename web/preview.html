@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<title>台灣水庫平行世界｜章節封面</title>
+<style>
+ *{box-sizing:border-box}
+ body{position:relative;margin:0;color:#fff9ec;background:#0c2833;isolation:isolate;
+   width:1200px;height:630px;overflow:hidden;font-family:"Noto Sans TC","Noto Sans CJK TC",sans-serif}
+ #back{position:absolute;right:0;top:50%;transform:translateY(-53%);z-index:-2;
+   height:800px;filter:saturate(1.24) contrast(1.09)}
+ [data-photo^=history] #back{right:-175px}
+ [data-photo=quiz-2] #back,[data-photo=slide] #back{right:-115px}
+ [data-photo=island] #back{height:698px;right:-67px}
+ body::before{content:'';position:absolute;inset:0;z-index:-1;
+   background:linear-gradient(90deg,#031d28 0%,#031e29ee 16%,#021d2bc9 36%,#0320314d 61%,transparent 75%),
+     linear-gradient(180deg,#0527334d,transparent 30%,transparent 73%,#031c29df)}
+ header{position:absolute;left:68px;top:48px;display:flex;gap:16px;align-items:center;
+   font-weight:800;letter-spacing:.05em;font-size:30px}
+ .logo{width:52px;fill:none;stroke:#91f5db;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+ main{position:absolute;left:66px;top:48%;transform:translateY(-50%)}
+ #kicker{display:flex;align-items:center;gap:18px;font-size:28px;font-weight:700;
+   letter-spacing:.13em;color:#ffda92;margin:0 0 24px 3px}
+ #kicker::before{content:'';height:3px;width:56px;background:currentColor}
+ h1{font-size:80px;font-weight:900;letter-spacing:-.025em;line-height:1.23;margin:0;
+   text-shadow:0 3px 18px #06233166;white-space:pre}
+ h1 span{color:#e2c4ff}
+ h1 em{font-style:normal;color:#ffda79}
+ #description{font-size:25px;color:#fdfeef;margin-top:22px;font-weight:600;
+   width:510px;line-height:1.5;text-wrap:balance}
+ footer{position:absolute;left:68px;right:48px;bottom:44px;display:flex;align-items:end;
+   justify-content:space-between}
+ #credits{font-size:17px;font-weight:600;color:#edf4ed;text-shadow:1px 1px 5px #002335}
+ #signature{font-weight:700;letter-spacing:.09em;display:flex;align-items:center;gap:14px;font-size:24px}
+ #signature i{height:17px;width:17px;transform:rotate(45deg);background:#ffd166;margin:0 3px}
+ #signature i:nth-of-type(2){transform:none;background:#e2c4ff}
+ #signature i:nth-of-type(3){border-radius:50%;background:#80d8ff}
+ #art{position:absolute;left:72%;top:49%;transform:translate(-50%,-50%)}
+ .crystal{width:278px;overflow:visible;filter:drop-shadow(0 12px 33px #15064db0)}
+ #art.seal::before,#art.seal::after{position:absolute;content:'';width:313px;height:57px;bottom:32px;
+   left:50%;transform:translate(-50%);border-radius:50%;border:3px solid #e8eeffae;
+   box-shadow:0 0 30px #decaff99,inset 0 0 20px #ded2ff8c;z-index:-1}
+ #art.seal::after{width:414px;height:89px;bottom:16px;border-width:2px;opacity:.53}
+ #art.heads{display:flex;left:77%;top:49%}
+ .head{width:216px;margin:0 -67px;filter:drop-shadow(0 12px 20px #092638c0)}
+ .head:nth-child(1){transform:translateY(59px)}
+ .head:nth-child(2){transform:translateY(12px)}
+ .head:nth-child(3){transform:translateY(-33px)}
+ .head:nth-child(4){transform:translateY(-78px)}
+ #art.quads{left:76%;width:354px;height:354px;display:grid;grid-template:1fr 1fr/1fr 1fr;
+   transform:translate(-50%,-50%) rotate(-8deg);gap:9px;filter:drop-shadow(0 6px 20px #04263088)}
+ .quads b{background:#052837ec;display:grid;place-items:center;border:2px solid #e7d6ff;
+   color:#fff;font-size:32px;border-radius:50%}
+ .quads b:nth-child(3){color:#241d41;background:#e2c4ff}
+</style>
+<body>
+<img id="back" alt="">
+<header><svg viewBox="0 0 46 36" class="logo"><path d="M2 20 15 5l8 9L33 2l11 17M4 25q6-4 13 0t13 0t13 0M11 31q5-3 11 0t11 0"/></svg>台灣水庫平行世界</header>
+<main>
+ <p id="kicker"></p>
+ <h1></h1>
+ <div id="description"></div>
+</main>
+<div id="art"></div>
+<footer>
+ <div id="signature"><i></i>你　<i></i>AI　<i></i>水庫人員</div>
+ <div id="credits"></div>
+</footer>
+</body>
+</html>

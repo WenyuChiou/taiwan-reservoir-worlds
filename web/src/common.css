@@ -71,7 +71,8 @@ blockquote{color:#f6f1ff}
 .primary:hover{background:#ffe8bd;transform:translateY(-2px)}
 .ghost:hover{background:#134453}
 .text:hover{color:var(--aqua)}
-.terrain-note{color:#c2d2cd;font-weight:500;position:absolute;left:var(--pad);bottom:14px}
+.terrain-note .heights{white-space:nowrap}
+.terrain-note{color:#c2d2cd;word-break:keep-all;text-wrap:balance;font-weight:500;position:absolute;left:var(--pad);bottom:14px}
 .flatText,.flat .solidText{display:none}
 .flat .flatText{display:inline}
 #fps{position:absolute;right:6px;bottom:5px;z-index:7;font:13px monospace;background:#071d24e6;padding:4px;color:#ecfff6}
@@ -101,6 +102,9 @@ dialog::backdrop{background:#011016d9;backdrop-filter:blur(7px)}
 dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 dialog .ghost{flex:none;font-size:15px;padding:.56em 1.2em;min-height:44px}
 dialog canvas{width:100%;height:auto}
+.copy-box{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin:6px 0 18px}
+.copy-box span{min-width:0;flex:1 1 135px;font-size:15px;line-height:1.55;text-wrap:balance;color:#c3dad9}
+.copy-box input{display:block;width:100%;padding:9px;font-size:16px;color:#fff;background:#092531;border:1px solid #8febde}
 .fault{min-height:85svh;display:grid;place-content:center;justify-items:start;gap:1.6em;padding:var(--inset)}
 @media(max-width:850px){
   :root{--inset:clamp(18px,5.1vw,38px)}

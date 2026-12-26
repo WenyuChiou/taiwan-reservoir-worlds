@@ -26,9 +26,9 @@
   .case-control select{flex:1}
   .case-control label{font-size:14px}
   .case-control .text{font-size:15px}
-  .version-view{gap:6px}
+  .version-view{gap:14px}
   .version-view button{min-width:0;padding:6px 10px}
-  .version-view output{font-size:14px;line-height:1.36;max-width:52%}
+  .version-view output{font-size:14px;line-height:1.46;flex:1 1 136px;text-wrap:balance}
   [data-page=system] .shade{background:linear-gradient(#061e26d9 8%,transparent 40%,#04191edb 68%,#061e26 91%)}
 }
 @media(max-width:365px){

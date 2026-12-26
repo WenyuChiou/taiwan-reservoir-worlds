@@ -25,3 +25,14 @@ and [units, gaps and reproducibility](docs/history.md).
 
 - [Copernicus DEM](https://registry.opendata.aws/copernicus-dem/). Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The providers do not endorse this use.
 - [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 1:10m coast, simplified. Public domain.
+
+## 章節預覽與字型 / Link pictures and type
+
+`web/previews/` 的背景取自網頁實際繪製的地形，上述地形聲明同樣適用。
+封面不含 AI 的答案、訪客操作或即時水情。遊戲與封面優先使用裝置上的
+[Noto Sans TC](https://github.com/google/fonts/tree/main/ofl/notosanstc)
+（[SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/notosanstc/OFL.txt)）。
+專案沒有附帶或連線下載字型。
+
+The gallery and link posters use the terrain credits above. Artwork uses locally
+installed Noto Sans TC or Noto Sans CJK TC. No font files are distributed by this project.

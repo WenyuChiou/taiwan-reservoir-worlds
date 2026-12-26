@@ -1,6 +1,40 @@
 const pages={world:['開場',home],choose:['AI 猜你',choose],minds:['換一種想法',minds],
   log:['判斷紀錄',decisionLog],drought:['大旱逐日看',drought],rules:['四個 AI',four],
   history:['真人水帶',river],island:['看台灣',island],method:['方法與限制',method],about:['關於這個作品',about]}
+const entries=JSON.parse($('links').textContent)
+function pageTitle(key){
+  const meta=entries[key]
+  document.title=meta.title
+  if(meta.url)document.querySelector('meta[property="og:url"]').content=meta.url
+  for(const [name,value] of Object.entries({
+    'og:title':meta.title,'og:description':meta.description,'og:image':meta.image,'og:image:alt':meta.alt
+  }))document.querySelector(`meta[property="${name}"]`).content=value
+  document.querySelector('meta[name="description"]').content=meta.description
+}
+const hosted=['http:','https:'].includes(location.protocol)
+function shareLink(){
+  return `<div class="copy-box">
+    ${pill(hosted?'複製本頁連結':'複製專案連結','copy-page')}
+    <span role="status">${hosted?'不含你的選擇。':'離線檔只在本機開啟。連結指向原始碼。'}</span>
+  </div>`
+}
+actions['copy-page']=async button=>{
+  const msg=button.nextElementSibling
+  // Never put local file names, queries, fragments or player inputs on the clipboard.
+  const url=hosted?location.origin+new URL(entries[route()].path,location.href).pathname:
+    'https://github.com/WenyuChiou/taiwan-reservoir-worlds'
+  try{
+    await navigator.clipboard.writeText(url)
+    msg.textContent='已複製連結。沒有附上你的選擇。'
+  }catch{
+    const box=document.createElement('input')
+    box.value=url
+    box.readOnly=true
+    box.setAttribute('aria-label','可自行複製的連結')
+    msg.replaceChildren('請手動複製連結。',box)
+    box.select()
+  }
+}
 function chapters(){
   const explain={world:'飛近石門水庫',choose:'答三題，再打開猜測',minds:'同一座山谷，四種想法',
     log:'看看哪一步會退回',rules:'只有規則不同，水位差多少',drought:'走過大旱的 308 天',
@@ -10,11 +44,11 @@ function chapters(){
     `<button data-act="go-${key}" ${app.route===key?'aria-current="page"':''}>
       <i>${String(i+1).padStart(2,'0')}</i>
       <span><strong>${title}</strong><small>${esc(explain[key])}</small></span></button>`)
-  detail('所有章節',`<div class="chapter-menu">${links.join('')}</div>`)
+  detail('所有章節',`${shareLink()}<div class="chapter-menu">${links.join('')}</div>`)
 }
 actions.chapters=chapters
 function route() {
-  const key=location.hash.slice(1)
+  const key=location.hash.slice(1)||document.body.dataset.entry
   return Object.hasOwn(pages,key)||/^tour-[1-9]$/.test(key)?key:'world'
 }
 function navigate(key){
@@ -35,12 +69,11 @@ function showRoute(){
   const key=route()
   app.tour=key.startsWith('tour-')?Number(key.slice(-1)):0
   app.route=app.tour?journey[app.tour-1][0]:key
+  pageTitle(key)
   if(app.tour){
-    document.title=journey[app.tour-1][1]+'｜九步故事｜台灣水庫平行世界'
     tour(app.tour)
     return
   }
-  document.title=pages[app.route][0]+'｜台灣水庫平行世界'
   pages[app.route][1]()
 }
 // Fit whole links at the leading and trailing edges. The rest can still scroll.
@@ -83,7 +116,7 @@ function mount(name,html,extra=''){
     <button class="chapter-btn" data-act="chapters" aria-haspopup="dialog" aria-label="所有章節"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H22M2 12H22M2 19H16" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     <span class="mode">${sample?'AI 樣本 · 離線':week.rule_verified?'已封存 · 離線重播':'重播 · 規線待核對'}</span>`
   fitNavigation()
-  $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">3D 轉平面示意圖 · Copernicus DEM · ${name==='island'?'位置約略':'湖底推估'}</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
+  $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">3D 轉平面示意圖 · Copernicus DEM · ${name==='island'?'位置約略':'湖底推估'}</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'<span class="heights">台灣×5 · 石門×2.1</span> · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
   $('below').innerHTML=extra+(app.tour?'<p class="stair">'+pill(app.tour===9?'開始遊戲 '+arrow:'故事下一步 '+arrow,'turn-next',true)+'</p>':'')
   $('caveat').textContent='用過去的資料重播，AI 可能已看過部分答案。這個例子無法證明 AI 能預測真人。'
   window.scrollTo(0,0)

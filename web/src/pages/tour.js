@@ -28,7 +28,7 @@ function storyBar(i){
 actions['step-menu']=()=>{
   const list=journey.map(([,name,task],n)=>`<button data-act="go-${tourKey(n+1)}" ${app.tour===n+1?'aria-current="step"':''}>
      <i>0${n+1}</i><span><strong>${name}</strong><small>${task}</small></span></button>`)
-  detail('九步故事',`<div class="chapter-menu">${list.join('')}</div>`)
+  detail('九步故事',`${shareLink()}<div class="chapter-menu">${list.join('')}</div>`)
 }
 actions.deeper=()=>{
   const [page,title,,text]=journey[app.tour-1]
