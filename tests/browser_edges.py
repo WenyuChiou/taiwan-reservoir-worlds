@@ -748,3 +748,120 @@ def continue_by_keyboard(page):
     page.locator('[data-act=back-result]').click()
     page.locator('#stage[data-page=result]').wait_for()
     return focus
+
+
+def check_shores(page, player=None):
+    """Independently compute each bank after seven days with no new water."""
+    doc = json.loads(page.locator('#replay').text_content())
+    start, capacity = doc['week']['start'], doc['week']['capacity']
+    presented = []
+    prior = last = None
+    for index in (2, 3, 0, 1, 1):
+        page.locator('[data-act=mind]').nth(index).click()
+        entry = doc['minds'][index]
+        n = doc['people']['items']['mind_' + entry['id']]['amount']
+        names = page.locator('.mind-shore').all_inner_texts()
+        if n is None:
+            assert not names
+            prior = last = None
+            continue
+        choice = [entry['name_zh'], n]
+        if choice != last:
+            prior, last = last, choice
+        presented.append(choice)
+        anchor = ['你', player] if player is not None else prior
+        sides = ([anchor] if anchor else []) + [choice]
+        assert len(names) == len(sides), (names, sides)
+        for label, (name, amount) in zip(names, sides, strict=True):
+            level = 100 * max(0, start-7*amount) / capacity
+            number = re.search(r'庫裡剩\s*([\d.]+)%', label)
+            displayed = re.search(r'放\s*([\d,.]+)', label)
+            assert name in label and displayed and abs(float(displayed[1].replace(',', ''))-amount) <= .050001, label
+            assert number and abs(float(number[1])-level) <= .050001, label
+            if doc["info"]["sample"] and name != "你":
+                assert '樣本' in label
+        assert '試算' in page.locator('#reservoirPair').inner_text()
+        page.locator('#currentTrace').wait_for(state='detached', timeout=2400)
+        gap = page.evaluate("""()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          const above=box('#mindEffect').bottom
+          const below=box('.mind-controls').top
+          return [box('.mind-shores').top-above,below-box('#reservoirPair small').bottom]
+        }""")
+        assert min(gap) >= 0, gap
+    print('Seven-day shores', player, presented)
+    return presented
+
+
+def trace_geometry(page):
+    """Observe the actual SVG geometry before, during and after the arc reaches the jet."""
+    sample = page.evaluate("""()=>new Promise(resolve=>{
+      const zero=performance.now(), q=s=>document.querySelector(s)
+      const path=q('#currentTrace'), svg=q('#cascade'), head=q('.mind[aria-pressed=true] .profile')
+      const bounds=svg.getBoundingClientRect(), ring=svg.querySelector('ellipse')
+      let from=Infinity, to=Infinity, x=0, count=0
+      function tick(){
+        if(!path?.isConnected||performance.now()-zero>1800)
+          return resolve({from,to,x,count,paired:!!q('.mind-shore + .mind-shore')})
+        const length=path.getTotalLength()
+        if(length>18){
+          const o=path.getPointAtLength(0), d=path.getPointAtLength(length)
+          const neck=new DOMPoint(49,10).matrixTransform(head.getScreenCTM())
+          from=Math.min(from,Math.hypot(o.x+bounds.x-neck.x,o.y+bounds.y-neck.y))
+          to=Math.min(to,Math.hypot(d.x-ring.cx.baseVal.value,d.y-ring.cy.baseVal.value))
+          x=ring.cx.baseVal.value / bounds.width
+          count++
+        }
+        requestAnimationFrame(tick)
+      }
+      tick()
+    })""")
+    print("Water path endpoints in CSS pixels", sample)
+    assert sample['count'] and sample['from'] < 2 and sample['to'] < 2, sample
+    assert .5 < sample['x'] < 1 if sample['paired'] else 0 < sample['x'] < 1, sample
+    return sample
+
+
+def missing_mind(document):
+    """A refused answer has no amount and must never paint an empty or full shore label."""
+    match = re.search(r'id="replay">(.+?)</script>', document)
+    data = json.loads(match[1])
+    assert data['info']['sample'] is True
+    row = data['people']['items']['mind_' + data['minds'][3]['id']]
+    row.update(amount=None, answer=None)
+    payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    return document[:match.start(1)] + payload + document[match.end(1):]
+
+
+def no_phantom_shore(page):
+    for index in (1, 0, 3):
+        page.locator(".mind").nth(index).click()
+    assert "沒有有效的回答" in page.locator("#mindVoice").inner_text()
+    assert not page.locator("#currentTrace, .mind-shore, #marks .divider").count()
+    assert not page.locator("#mindEffect").inner_text()
+    page.locator(".mind").nth(2).click()
+    assert page.locator(".mind-shore").count() == 1
+    assert not page.locator("#marks .divider").count()
+
+
+def played_ties(page):
+    """A tie between minds must not replace the visitor comparison on screen or aloud."""
+    page.locator('[data-act=skip]').click()
+    slider = page.locator('#release')
+    slider.press('Home')
+    for _ in range(3):
+        slider.press('PageUp')
+    assert slider.input_value() == '120'
+    page.locator('[data-act=decide]').click()
+    page.locator('[data-act=go-minds]').first.click()
+    for index in (0, 2, 2):
+        page.locator(".mind").nth(index).click()
+        visible = page.locator("#mindEffect").inner_text()
+        print('Compared to visitor', visible)
+        for text in [visible, page.locator("#notice").text_content()]:
+            assert "每天比你少放 20" in text, text
+            if index == 2:
+                assert "這兩種想法，這次放得一樣多" in text, text
+                assert text.index("每天比你") < text.index("這兩種想法")
+        left, right = page.locator(".mind-shore").all_inner_texts()
+        assert "你" in left and "120" in left and "100" in right, (left, right)

@@ -154,6 +154,12 @@ class Landscape {
     const aspect=w/h/(opt.B&&!opt.Q?2:1)
     const t=stopMotion.matches?1:this.time
     const cam={...viewFor(opt.shot,aspect),...opt.camera}
+    if(opt.shot==='minds'&&opt.B) {
+      // Keep the two outlets above the row of heads. At portrait width
+      // each half has less than a third of the scene's height to work with.
+      if(aspect<.51)Object.assign(cam,{ox:.36,oy:.04,d:8.9,yaw:-1.5})
+      else if(aspect<.94)Object.assign(cam,{ox:.10,oy:.22})
+    }
     if(!opt.fixed)cam.yaw+=this.yaw+(stopMotion.matches?0:Math.sin(t*.17)*.019)
     const state={id:'shihmen',rain:0,dry:1,...opt,t,cam,twin:!!opt.B&&!opt.Q}
     let projection=null

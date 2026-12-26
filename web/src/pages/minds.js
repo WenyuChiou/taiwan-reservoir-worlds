@@ -41,7 +41,7 @@ function minds(){
     return `<button type="button" class="mind" data-act="mind" data-index="${i}" aria-pressed="false">
       ${portrait(m,i,row.amount,max,ref)}
       <b>${esc(m.name_zh)}</b>
-      <span class="ai attribution">AI 演的</span><span class="mind-n">${fmt(row.amount)} ${badge()}</span>
+      <span class="ai attribution">AI 演的</span><span class="mind-n">${Number.isFinite(row.amount)?'放 '+fmt(row.amount):'缺答'} ${badge()}</span>
       <span class="mind-result">${Number.isFinite(row.amount)?remaining(row.amount,'ai'):'沒有回答'}</span></button>`
   }).join('')
   const details=list.map((m,i)=>{
@@ -57,16 +57,17 @@ function minds(){
   mount('minds',`<div class="question">
     <p class="eyebrow">換一種想法 <span>2021.05.25</span></p>
     <h1 id="mindTitle">同一個早上，換個腦袋。</h1>
-    <blockquote id="mindVoice">點一顆頭，看它會怎麼放水。</blockquote>
+    <blockquote id="mindVoice">${app.play?.phase==='result'?'點一顆頭，跟你剛才放的水比一比。':'點一顆頭。頭裡的水越多，它放得越多。'}</blockquote>
     <p id="mindEffect"></p>
    </div>
+   <div id="reservoirPair"></div>
    <div class="console mind-controls">
      <div class="heads" role="group" aria-label="選一種想法">
        <span id="moreMinds" class="all-seen" hidden></span>
-       <span id="together" class="all-seen" hidden>七天沒進水，各剩多少？滿格是起點</span>
+       <span id="together" class="all-seen" hidden>七天沒進水 · 滿格是起點</span>
        ${buttons}</div>
-     <div class="mind-reference"><p>頭裡的水是每天放的量（萬 m³）</p>
-       <small>虛線是${comparison?'當年七天的平均':'按蓄水量限制供水的基準'}</small>
+     <div class="mind-reference"><p>頭越滿，每天放越多，庫裡剩越少。</p>
+       <small>萬 m³／天 · 虛線是${comparison?'當年七天的平均':'按蓄水量限制供水的基準'}</small>
        ${spoken(refWord,ref,comparison?'human':'rule',comparison?'推估':badge())}
        <small>${comparison?'平均每天的放水量':esc(week.rule_note)}</small>
        <button class="text" data-act="theory">為什麼這樣想 ↗</button>
@@ -79,34 +80,68 @@ function minds(){
     })))}${catalog('為什麼有這種想法',details)}${footnote()}`)
   actions.theory=()=>detail('為什麼有這種想法',details)
   const controls=[...document.querySelectorAll('.mind')]
-  const dryWorld=n=>{
-    if(!Number.isFinite(n))return world(week.start/week.capacity,0,'ai')
-    const out=lineWorld(weekLine(n,true),'ai')
+  const player=app.play?.phase==='result'?app.play.amount:null
+  let previous=null
+  function dryWorld(n,role='ai'){
+    if(!Number.isFinite(n))return world(week.start/week.capacity,0,role)
+    const out=lineWorld(weekLine(n,true),role)
+    // As on the slider the jet shows the first day's rate. The shore shows day seven.
     out.out=world(0,Math.min(n,week.start)).out
     return out
   }
-  stage.set({shot:'minds',A:app.hot===null?world(week.start/week.capacity):dryWorld(lookup[app.hot].amount)})
+  function shore(title,n,role){
+    const note=role==='ai'?badge():waterBadge()
+    const storage=weekLine(n,true)[6].end
+    return `<div class="mind-shore ${role}"><span>${esc(title)} · 放 ${fmt(n)} ${note}</span>
+      <strong>庫裡剩 ${percent(storage/week.capacity)}</strong></div>`
+  }
+  stage.set({shot:'minds',A:dryWorld(player,'you')})
   function change(index,live) {
-    const m=list[index],item=lookup[index], amount=item.amount
-    const before=stage.opts.A, after=dryWorld(amount)
+    const m=list[index],item=lookup[index],amount=item.amount
+    const before=stage.opts.B||stage.opts.A,after=dryWorld(amount)
     const prior=app.hot
-    const last=prior===null?null:lookup[prior].amount
+    if(prior!==null&&prior!==index)previous=prior
+    const last=previous===null?null:lookup[previous].amount
+    const valid=Number.isFinite(amount)
+    const played=Number.isFinite(player)
+    // Keep the visitor in the left-hand valley. Without a finished play
+    // compare to the most recent distinct choice, including equal amounts.
+    const anchor=played?player:last
+    const paired=Number.isFinite(anchor)&&valid
+    const name=played?'你':previous===null?'':list[previous].name_zh
+    const role=played?'you':'ai'
+    const left=paired?dryWorld(anchor,role):null
     app.seen.add(m.id);app.hot=index
     const all=app.seen.size===list.length
     controls.forEach((button,i)=>{
       button.classList.toggle('visited',app.seen.has(list[i].id))
       button.setAttribute('aria-pressed',String(i===index))
     })
-    const valid=Number.isFinite(amount)
     $('mindTitle').textContent=m.name_zh
     $('mindVoice').textContent=valid?'「'+item.answer.thought_zh+'」':'這次沒有有效的回答，放水量留白。'
-    const equal=valid&&prior!==null&&prior!==index&&last===amount
-    const delta=Number.isFinite(last)&&last!==amount&&valid? `比「${esc(list[prior].name_zh)}」${amount>last?'多':'少'}放 ${fmt(Math.abs(last-amount))} 萬 m³ ${badge()}`:''
-    $('mindEffect').innerHTML=valid?`每天放 <b>${fmt(amount)}</b> 萬 m³ ${badge()}<br>${equal?`和「${esc(list[prior].name_zh)}」相比，這兩種想法，這次放得一樣多。`:delta||esc(m.line_zh)}`:''
-    say(m.name_zh+'，'+$('mindVoice').textContent)
+    const equal=valid&&last===amount
+    let effect=esc(m.line_zh)
+    const tie=equal?`和「${esc(list[previous].name_zh)}」相比，這兩種想法，這次放得一樣多。`:''
+    if(equal&&!played)effect=tie
+    else if(paired){
+      const gap=Math.abs(amount-anchor)
+      const who=played?'你':`「${esc(name)}」`
+      const diff=gap===0?'和'+who+'放得一樣多。':gap<.05?`每天跟${who}差不到 0.05 萬 m³ ${badge()}`:
+        `每天比${who}${amount>anchor?'多':'少'}放 ${fmt(gap)} 萬 m³ ${badge()}`
+      effect=diff+(tie?' · '+tie:'')
+    }
+    $('mindEffect').innerHTML=valid?effect:''
+    $('marks').innerHTML=paired?'<div class="divider"></div>':''
+    $('reservoirPair').innerHTML=valid?`
+      <div class="mind-shores">${paired?shore(name,anchor,role):''}${shore(m.name_zh,amount,'ai')}</div>
+      <small>每天放水量（萬 m³） · 七天零入流試算</small>`:''
+    say([m.name_zh,$('mindVoice').textContent,$('mindEffect').textContent,$('reservoirPair').textContent].join('，'))
     const button=controls[index], icon=button.querySelector('svg')
     const old=before.fill[0]
-    const setBlend=k=>stage.set({shot:'minds',A:{role:'ai',out:mix(before.out,after.out,k),fill:[mix(old,after.fill[0],k)],supply:mix(before.supply,after.supply,k)}})
+    const setBlend=k=>{
+      const next={role:'ai',out:mix(before.out,after.out,k),fill:[mix(old,after.fill[0],k)],supply:mix(before.supply,after.supply,k)}
+      stage.set({shot:'minds',A:paired?left:next,B:paired?next:null})
+    }
     const resetTilt=()=>{
       for(const item of controls){
         item.querySelector('svg').style.transform=''
@@ -128,7 +163,7 @@ function minds(){
     resetTilt()
     $('moreMinds').hidden=true
     $('together').hidden=true
-    $('moreMinds').textContent=`再點 ${list.length-app.seen.size} 顆頭，並排看剩下多少水。`
+    $('moreMinds').textContent=`換一顆頭，比比庫裡剩多少。`
     if(!live||!valid||stopMotion.matches){finish();return}
     // Both positions live in the same screen space, even on phones where
     // the controls extend below the WebGL canvas.
@@ -162,9 +197,9 @@ function mindStream(icon,flow){
   let p=0,direction=0
   function paint(ctx,w,h,t,state,projection){
     const box=svg.getBoundingClientRect()
-    const dest=projection?stage.scene.project(projection,projection.outlet):[.26,.72]
+    const dest=projection?stage.scene.project(projection,projection.outlet):[162/640,438/640]
     if(!dest||!box.width)return
-    const x=dest[0]*w,y=dest[1]*h
+    const x=(state.twin ? .5+dest[0]*.5 : dest[0])*w,y=dest[1]*h
     if(!direction)direction=x<icon.getBoundingClientRect().left-box.left+icon.clientWidth/2?-1:1
     const tilt=Math.sin(Math.PI*clamp(p/.91))
     icon.style.transform=`translateY(${-tilt*17}px) rotate(${direction*tilt*43}deg)`
