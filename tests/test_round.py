@@ -267,6 +267,19 @@ class Interruptions(unittest.TestCase):
         self.assertTrue(gate["model"]["cached"])
         self.assertTrue(gate["rule_check"]["overruled"])
         self.assertEqual(gate["rule_check"]["decided_by"], "code_after_rejection")
+        from scripts.replay_checks import validate_line
+        pointer = deepcopy(week["gate"])
+        check = lambda: validate_line(self.inputs, CHOOSE, "gate", pointer, lambda *a: None)
+        check()
+        final = pointer["records"][0]
+        final["model"]["receipts"][-1]["status"] = "http 503"
+        with self.assertRaisesRegex(ValueError, "terminal"):
+            check()
+        final["model"]["receipts"][-1]["status"] = "ok"
+        final["answer"]["chosen"] = "less"
+        final["answer"]["less"]["release_per_day"] = 0
+        with self.assertRaisesRegex(ValueError, "override"):
+            check()
         self.assertFalse(must["rule_check"]["ok"])
         self.assertEqual(len(gate["rejected"]), 1)
         self.assertEqual(must["rejected"], [])

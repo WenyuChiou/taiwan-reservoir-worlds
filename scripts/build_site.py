@@ -87,14 +87,16 @@ def context(policy, week, production):
     return dict(season=season, curve=CURVES["shihmen_2022"]["rows"], strip=strip())
 
 
-def replay(folder, production=False):
+def replay(folder, production=False, *, preview=False):
+    if preview and production:
+        raise ValueError("Production and local preview are mutually exclusive")
     folder = Path(folder)
     docs = {key: json.loads(read(folder / key)) for key in PATHS}
-    review(docs, production=production)
+    review(docs, production=production, preview=preview)
     mode = docs["index.json"]["sample"]
     if type(mode) is not bool or any(row.get("sample") is not mode for row in docs.values()):
         raise ValueError("The five replay documents must use the same provider mode")
-    if not mode and not production:
+    if not mode and not (production or preview):
         raise ValueError("Real decisions require the full production checks")
     batch = docs["people/2021-05-25.json"]
     minds = people.minds()
@@ -106,14 +108,17 @@ def replay(folder, production=False):
     for m in minds:
         if any(not s["url"].startswith("https://") for s in m["sources"]):
             raise ValueError("Only HTTPS literature links are supported")
+    if not mode:
+        from scripts.replay_checks import validate_recording
+        validate_recording(docs)
     history = context(docs["policy/drought_2020_21.json"], docs["choose/2021-05-25.json"], production)
     return {"info": docs["index.json"], "history": history, "week": docs["choose/2021-05-25.json"],
             "people": batch, "minds": minds, "game": people.GAME,
             "policy": docs["policy/drought_2020_21.json"], "reservoirs": docs["reservoirs.json"]}
 
 
-def build(folder, output, production=False):
-    data = replay(folder, production)
+def build(folder, output, production=False, *, preview=False):
+    data = replay(folder, production, preview=preview)
     terrain = {name: json.loads(read(WEB / "terrain" / f"{name}.json"))
                for name in ("taiwan", "shihmen", "coast")}
     styles = "\n".join(read(WEB / "src" / f"{name}.css") for name in CSS)
@@ -135,9 +140,12 @@ def main():
     opts = argparse.ArgumentParser(description=__doc__)
     opts.add_argument("--records", type=Path, default=ROOT / "data/ai/demo/site")
     opts.add_argument("--out", type=Path, default=WEB / "dist")
-    opts.add_argument("--production", action="store_true")
+    mode = opts.add_mutually_exclusive_group()
+    mode.add_argument("--production", action="store_true")
+    mode.add_argument("--preview", action="store_true",
+                      help="local review of recorded decisions, retaining the rule-table warning")
     cfg = opts.parse_args()
-    build(cfg.records, cfg.out, cfg.production)
+    build(cfg.records, cfg.out, cfg.production, preview=cfg.preview)
 
 
 if __name__ == "__main__":

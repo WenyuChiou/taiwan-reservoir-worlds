@@ -1,7 +1,9 @@
 """Static replay documents. Keep the private ledger and the site in different trees."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import json
+from math import isfinite
 from pathlib import Path
 import re
 from statistics import fmean
@@ -71,14 +73,19 @@ def scan_text(text, name):
         raise ValueError(f"{name}: forbidden source, remote model endpoint or private material")
 
 
-def review(files, *, production, models=None):
+def review(files, *, production, models=None, preview=False):
+    """The local review copy differs only in its *page* rule-table attestation."""
+    if production and preview:
+        raise ValueError("Production and local preview are mutually exclusive")
+    recorded = production or preview
     if set(files) != set(PATHS):
         raise ValueError("Missing or unexpected replay document")
     if models is None:
         models = json.loads((ROOT / "config/models.example.json").read_text("utf-8"))["models"]
-    allowed = {m["model"] for m in models if m.get("public_ok") is True and m.get("enabled") is True}
+    allowed = {m["model"] for m in models if m.get("public_ok") is True and m.get("enabled") is True
+               and m.get("provider") == "cloudflare_workers_ai" and m.get("tier") == "free"}
 
-    def inspect(obj, path):
+    def inspect(obj, path, *, page_root=False, demand=False):
         if isinstance(obj, list):
             for i, item in enumerate(obj):
                 inspect(item, f"{path}/{i}")
@@ -88,9 +95,16 @@ def review(files, *, production, models=None):
             at = f"{path}/{key}"
             if key in {"reasoning", "analysis", "raw_response", "raw_reasoning", "token", "account_id"}:
                 raise ValueError(f"{at}: forbidden field")
-            if production:
+            if recorded:
                 if key in ("sample", "mock", "test_only", "is_sample") and item is not False:
                     raise ValueError(f"{at}: sample record")
+                if preview and page_root and key == "rule_verified":
+                    continue  # Checked against the local curve metadata below.
+                # Demand has two numeric sectors. Its "public" value is not the
+                # boolean disclosure flag required on a reservoir entry.
+                if key == "public" and demand and set(obj) == {"public", "farm"}:
+                    if all(type(n) in (int, float) and isfinite(n) and n >= 0 for n in obj.values()):
+                        continue
                 if key in ("public", "public_ok", "verified", "rule_verified") and item is not True:
                     raise ValueError(f"{at}: missing approval")
                 if key in ("source", "provider") and item in ("mock", "fixture", "test"):
@@ -98,7 +112,10 @@ def review(files, *, production, models=None):
                 if key in ("requested", "returned", "model", "model_returned", "model_id") and isinstance(item, str):
                     if item != MODEL or item not in allowed:
                         raise ValueError(f"{at}: unknown or unapproved model")
-            inspect(item, at)
+            sector = (key in ("value", "masked") and obj.get("name") == "planned_demand_per_day"
+                      and re.fullmatch(r"(?:choose/2021-05-25|policy/drought_2020_21)\.json/arms/"
+                                       r"(?:none|reference|must|gate)/records/\d+/input/fields/\d+", path))
+            inspect(item, at, demand=bool(sector))
 
     for name, track in PATHS.items():
         page = files[name]
@@ -108,7 +125,12 @@ def review(files, *, production, models=None):
         if production and (page.get("sample") is not False or page.get("rule_verified") is not True
                            or CURVES.get("verified") is not True):
             raise ValueError(f"{name}: sample or unchecked rule table")
-        inspect(page, name)
+        if preview and (page.get("sample") is not False
+                        or type(CURVES.get("verified")) is not bool
+                        or page.get("rule_verified") is not CURVES["verified"]
+                        or page.get("rule_note") != ("" if CURVES["verified"] else "規線還沒有人工核對")):
+            raise ValueError(f"{name}: sample or inconsistent rule notice")
+        inspect(page, name, page_root=True)
         if "arms" in page:
             if set(page["arms"]) != set(ARMS):
                 raise ValueError(f"{name}: missing decision line")
@@ -118,7 +140,9 @@ def review(files, *, production, models=None):
                 for record in line["records"]:
                     if record["track"] != track or record["scenario"]["arm"] != arm:
                         raise ValueError(f"{name}: mixed records")
-                    if production:
+                    if recorded:
+                        if record.get("sample") is not False:
+                            raise ValueError(f"{name}: missing recorded provenance")
                         meta = record["model"]
                         if meta.get("requested") not in allowed or meta.get("provider") != "cloudflare_workers_ai":
                             raise ValueError(f"{name}: unapproved model")
@@ -126,7 +150,7 @@ def review(files, *, production, models=None):
                             raise ValueError(f"{name}: missing receipts")
                         for receipt in meta["receipts"]:
                             real(receipt, allowed, name)
-    if production:
+    if recorded:
         if files["index.json"].get("model") != MODEL or MODEL not in allowed:
             raise ValueError("index.json: no approved model")
         people = files["people/2021-05-25.json"]["items"]
@@ -158,9 +182,26 @@ def review(files, *, production, models=None):
 
 
 def real(row, allowed, name):
+    """Only completed, time-stamped attempts. A failure cannot supply an answer."""
+    error = f"{name}: unverified or mock receipt"
+    if not isinstance(row, dict):
+        raise ValueError(error)
+    status, cost = row.get("status"), row.get("neurons")
     if (row.get("test_only") is not False or row.get("source") != "outbox"
-            or row.get("status") == "ok" and row.get("model_returned") not in allowed):
-        raise ValueError(f"{name}: unverified or mock receipt")
+            or not re.fullmatch("[0-9a-f]{64}", str(row.get("key")))
+            or type(cost) not in (float, int) or not isfinite(cost) or cost <= 0):
+        raise ValueError(error)
+    if status in ("ok", "failed"):
+        if row.get("model_returned") != MODEL or MODEL not in allowed:
+            raise ValueError(error)
+    elif not re.fullmatch(r"http (?:0|[45][0-9]{2})", str(status)):
+        raise ValueError(error)
+    try:
+        start, end = (datetime.fromisoformat(row.get(k)) for k in ("at", "received"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(error) from exc
+    if start.utcoffset() != timedelta() or end.utcoffset() != timedelta() or end < start:
+        raise ValueError(error)
 
 
 def write_files(files, folder, *, production=False):

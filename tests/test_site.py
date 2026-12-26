@@ -113,6 +113,41 @@ class Replay(unittest.TestCase):
             with self.subTest(problem=problem), self.assertRaises(ValueError):
                 context(changed, week, False)
 
+    def test_31_38_local_review_cannot_emit_a_demo(self):
+        target = self.work / "preview"
+        with self.assertRaisesRegex(ValueError, r"index\.json"):
+            build(self.work / "site", target, preview=True)
+        self.assertFalse(target.exists())
+
+    def test_recalculate_locked_days_and_questions_without_transport(self):
+        from copy import deepcopy
+        from scripts.replay_checks import validate_numbers
+        with patch("socket.socket.connect", side_effect=AssertionError("network")):
+            self.assertEqual(validate_numbers(self.pages, self.data), self.ledger.calls("r1"))
+        original = self.pages["people/2021-05-25.json"]["items"]["you000"]
+        changed = deepcopy(self.pages)
+        item = changed["people/2021-05-25.json"]["items"]["you000"]
+        item["receipt"]["status"] = "sent"
+        with self.assertRaisesRegex(ValueError, "you000/status"):
+            validate_numbers(changed, self.data)
+        item["receipt"] = original["receipt"]
+        item["amount"] += 10
+        with self.assertRaisesRegex(ValueError, "you000/amount"):
+            validate_numbers(changed, self.data)
+        item["amount"] = original["amount"]
+        item["request"]["messages"][-1]["content"] += "?"
+        with self.assertRaisesRegex(ValueError, "you000"):
+            validate_numbers(changed, self.data)
+        changed["people/2021-05-25.json"]["items"]["you000"] = original
+        arm = changed["choose/2021-05-25.json"]["arms"]["none"]
+        arm["days"][0]["end"] += 0.3
+        with self.assertRaisesRegex(ValueError, "none/days"):
+            validate_numbers(changed, self.data)
+        arm["days"][0] = self.pages["choose/2021-05-25.json"]["arms"]["none"]["days"][0]
+        arm["records"][0]["release_per_day"] += 1
+        with self.assertRaisesRegex(ValueError, "none/2021-05-25/release"):
+            validate_numbers(changed, self.data)
+
     def test_31_38_release_cannot_emit_a_demo(self):
         target = self.work / "release"
         with self.assertRaisesRegex(ValueError, r"index\.json"):
