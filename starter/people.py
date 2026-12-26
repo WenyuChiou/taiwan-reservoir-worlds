@@ -1,5 +1,6 @@
-"""AI and people: "AI 猜你" (8 calls), "AI 猜真人" (1 call) and "換一種想法" (one call for each file in minds/).
-All of it is asked beforehand. The browser only looks the saved answer up. Explained in prompts/people_v1.md."""
+"""The 13 opening questions cover eight visitor choices, one fixed week and four minds.
+Other eligible operator weeks are handled by pipeline.llm.rounds after this batch passes.
+All questions are prepared ahead of time. See prompts/people_v1.md."""
 import itertools, json, pathlib, re
 from ask_ai import BUDGET, CallFailed, Waiting, ask
 from prompt import ROOT, demand, mask_locale

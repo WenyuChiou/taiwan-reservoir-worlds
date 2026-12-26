@@ -17,6 +17,22 @@ def prior(i):
     return {"body": body, "part": "r1", "key": api.digest(body)}
 
 
+class CalendarPlan(unittest.TestCase):
+    def test_plan_counts_only_selected_weeks_and_separates_attempts_from_neurons(self):
+        from pipeline.llm.rounds import drought
+        with patch("socket.socket.connect", side_effect=AssertionError("offline")):
+            plan = drought.plan_text()
+        self.assertIn("Operator weeks: 2 of 4 (2015-03-23, 2021-05-25)", plan)
+        self.assertIn("Skipped for insufficient evidence: 2002, 2004", plan)
+        self.assertIn("Base questions: 48.", plan)
+        self.assertIn("Maximum attempts: 60.", plan)
+        self.assertIn("Daily stop: 5000 neurons (UTC).", plan)
+        self.assertNotIn("at most 3420", plan)
+        weeks = [{"year": y, "date": f"{y}-05-25"} for y in (2002, 2004, 2015, 2021)]
+        with patch("pipeline.simulate.published.calendar_data", return_value=(None, None, {"weeks": weeks})):
+            self.assertIn("Base questions: 50.", drought.plan_text())
+
+
 class Reserved(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

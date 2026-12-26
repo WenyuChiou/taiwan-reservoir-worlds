@@ -109,11 +109,29 @@ def run_all(*given, **kw):
 
 
 def plan_text():
+    """Describe the published calendar without opening a transport or a ledger."""
     from people import minds
+    from pipeline.simulate.published import calendar_data
+
+    weeks = calendar_data()[2]["weeks"]
+    included = [w["date"] for w in weeks if w["date"]]
+    excluded = [str(w["year"]) for w in weeks if not w["date"]]
     n, k = len(WEEKS), len(minds())
-    base = 3 + 8 + 1 + k + 1 + 3 * n
-    worst, cap = base + 1 + 2 * n, BUDGET["calls_max"]["r1"]
-    return (f"AI guesses you: 8\nAI guesses the operators: 1\none morning, {k} minds: {k}\nthe same week, three ways to give the rule: 3\ndoes it remember, ten dates in one question: 1\n"
-            f"the drought: {n} decisions x 3 = {3 * n}, on " + ", ".join(d.isoformat() for d, _ in starts()) +
-            f"\ntogether {base}. gate reuses the answers of must until the first one that breaks the rule. If it breaks every one, {worst} would be needed; the cap is {cap}, then code goes on alone.\n"
-            f"tested averages, 57 and 31 neurons: about {57 * (3 * n + 4) + 31 * (9 + k)} for all, at most {57 * cap} at the cap. Daily stop {BUDGET['stop_at_neurons_per_day']}, free {BUDGET['free_neurons_per_day']}.")
+    total = 8 + len(included) + k + 3 + 1 + 3 * n
+    return "\n".join([
+        "Plan only. No requests sent. See budget for actual usage.",
+        "Visitor choices: 8",
+        f"Operator weeks: {len(included)} of {len(weeks)} ({', '.join(included)})",
+        "Skipped for insufficient evidence: " + (", ".join(excluded) or "none"),
+        f"Ways of thinking: {k}",
+        "First 13: visitor choices, the fixed 2021 week and the four minds.",
+        "At least 10 usable answers are required before any additional week.",
+        "One week under three instructions: 3",
+        "Memory check, ten dates together: 1",
+        f"Drought: {n} decisions x 3 = {3*n}, on " + ", ".join(day.isoformat() for day, _ in starts()),
+        f"Base questions: {total}. Identical requests reuse the saved answer.",
+        "The gate may need corrections or follow a different path. Failed attempts count.",
+        f"Maximum attempts: {BUDGET['calls_max']['r1']}. "
+        f"Daily stop: {BUDGET['stop_at_neurons_per_day']} neurons (UTC).",
+        "At the total limit the gate uses code. Any unfinished primary line stops."
+    ])
