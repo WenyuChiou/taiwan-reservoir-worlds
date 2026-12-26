@@ -188,3 +188,9 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
   [data-page=result] .actions{gap:15px}
   .mind-controls{padding-bottom:40px}
 }
+[data-page=slide] h1 span{display:inline-block}
+@media(max-width:640px){
+  [data-page=slide] h1{font-size:min(8vw,40px)}
+  .sealed span{max-width:96px;white-space:nowrap}
+  .sealed small{white-space:normal}
+}

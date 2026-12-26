@@ -1,0 +1,80 @@
+/* Give the landscape room above longer explanations. */
+[data-page=about] .bio{max-width:53%;padding-top:4vh}
+[data-page=about] .bio .subtitle{font-weight:500;line-height:1.73;font-size:clamp(17px,1.45vw,23px);max-width:26em}
+[data-page=about] h1,[data-page=method] h1{font-size:clamp(44px,5.1vw,88px)}
+[data-page=about] .console{justify-content:flex-start;gap:27px}
+.abilities{display:grid;grid-template-columns:repeat(3,1fr);gap:38px;padding:12px 0 45px;list-style:none}
+.abilities li{border-top:1px solid var(--border);display:flex;flex-direction:column;align-items:flex-start}
+.abilities h3{margin-top:28px;font-size:clamp(24px,2.4vw,34px);letter-spacing:.02em}
+.abilities p{flex:1;padding-bottom:12px}
+#projects{margin-bottom:38px}
+#projects h2{font-size:clamp(26px,3vw,46px)}
+#projects dl{display:grid;grid-template-columns:minmax(13em,23%) 1fr;line-height:1.75;margin:25px 0 0}
+#projects dd,#projects dt{margin:0;border-top:1px solid var(--border);padding:20px 0}
+#projects dt a{display:inline-flex;min-height:44px;align-items:center;font-weight:650}
+#projects dd{padding-top:28px}
+[data-page=method] .question{padding-top:4vh}
+[data-page=method] .land.unknown{visibility:hidden}
+.stock-audit strong{font-size:clamp(60px,6.9vw,128px);font-weight:900;letter-spacing:-.045em;line-height:1.15}
+.stock-audit p{max-width:34em;text-wrap:pretty}
+.time-lens{border-radius:28px;background:#092431c9;display:flex;align-items:center;padding:4px;border:1px solid #d6efef7a;flex:none}
+.time-lens button{padding:8px 22px;border-radius:22px}
+.time-lens button[aria-pressed=true]{background:var(--aqua);color:var(--page)}
+.time-lens button:focus-visible{outline-offset:2px}
+.chapter-btn{color:var(--aqua);display:grid;place-items:center;background:#0d323885;border:1px solid var(--border);border-radius:50%;flex:none;order:2}
+.chapter-btn svg{width:21px;height:21px}
+#nav .chapter-btn{margin-left:-12px}
+#nav nav{scroll-padding-inline:6px;mask-image:linear-gradient(to right,black calc(100% - 15px),transparent)}
+#nav nav a{scroll-margin-inline:6px}
+#nav nav a:last-child{margin-right:18px}
+#nav nav:focus-within{scroll-snap-type:none;mask-image:none}
+.chapter-menu{display:grid;grid-template-columns:repeat(2,1fr);gap:0 26px}
+.chapter-menu button{display:flex;gap:14px;align-items:center;padding:15px 6px;text-align:left;border-top:1px solid var(--border);color:var(--cream)}
+.chapter-menu small{font-size:14px;color:var(--muted);font-weight:400;line-height:1.5}
+.chapter-menu strong{display:block;line-height:1.65}
+.chapter-menu i{font-size:15px;color:var(--blue);font-style:normal}
+.chapter-menu button[aria-current=page] strong,.chapter-menu button:hover strong{color:var(--aqua)}
+@media(max-width:850px){
+  [data-page=about] .bio{max-width:72%;padding-top:8px}
+  .abilities{gap:20px}
+  .abilities .ghost{font-size:15px;padding:.64em 1.05em;gap:10px}
+  .time-lens button{padding:8px 14px}
+  .lenses{gap:15px}
+  .lenses p{max-width:26em}
+  .stock-audit strong{font-size:56px}
+  #nav .chapter-btn{margin-left:0}
+}
+@media(max-width:640px){
+  #nav .chapter-btn{position:absolute;right:0;top:42px;width:44px;height:44px;border-radius:12px}
+  #nav nav{max-width:calc(100% - 49px)}
+  .chapter-menu{display:block}
+  .chapter-menu button{width:100%}
+  .chapter-menu button:focus-visible{outline-offset:-2px}
+  .abilities{display:block}
+  .abilities li+li{margin-top:22px}
+  #projects dl{display:block}
+  #projects dt{padding:10px 0 0}
+  #projects dd{border:0;padding:0 0 16px}
+  [data-page=about] .bio{max-width:100%;padding-top:2px}
+  [data-page=about] .bio .subtitle{font-size:16px;line-height:1.68;max-width:31em}
+  [data-page=about] .console{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px}
+  [data-page=about] h1,[data-page=method] h1{font-size:clamp(32px,9vw,46px)}
+  [data-page=about] .primary{padding:.7em .96em;gap:5px}
+  [data-page=about] .text{font-size:15px}
+  [data-page=method] .question{padding-top:5px}
+  .lenses{flex-direction:column;align-items:flex-start}
+  .time-lens{width:100%}
+  .time-lens button{flex:1}
+  .stock-audit strong{font-size:51px}
+  .front .subtitle{font-size:16px;text-wrap:balance}
+}
+@media(max-width:365px){
+ [data-page=about] .console{flex-direction:column}
+ [data-page=about] .primary{width:100%}
+}
+
+#howAI h3{margin-top:1.35em;font-size:20px;color:var(--aqua)}
+[data-page=about] .shade{background:linear-gradient(90deg,#061e26e6,#061e2669 48%,transparent 77%),linear-gradient(180deg,#061e2680,transparent 54%,#061e26eb)}
+@media(max-width:640px){
+ [data-page=about] .shade{background:linear-gradient(180deg,#061e26cc 5%,#061e26aa 36%,#061e2608 55%,#061e26 88%)}
+}

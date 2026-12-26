@@ -114,3 +114,13 @@
   [data-page=four] .date-stamp small{font-size:13px;margin-left:0}
   .quarter b span{display:none}
 }
+.reservoir-pair{display:flex;gap:30px}
+.reservoir-pair>div{flex:1;white-space:nowrap}
+.reservoir-pair>div:first-child{color:var(--blue)}
+.reservoir-pair b,.reservoir-pair small{display:block;color:inherit;margin:0}
+.reservoir-pair+small{display:block;font-size:14px;margin:3px 0 0}
+@media(max-width:640px){
+  .reservoir-pair{gap:14px;width:100%}
+  .reservoir-pair b{font-size:29px}
+  .reservoir-pair+small{font-size:13px}
+}

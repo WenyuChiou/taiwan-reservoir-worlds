@@ -200,3 +200,55 @@ def tape_scope(page):
         assert f"{term}的「有把關」" in summary, summary
         count = sum(len(r["rejected"]) for r in gate["records"])
         assert (f"共退回 {count} 次" if count else "沒有任何答案被退回") in summary, summary
+
+
+def actual_origins(page):
+    """Exercise an audited hydrology test build, with AI explicitly marked sample."""
+    page.locator('#stage[data-page="home"]').wait_for()
+    data = json.loads(page.locator('#replay').text_content())
+    assert data["info"]["sample"] is True and data['week']["comparison"]
+    assert '8.4%' in page.locator('.front .subtitle').inner_text()
+    page.locator('[data-act="start-game"]').first.click()
+    assert "8.4%" in page.locator('.question .subtitle').inner_text()
+    page.locator('[data-act=skip]').click()
+    assert '8.4%' in page.locator('h1').inner_text()
+    page.locator('nav a[href="#drought"]').click()
+    page.locator("#levelNow").wait_for()
+    page.locator('[data-act="seek"][data-date="2021-05-25"]').first.click()
+    assert "9.4%" in page.locator("#levelNow").inner_text()
+    page.locator('#below details summary').first.click()
+    body = page.locator("#todayReport").inner_text()
+    assert '19,774.1' in body and '19,690.2' in body, body
+    assert '用示範設定' not in page.locator('#below').inner_text()
+    page.locator('nav a[href="#method"]').click()
+    page.locator('#known').wait_for()
+    morning = page.locator('#known').inner_text()
+    assert '8.4%' in morning and '重建' in morning and '樣本起點' not in morning, morning
+    page.locator('[data-lens=later]').click()
+    later = page.locator('#known').inner_text()
+    assert '9.1%' in later and '9.4%' in later and '日末' in later, later
+    assert '樣本' in page.locator('.mode').inner_text()
+
+
+def reading_sections(page):
+    """Toggle the actual data source, inspect recall and navigate with the keyboard."""
+    page.locator('#stage[data-page="method"]').wait_for()
+    navigation_layout(page)
+    assert '缺年度' not in page.locator('#below').inner_text()
+    page.locator('[data-lens="later"]').press("Enter")
+    assert "9.1%" in page.locator("#known").inner_text()
+    assert "重建" in page.locator("#known").inner_text()
+    page.locator('[data-lens="now"]').press("Space")
+    assert page.locator('[data-lens="now"]').get_attribute("aria-pressed") == "true"
+    page.locator('[data-act="inspect-method"]').click()
+    assert page.locator('#howAI table tbody tr').count() == 8
+    page.locator('#below summary', has_text='早就').first.click()
+    assert page.locator('#below details', has_text='早就').locator('tbody tr').count() == 10
+    page.locator('[data-act=chapters]').click()
+    page.locator('dialog [data-act="go-about"]').press("Enter")
+    page.locator('#stage[data-page="about"]').wait_for()
+    assert page.locator('#projects a').count() == 3
+    assert 'Wenyu (Eric) Chiou' in page.locator('.bio').inner_text()
+    assert '沒有任何水利單位參與或背書' in page.locator('#below').inner_text()
+    page.locator('.abilities button').first.press("Enter")
+    page.locator('nav a[aria-current=page][href="#rules"]').wait_for()

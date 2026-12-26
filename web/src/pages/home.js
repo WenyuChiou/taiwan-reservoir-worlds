@@ -44,9 +44,9 @@ function home(){
   app.flightSeen=true
   app.opened=true
   mount('home',`<div class="question front">
-    <p class="eyebrow">石門水庫 <span>2021 年大旱</span> ${badge()}</p>
+    <p class="eyebrow">石門水庫 <span>2021 年大旱</span> ${waterBadge('蓄水重建')}</p>
     <h1>AI 猜得到人會<br>怎麼決定嗎？</h1>
-    <p class="subtitle">水庫剩一成的那個早上，<br>真實世界的人類和 AI，各會決定放多少水？</p>
+    <p class="subtitle">水庫只剩 ${gameLevel()} 的早上，<br>真實世界的人類和 AI，各會決定放多少水？</p>
    </div>
    ${waterKey()}
    <div class="console home-controls">
@@ -98,7 +98,7 @@ function homeCamera(aspect){
   return {...viewFor('minds',aspect),t:[-.68,.43,-.04],yaw:narrow?-1.16:-.91,
     pitch:narrow?.65:.55,d:narrow?7.7:6.61,ox:narrow?.04:.37,oy:narrow?-.16:-.04}
 }
-actions['restart-flight']=()=>{app.opened=false;home()}
+actions['restart-flight']=()=>{app.opened=false;navigate('world')}
 actions.quick=()=>{resetGame(true);navigate('choose')}
 actions['start-game']=()=>{resetGame();navigate('choose')}
 actions.island=()=>navigate('island')
@@ -137,7 +137,8 @@ function pillars(ctx,w,h,t,state,projection){
       const basis=week.comparison?week.comparison.days[6]?.storage:weekLine(week.reference)[6].end
       const height=clamp(h*(w<660?.085:.126),42,109)*progress
       const refColor=week.comparison?ink.human:ink.rule
-      drawTubes(ctx,-6,0,height,basis/week.capacity,refColor)
+      const basisCapacity=week.comparison?historicalCapacity('2021-05-31'):week.capacity
+      if(Number.isFinite(basis)&&basisCapacity>0)drawTubes(ctx,-6,0,height,basis/basisCapacity,refColor)
       if(daily)drawTubes(ctx,6,0,height,daily.end/daily.capacity,ink.ai)
       ctx.fillStyle='#fff9df'
       ctx.font='bold 17px "Noto Sans TC",sans-serif';ctx.shadowColor='#061e26';ctx.shadowBlur=4

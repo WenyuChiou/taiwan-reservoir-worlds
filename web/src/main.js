@@ -1,6 +1,18 @@
 const pages={world:['開場',home],choose:['AI 猜你',choose],minds:['換一種想法',minds],
   log:['判斷紀錄',decisionLog],drought:['大旱逐日看',drought],rules:['四個 AI',four],
-  history:['真人水帶',river],island:['看台灣',island]}
+  history:['真人水帶',river],island:['看台灣',island],method:['方法與限制',method],about:['關於這個作品',about]}
+function chapters(){
+  const explain={world:'飛近石門水庫',choose:'答三題，再打開猜測',minds:'同一座山谷，四種想法',
+    log:'看看哪一步會退回',rules:'只有規則不同，水位差多少',drought:'走過大旱的 308 天',
+    history:'拖到當天看放水與決定',island:'找到石門和其他水庫',
+    about:'讓 AI 做決定，也讓人管得住',method:'從一筆水量往回查'}
+  const links=Object.entries(pages).map(([key,[title]],i)=>
+    `<button data-act="go-${key}" ${app.route===key?'aria-current="page"':''}>
+      <i>${String(i+1).padStart(2,'0')}</i>
+      <span><strong>${title}</strong><small>${esc(explain[key])}</small></span></button>`)
+  detail('所有章節',`<div class="chapter-menu">${links.join('')}</div>`)
+}
+actions.chapters=chapters
 function route() {
   const key=location.hash.slice(1)
   return Object.hasOwn(pages,key)?key:'world'
@@ -28,14 +40,19 @@ function mount(name,html,extra=''){
   root.classList.remove('compared','no-level')
   $('nav').innerHTML=`<button type="button" class="brand" data-act="go-world">${logo}台灣水庫平行世界</button>
     <nav aria-label="主要頁面">${Object.entries(pages).map(([key,[title]])=>`<a href="#${key}" ${key===app.route?'aria-current="page"':''}>${title}</a>`).join('')}</nav>
-    <span class="mode">${sample?'樣本體驗 · 無即時 AI':'已封存 · 離線重播'}</span>`
-  const nav=$('nav').querySelector('nav'),current=nav.querySelector('[aria-current]')
+    <button class="chapter-btn" data-act="chapters" aria-haspopup="dialog" aria-label="所有章節"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H22M2 12H22M2 19H16" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <span class="mode">${sample?'樣本體驗 · 無即時 AI':week.rule_verified?'已封存 · 離線重播':'重播 · 規線待核對'}</span>`
+  const nav=$('nav').querySelector('nav')
+  const current=nav.querySelector('[aria-current]')
   if(current&&nav.scrollWidth>nav.clientWidth){
-    // Use the scroller's own origin at every width. Keep the current link intact.
+    // Reserve enough room after the last section to align a full leading label.
     const origin=nav.getBoundingClientRect().left
     const end=current.getBoundingClientRect().right-origin
-    const start=[...nav.children].find(a=>a.getBoundingClientRect().left-origin>=end-nav.clientWidth+3)
-    if(start)nav.scrollLeft=Math.max(0,start.getBoundingClientRect().left-origin-2)
+    const start=[...nav.children].find(a=>a.getBoundingClientRect().left-origin>=end-nav.clientWidth+19)
+    const left=start?Math.max(0,start.getBoundingClientRect().left-origin-2):0
+    const tail=Math.max(0,left+nav.clientWidth-nav.scrollWidth)
+    nav.lastElementChild.style.marginRight=(18+tail)+'px'
+    nav.scrollLeft=left
   }
   $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">平面示意圖 · 湖形與燈火為示意</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
   $('below').innerHTML=extra

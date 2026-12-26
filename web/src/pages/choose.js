@@ -35,7 +35,7 @@ function askOne(i){
   mount('quiz',`<div class="question">
     <p class="eyebrow">${i===0?'先答三題，讓 AI 猜你':'AI 猜你'}<span>${i+1} / 3</span></p>
     <h1>${esc(item.ask_zh)}</h1>
-    <p class="subtitle">石門水庫只剩一成 ${badge()}。等一下，換你放水。</p></div>
+    <p class="subtitle">石門水庫只剩 ${gameLevel()} ${waterBadge('（重建）')}。等一下，換你放水。</p></div>
     <div class="console quiz-controls">
       <span class="steps" aria-hidden="true">${progress}</span>
       <div role="group" aria-label="選一個答案" class="answers">${item.answers_zh.map((label,k)=>
@@ -60,11 +60,11 @@ actions.again=()=>{resetGame();choose()}
 function slider(){
   const g=app.play, stored=guess()
   const lock=g.skip?'':stored?.answer?
-    `<div class="sealed">${crystal()}<span>${sample?'樣本猜測已封存':'AI 已經猜好了'}<small>${sample?'八組示範答案，先封住你的那組':'八種回答都事先問過 AI，先封住你的那組'}</small></span></div>`:
+    `<div class="sealed">${crystal()}<span>${sample?'樣本已封存':'AI 已經猜好了'}<small>${sample?'八組示範答案，先封住你的那組':'八種回答都事先問過 AI，先封住你的那組'}</small></span></div>`:
     '<p>這組回答沒有有效的猜測。你還是可以放水。</p>'
   mount('slide',`<div class="question">
-    <p class="eyebrow">石門水庫 <span>2021.05.25</span> ${badge()}</p>
-    <h1>水庫剩一成。<wbr>你每天要放多少水？</h1></div>
+    <p class="eyebrow">石門水庫 <span>2021.05.25</span> ${waterBadge('蓄水重建')}</p>
+    <h1>水庫剩 ${gameLevel()}。<wbr><span>你每天要放多少水？</span></h1></div>
     ${lock}
     <div class="console">
       <div class="release-control">
@@ -120,7 +120,7 @@ function openingDrop() {
   const showPeople=old&&Number.isFinite(old.release)
   const left=lineWorld(weekLine(g.amount,true),'you')
   const right=valid?lineWorld(weekLine(q.amount,true),'ai'):null
-  const human=showPeople?spoken('當年的水庫人員',old.release,'human','推估'):'<span class="gap">真人放水量缺年度核對，先留白。</span>'
+  const human=showPeople?spoken('當年的水庫人員',old.release,'human','推估'):'<span class="gap">示範版省略真人對照。</span>'
   const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('AI 猜真人',peopleGuess.amount,'ai',badge()):''
   mount('reveal',`<div class="question"><p class="eyebrow">5 月 25 日 · 每天放水量 <span>萬 m³</span></p>
     <h1 id="revealTitle">這是你的決定。</h1></div>
@@ -184,7 +184,7 @@ function outcome(){
     <p class="eyebrow">${valid?'AI 猜你':'換你決定'} <span>萬 m³／天</span> ${badge()}</p>
     <h1>${title}</h1>${reason}</div>
     <div class="console summary">
-      <div>${bars(amountRows())}${week.comparison?'':'<small>真人放水量待核對</small>'}</div>
+      <div>${bars(amountRows())}${week.comparison?'':'<small>示範版省略真人對照</small>'}</div>
       <div class="stack">${pill('看這七天發生什麼 '+arrow,'film',true)}
       <div class="actions"><button class="text" data-act="go-minds">換一種想法 →</button>
         <button class="text" data-act="card">做成一張圖</button><button class="text" data-act="again">再選一次</button></div></div>
