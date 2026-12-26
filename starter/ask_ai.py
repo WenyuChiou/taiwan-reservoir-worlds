@@ -291,6 +291,8 @@ def claim(key, ledger):
 def matches(value, spec):
     """The exact JSON Schema subset used by the three request types."""
     kind = spec["type"]
+    if isinstance(kind, list):
+        return any(matches(value, {**spec, "type": t}) for t in kind)
     if kind == "object":
         return (isinstance(value, dict) and value.keys() == set(spec["required"])
                 and all(matches(v, spec["properties"][k]) for k, v in value.items()))

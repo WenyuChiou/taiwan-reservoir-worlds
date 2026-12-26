@@ -31,7 +31,7 @@ The names of the three plans on the page (放少一點, 照計畫, 自己挑的)
 
 ## Repair message (format only, every arm, at most once)
 
-"Your last answer was {{problem}}. Return the full JSON object again." It never mentions the rule.
+"The response format was invalid. Return only the complete requested JSON object." No malformed text is sent back.
 
 A release that would empty the reservoir early is not a failure: the simulation lets out what there is and marks the days.
 
@@ -42,7 +42,7 @@ A release that would empty the reservoir early is not a failure: the simulation 
 ## Masked version
 
 Used for the week the visitor decides, the drought and the forecast test. Our code changes the input before the question is built:
-- No reservoir, river or place name, no year and no date. The month stays, because the rule depends on the season.
+- No reservoir, river or place name, no year and no date. The shared language instruction is reduced to Traditional Chinese when assembling these questions. The month stays, because the rule depends on the season.
 - Every volume, including capacity, demand, the rule and the forecast, is multiplied by one hidden factor from 0.6 to 1.6, but never from 0.9 to 1.1. Rain in mm stays.
 - One factor for the whole project, stored in the record and shown on the page after the run, so that the same question stays the same question.
 

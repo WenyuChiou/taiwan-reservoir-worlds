@@ -1,0 +1,21 @@
+{
+  "monthly_cap_usd": 0,
+  "stop_when_cap_reached": true,
+  "models": [
+    {
+      "slot": "example",
+      "model": "mock-v1",
+      "provider": "mock",
+      "enabled": true,
+      "public_ok": false
+    },
+    {
+      "slot": "cloudflare_1",
+      "model": "@cf/openai/gpt-oss-120b",
+      "provider": "cloudflare_workers_ai",
+      "tier": "free",
+      "enabled": true,
+      "public_ok": true
+    }
+  ]
+}

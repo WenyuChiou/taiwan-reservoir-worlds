@@ -1,9 +1,14 @@
-"""The drought run of release 1: when the AI is asked, and how code fills the days between. The water balance here is a stand-in for the real core; it shows the order and the count.
+"""The drought run of release 1: when the AI is asked, and how code fills the days between.
 44 weeks from 2020-09-01 to 2021-07-05. The AI decides 10 times: every six weeks in the first half year, every four weeks after that, every two weeks when it gets serious, then once for the recovery.
 
 A run that ends with Stop is simply started again: the saved answers are read back for free and the line goes on where it was."""
 import datetime as dt
-from ask_ai import BUDGET, CallFailed, OverBudget, Waiting, ask
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline.balance import step
+from ask_ai import BUDGET, CallFailed, OverBudget, Waiting, ask, digest
 from prompt import body, demand, limit, messages, read_answer, rejection
 WEEKS = [6] * 4 + [4] * 3 + [2] * 2 + [4]
 START = dt.date(2020, 9, 1)
@@ -17,25 +22,39 @@ def starts():
         d += dt.timedelta(days=7 * w)
 
 
-def decide(state, arm, rule, part, ledger, **kw):
+def exceeds(release, ceiling):
+    """Local numeric precondition, compared with WAGF RuleCondition (MIT)."""
+    return ceiling is not None and release > ceiling * 1.02
+
+
+def decide(state, arm, rule, part, ledger, *, audit=None, before=None, **kw):
     """One decision: the release, who decided, every answer that was sent back, and the last one that code had to overrule."""
     msgs, top = messages(state, arm, rule), limit(state, rule)
     out = {"limit": top, "sent_back": [], "overruled": None, "answer": None, "broke_rule": None}
+    def request(contents):
+        question = body(contents, BUDGET)
+        if before:
+            before(question)
+        if audit is not None:
+            audit.append({"key": digest(question), "body": question})
+        return ask(question, part, ledger, **kw)[0]
+
     try:
         for turn in range(1 + BUDGET["gate_rejections_per_decision"]):
-            content, _ = ask(body(msgs, BUDGET), part, ledger, **kw)
+            content = request(msgs)
             a, release, problem = read_answer(content, state)
             if a is None:                                          # one repair for a broken format
                 fix = [{"role": "user", "content": "The response format was invalid. Return only the complete requested JSON object."}]
-                content, _ = ask(body(msgs + fix, BUDGET), part, ledger, **kw)
+                content = request(msgs + fix)
                 a, release, problem = read_answer(content, state)
             if problem:
                 return {**out, "release": None, "by": "failed", "why": problem, "answer": a}
-            broke = top is not None and release > top * 1.02
+            broke = exceeds(release, top)
             if arm != "gate" or not broke:
                 return {**out, "release": release, "by": "model", "answer": a, "broke_rule": broke}
             if turn < BUDGET["gate_rejections_per_decision"]:
-                out["sent_back"].append({"answer": a, "release": release})
+                out["sent_back"].append({"answer": a, "release": release, "reason": rejection(release, state, rule),
+                                         "key": audit[-1]["key"] if audit is not None else None})
                 msgs = msgs + [{"role": "assistant", "content": content}, {"role": "user", "content": rejection(release, state, rule)}]
         return {**out, "release": top, "by": "code_after_rejection", "overruled": {"answer": a, "release": release}, "broke_rule": True}
     except CallFailed as e:
@@ -68,9 +87,9 @@ def run(arm, storage, history, inflow, rain, rule_on, need, capacity, ledger, pa
                 plan = min(plan, d["limit"])
         short = 0
         for _ in range(days):
-            can = storage + inflow[day]
-            short += plan > can
-            storage = min(capacity, can - min(plan, can))
+            result = step(storage, inflow[day], plan, 0, capacity)
+            short += result.unserved > 0
+            storage = result.end
             day += 1
         out.append({"start": start.isoformat(), "days": days, "storage_now": state["storage_now"], "storage_end": round(storage), **d, "release": plan, "days_without_enough_water": short})
     return out

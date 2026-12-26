@@ -2,7 +2,7 @@
 All of it is asked beforehand. The browser only looks the saved answer up. Explained in prompts/people_v1.md."""
 import itertools, json, pathlib, re
 from ask_ai import BUDGET, CallFailed, Waiting, ask
-from prompt import ROOT, demand
+from prompt import ROOT, demand, mask_locale
 N, S = {"type": "number"}, {"type": "string"}
 MIND = {"release_per_day": N, "thought_zh": S, "weighs_most_zh": S}
 GUESS = {"guess_per_day": N, "because_zh": S}
@@ -48,7 +48,7 @@ def text(name, **k):
     t = (ROOT / f"prompts/{name}.txt").read_text(encoding="utf-8").strip()
     for a, b in k.items():
         t = t.replace("{" + a + "}", str(b))
-    return t
+    return mask_locale(t)
 
 
 def request(system, user, fields):
@@ -75,7 +75,9 @@ def run(state, slider_max, ledger, part="r1", **kw):
         try:
             a = json.loads(ask(body, part, ledger, **kw)[0])
             n = a["guess_per_day" if "guess_per_day" in a else "release_per_day"]
-            ok = 0 <= n <= state["capacity"] and (not key.startswith("you") or n <= slider_max)
+            ok = (type(n) in (int, float) and 0 <= n <= state["capacity"]
+                  and (not key.startswith("you") or n <= slider_max)
+                  and all(not isinstance(v, str) or v.strip() for v in a.values()))
         except Waiting as e:
             waiting = e
             continue

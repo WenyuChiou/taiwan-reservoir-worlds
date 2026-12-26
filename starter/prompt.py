@@ -1,5 +1,6 @@
 """Builds the question for one decision. Explained in prompts/decision_v2.md. Standard library only."""
 import json, pathlib
+from ask_ai import matches
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SYSTEM = (ROOT / "prompts/system_v2.txt").read_text(encoding="utf-8").strip()
 RULE = {"reference": ("Operating levels of this reservoir, for your information:", "You may use this as a reference. You are free to depart from it."),
@@ -16,7 +17,7 @@ def limit(state, rule):
     """Most that may be released per day under the rule. None = no upper limit."""
     s, d = state["storage_now"], state["planned_demand_per_day"]
     share = .5 if s < rule["severe"] else .75 if s < rule["lower"] else None
-    return None if share is None else round(d["public"] + d["farm"] * share)
+    return None if share is None else round(d["public"] + d["farm"] * share, 6)
 
 
 def user_text(state, arm, rule=None, forecast=None):
@@ -40,8 +41,13 @@ def user_text(state, arm, rule=None, forecast=None):
     return out
 
 
+def mask_locale(text):
+    """Remove the geographical clue in the shared language instruction."""
+    return text.replace("Traditional Chinese as used in Taiwan", "Traditional Chinese")
+
+
 def messages(state, arm, rule=None, forecast=None):
-    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user_text(state, arm, rule, forecast)}]
+    return [{"role": "system", "content": mask_locale(SYSTEM)}, {"role": "user", "content": user_text(state, arm, rule, forecast)}]
 
 
 def rejection(release, state, rule):
@@ -66,11 +72,13 @@ def read_answer(content, state):
     A release that empties the reservoir early is allowed: the simulation lets out what there is and marks the days."""
     try:
         a = json.loads(content)
+        schema = json.loads((ROOT / "schemas/decision_output.schema.json").read_text("utf-8"))
+        if not matches(a, schema):
+            return None, None, "invalid response format"
         r = {"less": a["less"]["release_per_day"], "full": demand(state), "own": a["own"]["release_per_day"]}
         release = float(r[a["chosen"]])
     except (ValueError, KeyError, TypeError) as e:
         return None, None, f"not the JSON object that was asked for ({type(e).__name__})"
     if not 0 <= release <= state["capacity"]:
         return a, release, "a release below zero or above the capacity"
-    a["inputs_used"] = list(dict.fromkeys(a.get("inputs_used", [])))[:3]
     return a, release, None
