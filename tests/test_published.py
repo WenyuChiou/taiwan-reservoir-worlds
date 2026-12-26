@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import date
 import json
 from pathlib import Path
-from statistics import fmean
+from pipeline.simulate.history import read_days
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -26,31 +26,70 @@ class Publication(unittest.TestCase):
 
     def test_24_30_publication_boundaries_and_no_current_year_correction(self):
         asof, results, _ = calendar_data()
-        self.assertEqual(asof.prior(date(2020, 5, 1)), [2016, 2017])
-        self.assertEqual(asof.prior(date(2020, 5, 2)), [2016, 2017, 2019])
-        self.assertEqual(asof.sources(date(2021, 4, 30)), (2019, 2019))
-        self.assertEqual(asof.sources(date(2021, 5, 1)), (2020, 2019))
-        self.assertEqual(asof.prior(date(2021, 6, 4)), [2016, 2017, 2019])
-        self.assertEqual(asof.prior(date(2021, 6, 5)), [2016, 2017, 2019, 2020])
-        self.assertNotIn(2018, asof.adjustments)
+        self.assertAlmostEqual(self.inputs.openings[START], 9413.52)
+        self.assertEqual(self.inputs.openings[WEEK], 1803)
+        self.assertAlmostEqual(self.inputs.plan[WEEK].total, (44476.9 + 39298.9 + 1016.3) / 365)
+        self.assertEqual(self.inputs.cap(START), 19740.4)
+        self.assertEqual(self.inputs.cap(date(2021, 5, 10)), 19740.4)
+        self.assertEqual(self.inputs.cap(date(2021, 5, 11)), 20000)
+        self.assertEqual(self.inputs.cap(WEEK), 20300)
+        self.assertEqual(self.inputs.cap(END), 20300)
+        self.assertEqual(sum(r["storage"] is None for r in self.inputs.operators.values()), 20)
+        for day, a in self.inputs.sources_by_day.items():
+            self.assertLess(a["plan"], day.year)
+            self.assertEqual(a["adjustment"], [])
+            self.assertEqual(self.inputs.corrections[day], 0)
+            self.assertTrue(all(date.fromisoformat(r) + 5 * ONE < day for r in a["reports"]))
+            self.assertIsNotNone(self.inputs.operators[day]["release"])
+        self.assertNotEqual(self.inputs.operators[WEEK - ONE]["storage"], asof.origin(WEEK))
         with self.assertRaises(MissingSource):
             asof.origin(date(2021, 4, 30))
-        self.assertAlmostEqual(self.inputs.openings[START], 9222.997047184172)
-        self.assertAlmostEqual(self.inputs.openings[WEEK], 1647.019245452504)
-        self.assertAlmostEqual(self.inputs.plan[WEEK].total, (21758 + 37153.3 + 935.5) / 365)
-        self.assertEqual(self.inputs.cap(WEEK), 19690.2)
-        self.assertEqual(self.inputs.cap(END), 19774.1)
-        for day, a in self.inputs.sources_by_day.items():
-            self.assertLess(asof.issues[a["plan"]].operations, day)
-            self.assertLess(asof.issues[a["capacity"]].capacity, day)
-            self.assertTrue(all(y < day.year and results[y].report["ok"] for y in a["adjustment"]))
-            self.assertAlmostEqual(self.inputs.corrections[day],
-                                   fmean(results[y].report["adjustment"] for y in a["adjustment"]))
         before = asof.origin(START)
-        asof.accounts[2020] = replace(asof.accounts[2020], end=1234)
-        asof.adjustments[2020] = 1234567
+        for y in (2016, 2017, 2019, 2020, 2021):
+            asof.yearbook[y] = replace(asof.yearbook[y], end=1234)
+            asof.rows[y].update(farm="12345")
         self.assertEqual(asof.origin(START), before)
-        self.assertAlmostEqual(asof.origin(WEEK), self.inputs.openings[WEEK] + 1234 - 13049.1)
+        self.assertEqual(asof.origin(WEEK), 1803)
+        self.assertEqual(asof.plan(WEEK), self.inputs.plan[WEEK])
+        self.assertNotIn(2018, [r.report["year"] for r in results.values() if r.report["full"]])
+
+    def test_24_time_cutoffs_and_no_partial_day_double_count(self):
+        from pipeline.simulate.published import issued_stock, cutoff, precision_supported
+        from pipeline.simulate.checkpoints import read
+        from datetime import timedelta
+        points = read()
+        last = issued_stock(WEEK, points)
+        self.assertEqual(last.observed.hour, 17)
+        first = issued_stock(WEEK, [p for p in points if p != last])
+        self.assertEqual(first.volume, 1722)
+        same_day = replace(last, day=WEEK, clock=last.clock.replace(hour=9),
+                           publication=cutoff(WEEK) - timedelta(minutes=1))
+        late = replace(last, publication=cutoff(WEEK))
+        self.assertEqual(issued_stock(WEEK, [first, late, same_day]), first)
+        for invalid in ([same_day, late], [last, last]):
+            with self.assertRaises(MissingSource):
+                issued_stock(WEEK, invalid)
+        may = [p for p in points if p.kind == "weekly" and date(2021, 5, 5) <= p.day < WEEK]
+        bounds = precision_supported(may)
+        self.assertEqual((bounds["pool"], bounds["precision"]), (20300, 100))
+        for edge in (bounds["lower"], bounds["upper"]):
+            self.assertEqual(round(100 * 1803 / edge, 1), 8.9)
+        with self.assertRaises(MissingSource):
+            precision_supported(may + [replace(may[0], volume=may[0].volume * 2)])
+        with self.assertRaises(MissingSource):
+            precision_supported([])
+        asof, _, _ = calendar_data()
+        with patch("pipeline.simulate.published.read_days", side_effect=AssertionError):
+            self.assertEqual(asof.origin(WEEK), 1803)
+        with patch("pipeline.simulate.published.read_days", wraps=read_days) as spy:
+            self.assertAlmostEqual(asof.origin(START), 9413.52)
+            spy.assert_called_once_with(date(2020, 8, 27), date(2020, 8, 31))
+        asof.config["lead_in"]["published_tw"] = "2020-09-01T10:15+08:00"
+        with self.assertRaises(MissingSource):
+            asof.origin(START)
+        asof.config["demand"]["edition"] = "2025-04-29"
+        with self.assertRaises(MissingSource):
+            asof.plan(START)
 
     def test_20_40_old_week_receives_only_past_observations(self):
         day = date(2004, 2, 2)
@@ -102,8 +141,8 @@ class Publication(unittest.TestCase):
                        choices=[dict(finish_reason="stop", message=dict(content="{}"))]), ledger)
             for _ in range(2):
                 rows = previous_operator_guesses(self.inputs, ledger)
-                self.assertEqual(rows[1]["status"], "failed")
-                self.assertIsNone(rows[1]["amount"])
+                self.assertEqual(rows[2]["status"], "failed")
+                self.assertIsNone(rows[2]["amount"])
                 self.assertEqual(ledger.calls("r1"), 14)
                 self.assertFalse(ledger.open())
             execute(self.inputs, ledger, folder, verbose=False)
@@ -118,7 +157,7 @@ class Publication(unittest.TestCase):
                 ledger.write(dict(id=str(i), key=f"{i:064x}", part="r1", at=api.now().isoformat(),
                                   status="failed", neurons=1))
             self.assertEqual([r["status"] for r in previous_operator_guesses(self.inputs, ledger)],
-                             ["unavailable", "budget", "unavailable"])
+                             ["unavailable", "unavailable", "budget"])
             self.assertEqual(ledger.open(), [])
 
     def test_13_first_then_one_then_core_in_restarted_offline_run(self):
@@ -147,8 +186,8 @@ class Publication(unittest.TestCase):
             self.assertLessEqual(ledger.calls("r1"), 60)
             self.assertLessEqual(ledger.neurons_today(), 5000)
             previous = result["people/2021-05-25.json"]["earlier_weeks"]
-            self.assertEqual([v["status"] for v in previous], ["unavailable", "ok", "unavailable"])
-            self.assertTrue(previous[1]["receipt"]["test_only"])
+            self.assertEqual([v["status"] for v in previous], ["unavailable", "unavailable", "ok"])
+            self.assertTrue(previous[2]["receipt"]["test_only"])
             self.assertTrue(all(page["sample"] for page in result.values()))
             comp = result["choose/2021-05-25.json"]["comparison"]
             self.assertAlmostEqual(comp["release"], 170.45714285714286)

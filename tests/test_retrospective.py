@@ -116,10 +116,10 @@ class Annual(unittest.TestCase):
         self.assertEqual(result.report["failures"], ["stock_bounds"])
         self.assertFalse(result.history)
 
-    def test_22_replay_every_year_and_pin_selections(self):
-        from pipeline.simulate.calendar_audit import verified
-        results, sources, selected = verified()
-        self.assertEqual(len(sources), 28)
+    def test_old_annual_diagnostics_are_reproducible(self):
+        from pipeline.simulate.calendar_audit import LAST
+        from pipeline.simulate.retrospective import audit
+        results = {r.report["year"]: r for r in audit(LAST)}
         self.assertEqual(sum(r.report["days"] for r in results.values()), 9490)
         self.assertEqual([k for k, r in results.items() if r.report["ok"]],
                          [2003, 2004, 2007, 2008, 2016, 2017, 2019, 2020,
@@ -137,8 +137,23 @@ class Annual(unittest.TestCase):
         self.assertEqual(results[2015].report["failures"], ["annual_outflow"])
         self.assertEqual(results[2026].report["missing_flow_dates"],
                          ["2026-05-20", "2026-06-25", "2026-07-11"])
+
+    def test_22_replay_every_year_and_pin_selections(self):
+        from dataclasses import replace
+        from pipeline.simulate.calendar_audit import verified, choose
+        results, sources, selected = verified()
+        self.assertEqual(len(sources), 29)
+        self.assertEqual(sum(r.report["days"] for r in results.values()), 9490)
         self.assertEqual([r["date"] for r in selected["weeks"]],
-                         [None, "2004-02-02", None, "2021-05-25"])
+                         [None, None, "2015-03-23", "2021-05-25"])
+        self.assertEqual([y for y, r in results.items() if r.report["ok"]],
+                         [2015, 2016, 2017, 2019, 2020, 2021, 2022, 2023, 2024, 2025])
+        r = results[2015]
+        no_first = replace(r, history=tuple(x for x in r.history if x.observation.day != date(2015, 2, 2)))
+        self.assertEqual(choose(no_first)["reason"], ["missing_monday"])
+        for year, entry in results.items():
+            if entry.history and entry.report["spans"][-1]["anchor"] != "opening":
+                self.assertEqual(entry.history[-1].closing, accounts()[year].end)
 
     def test_annual_sources_and_selection_anchors(self):
         root = Path(__file__).resolve().parents[1]

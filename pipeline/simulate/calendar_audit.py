@@ -7,7 +7,9 @@ import csv
 import json
 from pathlib import Path
 
-from pipeline.simulate.retrospective import audit, select_week, WINDOWS
+from pipeline.simulate import checkpoints
+from pipeline.simulate.retrospective import DAY, select_week, WINDOWS
+from pipeline.simulate.segments import audit
 from pipeline.simulate.rules import ROOT, MissingSource
 
 LAST = date(2026, 12, 25)
@@ -45,6 +47,10 @@ def input_hashes():
             len(x["sources"]) != (6 if key.startswith("data/history/") else 50)
             for key, x in inputs.items()):
         raise MissingSource("Daily or annual data omitted")
+    refs = checkpoints.read()
+    inputs["data/annual/checkpoints.csv"] = dict(
+        sha256=sha256(checkpoints.PATH.read_bytes()).hexdigest(),
+        sources=sorted({p.digest for p in refs}))
     return inputs
 
 
@@ -53,15 +59,33 @@ def digest(obj):
     return sha256(wire.encode("utf-8")).hexdigest()
 
 
+def choose(result):
+    """Selection cannot silently drop an unsupported Monday from the comparison."""
+    year = result.report["year"]
+    lo, hi = WINDOWS[year]
+    if not result.report["ok"]:
+        return select_week(result)
+    day = date(year, lo, 1)
+    present = {item.observation.day for item in result.history}
+    while day < date(year, hi + 1, 1):
+        if day.weekday() == 0 and day not in present:
+            return dict(year=year, date=None, reason=["missing_monday"])
+        day += DAY
+    return select_week(result)
+
+
 def inspect():
     inputs = input_hashes()
     results = {r.report["year"]: r for r in audit(LAST)}
-    picks = [select_week(results[y]) for y in WINDOWS]
-    fixed = results[FIXED.year].report
-    picks.append(dict(year=FIXED.year, date=str(FIXED) if fixed["ok"] else None,
-                      fixed=True, reason=fixed["failures"]))
+    picks = [choose(results[y]) for y in WINDOWS]
+    fixed = results[FIXED.year]
+    observed = {r.observation.day for r in fixed.history}
+    eligible = all(FIXED + j * DAY in observed for j in range(7))
+    picks.append(dict(year=FIXED.year, date=str(FIXED) if eligible else None, fixed=True,
+                      reason=[] if eligible else (fixed.report["failures"] or ["missing_fixed_week"])))
     # Eligibility only. No inference about the availability of a decision-time input.
-    selected = dict(version="shimen-weeks-v1", through=str(LAST), input_hash=digest(inputs),
+    selected = dict(version="shimen-weeks-v2", through=str(LAST), input_hash=digest(inputs),
+                    support_hash=digest([r.report for r in results.values()]),
                     policy="lowest-opening-earliest-monday", weeks=picks)
     return results, inputs, selected
 

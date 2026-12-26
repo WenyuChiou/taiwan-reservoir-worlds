@@ -16,7 +16,8 @@ def main():
     results, inputs, selected = inspect() if cfg.candidate else verified()
     reports = [row.report for row in results.values()]
     for row in reports:
-        print(row["year"], row["days"], "eligible" if row["ok"] else ",".join(row["failures"]))
+        print(row["year"], row["days"], row["supported_days"],
+              ("full" if row["full"] else "partial") if row["ok"] else ",".join(row["failures"]))
     print(json.dumps(selected["weeks"], ensure_ascii=False))
     if cfg.output:
         cfg.output.mkdir(parents=True, exist_ok=False)

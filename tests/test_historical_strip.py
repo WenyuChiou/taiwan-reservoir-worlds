@@ -17,26 +17,31 @@ class HistoricalStrip(unittest.TestCase):
         return self.series["rows"][(date.fromisoformat(day) - FIRST).days]
 
     def test_no_clipping_to_effective_capacity(self):
-        row = self.at("2008-10-08")
-        self.assertAlmostEqual(row[3], 21106.67213)
-        self.assertEqual(row[4], 20908)
+        row = self.at("2021-09-13")
+        self.assertAlmostEqual(row[3], 20327.4)
+        self.assertEqual(row[4], 20266)
         over = [r[3]/r[4] for r in self.series["rows"] if r[3] is not None and r[3] > r[4]]
-        self.assertEqual(len(over), 508)
+        self.assertEqual(len(over), 254)
         self.assertLessEqual(max(over), 1.05)
 
     def test_gaps_crossings_and_coverage(self):
         rows = self.series["rows"]
         self.assertEqual(len(rows), 9490)
-        self.assertEqual(sum(row[3] is not None for row in rows), 4384)
+        self.assertEqual(sum(row[3] is not None for row in rows), 3467)
         self.assertEqual(sum(row[1] is None for row in rows), 3)
         self.assertEqual(sum(row[0] is None for row in rows), 6)
         self.assertTrue(all((r[3] is None) == (r[4] is None) for r in rows))
         self.assertEqual(self.at("2021-05-30")[:2], [95, 360.4])
         self.assertTrue(self.at("2025-12-31")[3])
         self.assertIsNone(self.at("2026-01-01")[3])
-        for day in ("2002-05-13", "2015-04-08", "2024-10-31"):
+        for day in ("2002-05-13", "2003-01-10", "2004-02-02", "2015-01-01", "2021-04-30", "2022-02-01"):
             self.assertIsNone(self.at(day)[3])
             self.assertTrue(all(x is not None for x in self.at(day)[:3]))
+
+        self.assertEqual(len(self.series["coverage"]["2021"]), 2)
+        self.assertEqual(self.series["coverage"]["2020"][0]["count"], 1)
+        for day in ("2015-04-08", "2021-05-05", "2024-10-31"):
+            self.assertIsNotNone(self.at(day)[3])
 
     def test_announcement_effective_date_pause_and_peak_units(self):
         events = {e["date"]: e for e in self.series["events"]}
@@ -68,4 +73,4 @@ class HistoricalStrip(unittest.TestCase):
 
     def test_weeks_never_move_to_make_room_for_an_answer(self):
         selected = {r["year"]: r["date"] for r in self.series["picks"]}
-        self.assertEqual(selected, {2002: None, 2004: "2004-02-02", 2015: None, 2021: "2021-05-25"})
+        self.assertEqual(selected, {2002: None, 2004: None, 2015: "2015-03-23", 2021: "2021-05-25"})

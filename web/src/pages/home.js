@@ -44,9 +44,9 @@ function home(){
   app.flightSeen=true
   app.opened=true
   mount('home',`<div class="question front">
-    <p class="eyebrow">石門水庫 <span>2021 年大旱</span> ${waterBadge('蓄水重建')}</p>
+    <p class="eyebrow">石門水庫 <span>2021 年大旱</span> ${waterBadge('前日 17 時')}</p>
     <h1>AI 猜得到人會<br>怎麼決定嗎？</h1>
-    <p class="subtitle">水庫只剩 ${gameLevel()} 的早上，<br>真實世界的人類和 AI，各會決定放多少水？</p>
+    <p class="subtitle">早上接班，水庫只剩 ${gameLevel()}。<br>先別說你會放多少水。讓 AI 猜。</p>
    </div>
    ${waterKey()}
    <div class="console home-controls">

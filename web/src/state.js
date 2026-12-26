@@ -80,8 +80,8 @@ function historicalCapacity(date){
   return data.history.strip.rows[dayNumber(date)]?.[4]??null
 }
 function sameWeekFacts() {
-  return `<p>5 月 25 日清晨，遊戲從 ${fmt(week.start)} 萬 m³ ${waterBadge('（重建）')} 開始，容量 ${fmt(week.capacity)} 萬 m³ ${waterBadge()}，還有 ${gameLevel()}。每天的計畫用水 ${fmt(week.demand)} 萬 m³ ${waterBadge('（推估）')}。滑桿只做七天零入流預演。播放時才放入當週每天的進水。</p>
-    ${week.comparison?`<p>遊戲只採當時已公告的容量和歷年修正。真人水帶用事後公布的全年資料重建，5 月 24 日結束時還有 ${fmt(data.history.strip.rows[dayNumber('2021-05-24')][3])} 萬 m³（重建），按 ${fmt(historicalCapacity('2021-05-24'))} 萬 m³ 計算蓄水率。兩者的起點不同。</p>`:''}
+  return `<p>5 月 25 日上午，遊戲從 ${fmt(week.start)} 萬 m³ ${waterBadge('（前日 17 時）')} 開始，容量約 ${fmt(week.capacity)} 萬 m³ ${waterBadge()}，還有 ${gameLevel()}。每天的計畫用水 ${fmt(week.demand)} 萬 m³ ${waterBadge('（推估）')}。滑桿只做七天零入流預演。播放時才放入當週每天的進水。</p>
+    ${week.comparison?`<p>這是${link('前一天下午五點記下的水量','https://news.ebc.net.tw/news/living/262394')}。到午夜還有七小時，沒有整段的進出水紀錄，就不往前推算。真人水帶從後來的年末數字倒算，5 月 24 日結束時還有 ${fmt(data.history.strip.rows[dayNumber('2021-05-24')][3])} 萬 m³（重建），按 ${fmt(historicalCapacity('2021-05-24'))} 萬 m³ 計算蓄水率。同一天的兩個數字，讀取時間與算法都不同。</p>`:''}
     <p>1 萬 m³ 是一千萬公升。以每人每天 282 公升換算，約是 3.5 萬人用一天的水。${link('水利署的統計說明','https://www.wra.gov.tw/News_Content.aspx?n=2868&s=6999')}</p>`
 }
 function fallbackNote(){

@@ -65,22 +65,26 @@ def strip():
     reports, _, selection = verified()
     # The day is an integer offset, not local midnight on the visitor's computer.
     rows = []
-    errors = {}
+    errors, supported, details = {}, {}, {}
     for year, result in reports.items():
         if not result.report["ok"]:
             errors[str(year)] = result.report["failures"]
             if result.history:
                 raise ValueError("Failed year has a water level")
+        else:
+            details[str(year)] = [dict(first=f["first"], last=f["last"], count=len(f["checks"]))
+                                  for f in result.report["spans"] if not f["failures"]]
+            supported.update({r.observation.day: r for r in result.history})
     for obs in read_days(FIRST, LAST):
         day = obs.day
         row = [obs.rain_mm, obs.inflow, obs.candidate_release, None, None]
-        if str(day.year) not in errors:
-            replay = reports[day.year].history[(day - date(day.year, 1, 1)).days]
+        replay = supported.get(day)
+        if replay is not None:
             # A reference capacity is not a physical cut-off. Preserve the annual audit bound.
             if replay.observation != obs or not 0 <= 20 * replay.closing <= 21 * replay.capacity:
                 raise ValueError(f"Reconstruction mismatch on {day}")
             row[3:] = [round(float(replay.closing), 5), float(replay.capacity)]
         rows.append(row)
     return dict(first=FIRST.isoformat(), last=LAST.isoformat(), events=events(),
-                rows=rows, errors=errors,
+                rows=rows, errors=errors, coverage=details,
                 picks=[dict(year=p["year"], date=p["date"]) for p in selection["weeks"]])

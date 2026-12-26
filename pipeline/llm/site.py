@@ -30,7 +30,7 @@ def files_for(inputs, result):
                     rule_note=RULE_NOTE, rule_verified=CURVES["verified"],
                     rebuilt=["storage"] if inputs.operators is not None else [],
                     sources=["石門水庫營運統計", "2022 年版石門水庫運用要點",
-                             "水利署營運與容量資料，用後來的修正版。" if inputs.operators is not None else "起點、計畫和容量為示例。",
+                             "水利署日表與事後分段重建。遊戲採前日 17 時的公布量，容量由週報推估，計畫依 2014 用水試算。" if inputs.operators is not None else "起點、計畫和容量為示例。",
                              "AI 回答來自離線樣本。" if inputs.sample else "重播已保存的決定。"],
                     **kwargs)
 

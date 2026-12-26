@@ -165,7 +165,7 @@ function logDetails(r) {
   const {days}=periodSteps(r)
   const dry=days.filter(d=>d.unserved>0)
   const intro=`<p>${sample?'樣本紀錄。沒有向 AI 送出問題。':''}下列量以萬 m³ 計，每天的放水是萬 m³／天。水量按同一比例遮住，月份保留，地名和年份省去。理由的數字保留它在題目看到的版本，表格並列原單位。</p>
-    <p>三個選項的期末試算用前七天日進水中位數，假設每天都一樣，修正量為零。鎖定後再按當年逐日入流、可用的歷史修正及各日容量結算。${esc(r.rule_note)}。</p>
+    <p>三個選項的期末試算用前七天日進水中位數，假設每天都一樣，修正量為零。鎖定後再按當年逐日入流、各日容量與下表的修正量結算。${esc(r.rule_note)}。</p>
     ${decisionStatus(r)?'<p>'+decisionStatus(r)+'</p>':''}
     ${dry.length?'<p>放不夠的日子　'+dry.map(d=>dated(d.date)).join('、')+'</p>':''}`
   return intro+stageNames.map((title,k)=>`<section class="log-section"><h3>${k+1}　${title}</h3>${logBody(r,k,true)}</section>`).join('')+

@@ -4,8 +4,8 @@ const journey=[
   ['method','水庫的三條線','拖過十二個月，看同一桶水何時跌到線下。','每月底的三條線取自 2022 年版規定，日與日之間用直線連接。放水還要考量農業、生活與產業等需求。'],
   ['drought','九月的早晨','回到決定那一刻，找出還不能看的資料。','逐日進水和雨量到前一天為止。題目省去地名與年份、換過水量單位。下方可以對回原數。'],
   ['log','寫下決定','看放水量如何通過檢查，鎖定以後才開閘。','這段重播來自同一筆已存的紀錄。三個選項都先試算，超過限制的決定可能被退回。寫下來的是說明。'],
-  ['drought','第一週揭曉','把兩座山谷往前推七天，比較水面。','這是第一個決定的頭七天。真人有預報、調度命令和其他水源。蓄水起點和修正也不同。這個差距不能分出好壞。'],
-  ['history','把時間拉長','拖動水帶，找出四次缺水時的決定。','點記號就能看日期與來源。只要有一天算出的蓄水不合理，那一年的蓄水都留白，進出水仍可查看。'],
+  ['drought','第一週揭曉','把兩座山谷往前推七天，比較水面。','這是第一個決定的頭七天。真人有預報、調度命令和其他水源。蓄水起點與水量算法也不同。這個差距不能分出好壞。'],
+  ['history','把時間拉長','拖動水帶，找出四次缺水時的決定。','點記號就能看日期與來源。任一天的蓄水核對不過，該段就留白。進出水仍可查看。'],
   ['drought','湖底露出來','回到大旱那一週，看看真人每天放了多少水。','每一天都以當天結束時為準。真人總出水量是營運紀錄的推估，包含了發電和防洪，不能當成全部送到家戶的自來水。'],
   ['rules','同一場雨','拖動日期，看看只改規則，水位會分開多遠。','四組各有十個決定日。最後兩組先看到相同的題目，只有「有把關」會用程式退回違規的答案。'],
   ['choose','輪到你了','試放一點水，再讓 AI 猜猜你。','這裡先試七天沒有進水。你可以帶著這個數字回答三題，到最後一刻再改。封存的猜測沒有看到你的滑桿。']
@@ -120,7 +120,7 @@ function guideWeather(r){
   const rain=val('rain_mm_last_4_weeks'),water=val('inflow_per_day_last_4_weeks')
   if(!Number.isFinite(stock)||!(cap>0)||!Array.isArray(water)||!Array.isArray(rain))return missingStory()
   mount('before',`<div class="question">
-      <p class="eyebrow">石門 <span>2020.09.01 清晨</span> ${waterBadge('重建')}</p>
+      <p class="eyebrow">石門 <span>2020.09.01 上午</span> ${waterBadge('推估')}</p>
       <h1>還有 ${percent(stock/cap)}。<br>接著會下雨嗎？</h1>
     </div>
     <div class="console guide-past">
@@ -153,7 +153,7 @@ function guideWeek(historic){
   })
   const headers=['日期','降雨（mm）','真人放水（推估）','日末蓄水（重建）','有效容量']
   if(!historic)headers.push('有把關 · 日末蓄水')
-  const intro=historic?'真人放水量含發電與防洪，不能當供水量。':'九月初的第一筆決定管 42 天。這裡只揭曉頭七天，兩邊使用不同的起點與水量修正。'
+  const intro=historic?'真人放水量含發電與防洪，不能當供水量。':'九月初的第一筆決定管 42 天。這裡只揭曉頭七天，兩邊使用不同的起點與水量算法。'
   mount('guideWeek',`<div class="question">
      <p class="eyebrow">石門 <span>${historic?'大旱那一週':'大旱的第一週'}</span> <time id="guideDate"></time></p>
      <h1 id="guideTop"></h1>
@@ -198,7 +198,7 @@ function guideWeek(historic){
 }
 function guideTry(){
   mount('trial',`<div class="question">
-     <p class="eyebrow">石門 <span>2021.05.25 清晨</span> ${waterBadge('重建')}</p>
+     <p class="eyebrow">石門 <span>2021.05.25 上午</span> ${waterBadge('前日 17 時')}</p>
      <h1>還有 ${gameLevel()}。<br>你的決定呢？</h1></div>
     <div class="console guide-trial">
       <div class="release-control">

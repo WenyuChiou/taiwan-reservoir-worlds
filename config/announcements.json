@@ -1,6 +1,6 @@
 {
   "title": "經濟部水利署統計動態",
-  "version": "營運數字用後來的修正版。依原年度刊物已確認的公告日隔天起算。2020 容量採修正版的公告日。",
+  "version": "年表首次公布日與可用版次分開。後來的修正版只供回顧。出題用下列可追溯的歷史材料，時區為臺灣。",
   "source": "https://www.wra.gov.tw/News.aspx?n=2881&sms=9052",
   "retrieved": "2026-12-26",
   "editions": [
@@ -39,5 +39,35 @@
       "operations_page": 14,
       "capacity_page": 13
     }
-  ]
+  ],
+  "demand": {
+    "year": 2014,
+    "announcement": "2015-06-04",
+    "page": 24,
+    "source": "https://www.wra.gov.tw/News.aspx?PageSize=10&n=2881&page=24&sms=9052",
+    "source_sha256": "a1562294381520ac928c842fb1cb3b279a419ca8685682f491a6579c07d6ba36",
+    "edition": "2017-07-28",
+    "workbook_sha256": "31c35615a295e24fc7c17ea0cf21f40a19fb51137e497be62f96e351e44d6d20"
+  },
+  "pool": {
+    "year": 2018,
+    "edition": "2020-04-29",
+    "workbook_sha256": "c67cd3b855ddf9a0eb9b4cdf3c4f4bbae85fee96d16842cb1c728c336b5e4aaf"
+  },
+  "lead_in": {
+    "source": "https://news.housefun.com.tw/news/article/372204269080.html",
+    "credit": "聯合報鄭國樑／好房網 2020-08-26，取內文有效蓄水量，百分比另有出入，未採用",
+    "published_tw": "2020-08-26T17:15+08:00",
+    "observed_tw": "2020-08-26T12:00+08:00",
+    "storage": 9380.42,
+    "unused_percent": 47.46,
+    "precision": "中午，僅表示半天界線",
+    "checked": "2026-12-26"
+  },
+  "pool_checks": [
+    "2021-05-05",
+    "2021-05-12",
+    "2021-05-19"
+  ],
+  "cutoff": "10:15"
 }

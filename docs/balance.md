@@ -6,9 +6,9 @@
 
 ## 資料和解讀
 
-[石門逐日資料](history.md) 有實測入流，但沒有完整年度的期初、期末蓄水、有效容量和計畫用水量。運轉表三欄的和仍需獨立核對。未核對完，不把這些數字顯示成實際操作。逐日蓄水若有足夠資料，會用官方進出水重建。沒有當年年底錨點就標示未公布。無法核對的誤差留空。
+[石門逐日資料](history.md) 提供進水、運轉和雨量。放水以排洪排砂、發電和庫區直接供水三項合計，包含非供水用途。[核對年帳和獨立水情](stock.md)後，只在已確認換算基準的時段重建蓄水。缺口不插值，日表仍可查。
 
-事後重建可把當年年底差額平均分給全年。超過容量 5%、重播不能閉合或發生截斷的年份不列入校正。做決定只能用已公布、當日以前且早於本年的可靠年份平均。四週回顧截止於決定前一天。
+事後重建只有在兩端可比時才平均分攤差額。2021 與 2022 年切換容量的日期無法確定，相關日子保留空白。模擬只用當天可得的資料，額外日修正量設為零。[四週回顧](decisions.md)截止於決定前一天。
 
 [水利署修正沿革](https://www.wra.gov.tw/wralaw/Law_Content.aspx?n=9302&s=11169&sms=9191) 記載 2018 年修正附表。較早的水位資料缺少可靠的水位庫容換算，不用現行表回填歷史。比較情境固定採 2022 年石門規線。每個月底之間依實際日數線性內插。低於下限時農業供水上限調為 75%，低於嚴重下限時調為 50%，公共用水含工業用水，不另固定打折。高於上限時，規線對照組把多出的量分七天放完。這是本作的比較方式，沒有模擬逐時防洪或下游設備。
 
@@ -16,4 +16,4 @@
 
 ## Reproduce
 
-Run `python scripts/baselines.py` for two 308-day examples using the observed inflows and clearly marked illustrative initial storage, capacities, demand and adjustment. Each baseline selects a seven-day action, then advances daily. These are scenarios, not reconstructed operating records. The balance engine is independent of the reservoir assumptions. Missing operator errors are represented by null. Run `python -m unittest tests.test_water` for closure, chronology, coupled flows, curve anchors and date boundaries.
+Run `python scripts/baselines.py` for two 308-day scenarios and the available operator record. Each baseline selects a seven-day action, then advances daily. The model uses dated observed inflow, a historical demand proxy, estimated starting storage and no fitted adjustment. Pass `--example` for fully illustrative settings. Run `python -m unittest tests.test_water tests.test_published` for closure, chronology, coupled flows, curve anchors and date boundaries.

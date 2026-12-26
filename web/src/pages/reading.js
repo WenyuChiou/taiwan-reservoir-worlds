@@ -37,7 +37,7 @@ function probeTable(){
     const row=data.history.strip.rows[dayNumber(date)]
     const reply=known.get(date)
     const answer=key=>sample?'樣本 · 未問':reply?readable(reply[key]):'無回答'
-    return [dated(date),answer('storage'),fmt(row[3],3),answer('release'),fmt(row[2],3)]
+    return [dated(date),answer('storage'),Number.isFinite(row[3])?fmt(row[3],3):'無法重建',answer('release'),fmt(row[2],3)]
   })
   return `<p>${message} 這是唯一明說水庫與年月日的一題，沒有給答案。即使一個數字都答不出來，仍可能讀過相關資料。${link('為什麼遮掉地名仍可能被認出','https://arxiv.org/html/2504.14765v2')}</p>
     <p>數量以萬 m³ 計。比對的是日末重建量和營運日表的總出水推估。兩者都有誤差，無法判定模型當初讀過哪一份資料。</p>`+
@@ -65,8 +65,11 @@ function waterNotes(){
   const backed=strip.rows.filter(r=>Number.isFinite(r[3])).length
   return `<p>讀取 ${dateSource()} 的逐日進水、運轉水量及雨量。從 ${dated(strip.first)} 到 ${dated(strip.last)} 共 ${fmt(days,0)} 天。只有 ${fmt(backed,0)} 天能重建蓄水，其餘 ${fmt(days-backed,0)} 天留白。用後來更新過的資料，無法復原每份當日初報。</p>
     <p>真人放水採排洪排砂、發電和庫區直接供水的合計（推估）。它包含發電及洪水調節，不能當成全數供給家庭或農田。真人還知道天氣預報、調度命令和其他水源。只比較差多少。</p>
-    <p>用水利署的 ${link('營運概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396')} 和 ${link('水庫概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7395')} 核對進出水、期初和期末。年進水、出水各允許 0.5% 誤差，年底差額不超過有效容量 5%。把差額分攤到每一天。只要中途低於零或超過當期有效容量 105%，就不顯示那年的蓄水。可接受範圍內超過 100% 的原數保留。</p>
-    <p>遊戲和大旱試算用當時可知的修正，不使用當年尚未公布的年底差額。每日先把進水和修正加進來，再放出可用的水，超過容量的水算溢流。修正會受蒸發、水面雨量和量測差異影響。計畫需求以可取得的年用水量換算日均值（推估）。燈火與河寬都只作示意，無法推算誰家停水。</p>
+    <p>用水利署的 ${link('營運概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396')} 和 ${link('水庫概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7395')} 核對進水與發電放水，兩項年差各不得超過 0.5%。年末落差不超過容量 5%，只在兩端可比時均分。每一段都要再和當時的水情核對。換表日期不清楚就中斷。超過滿庫照樣顯示，若超過 105% 或低於零，就不畫該段。</p>
+    ${week.comparison?`<p>2020 年 9 月 1 日大旱試算從 9,413.52 萬 m³ 開始。${link('8 月 26 日中午','https://news.housefun.com.tw/news/article/372204269080.html')} 的 9,380.42 萬 m³，加上後面五個完整日的淨進水。缺半天沒補。報導的百分比和年表容量換算差約 0.06 個百分點，沒有採用。</p>
+    <p>單週從 2021 年 5 月 25 日開始試算。前日 17 時的讀值在 25 日上午 7 時 44 分刊出，早於 5 月 25 日上午 10 時 15 分的出題截止時間。5 月三份週報顯示滿庫約 20,300 萬 m³，後來才取得的 20,266 只用來重建。週報上網時間未列，刊期過五個完整日才採用。${link('分段、精度與查核點','https://github.com/WenyuChiou/taiwan-reservoir-worlds/blob/main/docs/stock.md')}</p>
+    <p>用 2014 年分項用水除以模擬當年的天數，當作每天的計畫。這是試算假設，與水庫人員當時手上的計畫有別。後來修訂的年表無法證明當時已知多少，模擬不加每日修正量。</p>`:'<p>這份樣本使用示範起點、容量、修正量與計畫。</p>'}
+    <p>逐日試算先加進水和修正，再放出可用的水，超過容量的水算溢流。燈火與河寬只作示意，無法推算誰家停水。</p>
     <p>這是逐日示範。沒有推算每小時洩洪、泥砂、下游水位或閘門能力。</p>`
 }
 function ruleNotes(){
@@ -79,7 +82,7 @@ function method(){
   const end=data.history.strip.rows[dayNumber('2021-05-25')]
   const close=Number.isFinite(end[3])&&end[4]>0?percent(end[3]/end[4]):'沒有資料'
   mount('method',`<div class="question">
-    <p class="eyebrow">方法與限制 <span>2021.05.25 清晨</span></p>
+    <p class="eyebrow">方法與限制 <span>2021.05.25 上午</span></p>
     <h1>同一天，為什麼<br>有兩個蓄水量？</h1>
    </div>
    <div class="console lenses">
@@ -100,10 +103,10 @@ function method(){
     const level=later?s[3]:week.start
     const cap=later?s[4]:week.capacity
     const available=Number.isFinite(level)&&cap>0
-    const origin=later?'全年結束後，用年表核回每天的紀錄。':
-      week.comparison?'用當時已公布的資料重建起點。':'遊戲用樣本起點演練。'
+    const origin=later?'由年末逐日倒算至 5 月 24 日午夜。':
+      week.comparison?'直接用前日 17 時水量，容量只估到百萬立方公尺。':'遊戲用樣本起點演練。'
     const amount=available?percent(level/cap):'沒有資料'
-    const label=later?'重建':waterBadge('重建')
+    const label=later?'重建':waterBadge('前日 17 時')
     $('known').innerHTML=`<div><strong>${amount}</strong> ${label}</div>
       <p>${available?'剩 '+fmt(level)+' 萬 m³，容量 '+fmt(cap)+' 萬 m³。':''}${origin}</p>
       <p>到了 5 月 25 日日末，重建值為 ${close}。</p>`

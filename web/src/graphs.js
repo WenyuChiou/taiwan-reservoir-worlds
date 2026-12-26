@@ -141,5 +141,5 @@ function historicalCharts(){
   html+=chart('release','每天實際能放的水','萬 m³',dates,value('applied','release'),opts)
   html+=chart('shortage','比計畫少供多少','萬 m³',dates,value('shortage'),opts)
   if(base.some(r=>r.spill>0))html+=chart('overflow','滿出來的水','萬 m³',dates,value('spill'),opts)
-  return html+`<p>沒有可核對的水位庫容表，不用公尺換算蓄水量。${human?'真人採官網可再利用的三項出流，蓄水量由期末差額校正。':'這份遊戲示範省略了真人對照。'}歷史圖只放觀測與程式對照，四條 AI 情境另外看。</p>`
+  return html+`<p>沒有可核對的水位庫容表，不用公尺換算蓄水量。${human?'真人採官網可再利用的三項出流，蓄水分段重建。4 月 15 日到 5 月 4 日缺換表時間，藍線在這裡斷開。':'這份遊戲示範省略了真人對照。'}歷史圖只放觀測與程式對照，四條 AI 情境另外看。</p>`
 }

@@ -60,6 +60,7 @@ class Landscape {
     this.bindControl()
   }
   useFlat(){
+    if(!this.cv.isConnected)return
     this.scene=null
     const replacement=this.cv.cloneNode(false)
     this.cv.replaceWith(replacement); this.cv=replacement
@@ -88,7 +89,7 @@ class Landscape {
   suspend(){cancelAnimationFrame(this.frame);this.frame=0;this.previous=0;this.frames=0;this.lastSample=0}
   resume(){this.suspend();this.wake()}
   wake(){
-    if(!document.hidden&&this.visible&&!this.frame) this.frame=requestAnimationFrame(this.tick)
+    if(this.cv.isConnected&&!document.hidden&&this.visible&&!this.frame) this.frame=requestAnimationFrame(this.tick)
   }
   set(opts){
     this.opts=opts
@@ -112,7 +113,7 @@ class Landscape {
   }
   tick(now){
     this.frame=0
-    if(document.hidden||!this.visible)return
+    if(!this.cv.isConnected||document.hidden||!this.visible)return
     const dt=this.previous?Math.max(0,(now-this.previous)/1000):0
     this.previous=now
     this.time+=Math.min(.45,dt)

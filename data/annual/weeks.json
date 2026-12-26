@@ -1,31 +1,32 @@
 {
-  "version": "shimen-weeks-v1",
+  "version": "shimen-weeks-v2",
   "through": "2026-12-25",
-  "input_hash": "19ac736163d24deb4e52c7a14c6763d5fa65fb222bbe6b1678e6cbaaf086f94d",
+  "input_hash": "d2b2a2483b895ac7440c7c98dc17c1d2acf2afd5a9bc4770ad03e3caed5dea19",
+  "support_hash": "be08164a10e6278490a186f75d290fdc70acf6a963e9c97f221d80ce039297ab",
   "policy": "lowest-opening-earliest-monday",
   "weeks": [
     {
       "year": 2002,
       "date": null,
       "reason": [
-        "stock_bounds"
+        "uncertain_early_curve"
       ]
     },
     {
       "year": 2004,
-      "date": "2004-02-02",
-      "candidates": 26,
-      "opening_exact": "826669/305",
-      "window": [
-        1,
-        6
+      "date": null,
+      "reason": [
+        "uncertain_early_curve"
       ]
     },
     {
       "year": 2015,
-      "date": null,
-      "reason": [
-        "annual_outflow"
+      "date": "2015-03-23",
+      "candidates": 22,
+      "opening_exact": "19799/5",
+      "window": [
+        2,
+        6
       ]
     },
     {

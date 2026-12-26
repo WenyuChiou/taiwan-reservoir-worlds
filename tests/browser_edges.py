@@ -3,6 +3,7 @@
 Browser-only tests are driven by an existing Playwright page on a standard runner.
 The ordinary Python test suite has no browser dependency.
 """
+from datetime import date as iso_date
 import json
 import re
 
@@ -72,9 +73,17 @@ def river_edges(page):
     date = page.locator("#historyDate")
     stocks = page.locator("#stock")
     # No fake lake or dry reservoir for a missing year.
-    page.locator('[data-act="river-go"][data-date="2015-04-08"]').click()
-    assert "蓄水留白" in stocks.inner_text()
+    date.fill("2004-02-02")
+    assert "蓄水留白" in stocks.inner_text() and "同一把尺" in stocks.inner_text()
     assert not page.locator("#view").is_visible()
+    assert page.locator('.human-weeks [data-date="2015-03-23"]').count() == 1
+    assert page.locator('.human-weeks [data-date="2004-02-02"]').count() == 0
+    date.fill("2021-04-15")
+    assert "這段對不上" in stocks.inner_text() and "蓄水留白" in stocks.inner_text()
+    date.fill("2021-04-14")
+    assert "僅核一點" in stocks.inner_text()
+    page.locator('[data-act="river-go"][data-date="2015-04-08"]').click()
+    assert "蓄水率" in stocks.inner_text() and page.locator("#view").is_visible()
     assert "5 月 5 日暫停" in page.locator("#riverEvent").inner_text()
     page.locator('[data-act="open-events"]').click()
     assert page.locator("dialog .event-row").count() == 16
@@ -95,8 +104,8 @@ def river_edges(page):
     date.fill("2024-11-01")
     event = page.locator("#riverEvent").inner_text()
     assert "康芮" in event and "2,579 m³/s" in event
-    date.fill("2008-10-08")
-    assert "101%" in stocks.inner_text()
+    date.fill("2021-09-13")
+    assert "100.3%" in stocks.inner_text()
     bar.press("End")
     assert date.input_value() == "2026-12-25"
     page.locator('button[data-k="week"]').click()
@@ -112,7 +121,9 @@ def missing_week_page(document):
     match = re.search(r'id="replay">(.+?)</script>', document)
     data = json.loads(match[1])
     assert data["info"]["sample"] is True
-    data["history"]["strip"]["rows"][1128][2] = None
+    strip = data["history"]["strip"]
+    pos = (iso_date(2015, 3, 23) - iso_date.fromisoformat(strip["first"])).days
+    strip["rows"][pos][2] = None
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     text = document[:match.start(1)] + payload + document[match.end(1):]
     assert text.count('type="module"') == 1
@@ -207,26 +218,32 @@ def actual_origins(page):
     page.locator('#stage[data-page="home"]').wait_for()
     data = json.loads(page.locator('#replay').text_content())
     assert data["info"]["sample"] is True and data['week']["comparison"]
-    assert '8.4%' in page.locator('.front .subtitle').inner_text()
+    assert '8.9%' in page.locator('.front .subtitle').inner_text()
     page.locator('[data-act="start-game"]').first.click()
-    assert "8.4%" in page.locator('.question .subtitle').inner_text()
+    assert "8.9%" in page.locator('.question .subtitle').inner_text()
     page.locator('[data-act=skip]').click()
-    assert '8.4%' in page.locator('h1').inner_text()
+    assert '8.9%' in page.locator('h1').inner_text()
     page.locator('nav a[href="#drought"]').click()
     page.locator("#levelNow").wait_for()
     page.locator('[data-act="seek"][data-date="2021-05-25"]').first.click()
-    assert "9.4%" in page.locator("#levelNow").inner_text()
+    assert "10.2%" in page.locator("#levelNow").inner_text()
     page.locator('#below details summary').first.click()
     body = page.locator("#todayReport").inner_text()
-    assert '19,774.1' in body and '19,690.2' in body, body
+    assert '20,266' in body and '20,300' in body, body
     assert '用示範設定' not in page.locator('#below').inner_text()
+    index = (iso_date(2021, 4, 15) - iso_date(2020, 9, 1)).days
+    page.locator('#calendar').fill(str(index))
+    assert "真人蓄水留白" in page.locator('#levelNow').inner_text()
+    assert "真人這天放 164 萬" in page.locator("#todayReport").inner_text()
+    path = page.locator('[data-trace="storage"] path[stroke-width]').first.get_attribute("d")
+    assert path.count("M") == 2, "Do not bridge the gap"
     page.locator('nav a[href="#method"]').click()
     page.locator('#known').wait_for()
     morning = page.locator('#known').inner_text()
-    assert '8.4%' in morning and '重建' in morning and '樣本起點' not in morning, morning
+    assert '8.9%' in morning and '前日 17 時' in morning and '樣本起點' not in morning, morning
     page.locator('[data-lens=later]').click()
     later = page.locator('#known').inner_text()
-    assert '9.1%' in later and '9.4%' in later and '日末' in later, later
+    assert '9.9%' in later and '10.2%' in later and '日末' in later, later
     assert '樣本' in page.locator('.mode').inner_text()
 
 
@@ -235,7 +252,7 @@ def audited_ruler(page):
     page.locator('[data-act="decide"]').click()
     ruler = page.locator('.rulers small').first
     ruler.wait_for()
-    assert "8.4%" in ruler.inner_text() and '重建' in ruler.inner_text(), ruler.inner_text()
+    assert "8.9%" in ruler.inner_text() and '前日 17 時' in ruler.inner_text(), ruler.inner_text()
 
 
 def reading_sections(page):
@@ -244,7 +261,7 @@ def reading_sections(page):
     navigation_layout(page)
     assert '缺年度' not in page.locator('#below').inner_text()
     page.locator('[data-lens="later"]').press("Enter")
-    assert "9.1%" in page.locator("#known").inner_text()
+    assert "9.9%" in page.locator("#known").inner_text()
     assert "重建" in page.locator("#known").inner_text()
     page.locator('[data-lens="now"]').press("Space")
     assert page.locator('[data-lens="now"]').get_attribute("aria-pressed") == "true"
@@ -390,6 +407,8 @@ def damage_page(document, which):
         return document.replace('id="terrain">', 'id="terrain">!', 1)
     if which == "missing-day":
         data['week']['inflows'].pop()
+    elif which == "missing-coverage":
+        del data['history']['strip']['coverage']
     elif which == "mixed":
         data['people']['sample'] = False
     elif which == "failed":
@@ -421,6 +440,15 @@ def damage_page(document, which):
         raise ValueError(which)
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     return document[:match.start(1)] + payload + document[match.end(1):]
+
+
+def incomplete_strip(page):
+    """An unreadable history must fail closed and stop all animation callbacks."""
+    page.locator('[role=alert].fault').wait_for()
+    assert not page.locator("#stage").count()
+    page.emulate_media(reduced_motion="no-preference")
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
 
 
 def offline_failure(page):

@@ -148,24 +148,18 @@ def measured_inputs(scale=1.37):
     demand, capacity, corrections, sources = {}, {}, {}, {}
     for day in observations:
         demand[day], capacity[day], corrections[day] = asof.values(day)
-        py, cy = asof.sources(day)
-        sources[day] = dict(plan=py, capacity=cy, adjustment=asof.prior(day))
-    for year, start in ((2020, START), (2021, date(2021, 1, 1))):
-        py, cy = asof.sources(start)
-        check_availability(year, {
-            "capacity_available_on": str(asof.issues[cy].capacity),
-            "plan_available_on": str(asof.issues[py].operations),
-            "start_available_on": str(asof.issues[year - 1].operations),
-        })
-    # A separate lookup for retrospective comparison. A snapshot may take only
-    # releases through yesterday, and only when asked to guess human decisions.
+        sources[day] = asof.sources(day)
+    # Observed releases survive a change to the storage curve. A missing
+    # retrospective stock is a gap in the chart, never a zero in a snapshot.
+    stocks = {row.observation.day: float(row.closing)
+              for y in (2020, 2021) for row in results[y].history}
     operators = {}
-    for y in (2020, 2021):
-        for row in results[y].history:
-            operators[row.observation.day] = dict(release=row.observation.candidate_release,
-                                                  storage=float(row.closing))
+    for day, observed in observations.items():
+        if observed.candidate_release is None:
+            raise MissingSource("Missing operator release")
+        operators[day] = dict(release=observed.candidate_release, storage=stocks.get(day))
     starts = {d: asof.origin(d) for d in (START, WEEK)}
-    origin = file_hash(ROOT / "data/annual/weeks.json") + file_hash(ANNOUNCEMENTS)
+    origin = text_hash(ROOT / "data/annual/weeks.json") + text_hash(ANNOUNCEMENTS)
     return Inputs(True, scale, observations, starts, capacity, demand, corrections, operators,
                   sha256(origin.encode()).hexdigest(), tuple(choice["weeks"]), sources)
 
@@ -206,7 +200,7 @@ def audited_inputs(manifest, multiplier):
     if not manifest.is_file() or not Path(multiplier).is_file():
         raise MissingSource("The verified annual package or volume multiplier is missing")
     pkg = json.loads(manifest.read_text("utf-8"))
-    if pkg.get("sample") is not False or pkg.get("version") != "shimen-annual-2":
+    if pkg.get("sample") is not False or pkg.get("version") != "shimen-annual-3":
         raise MissingSource("No approved annual data package")
     if text_hash(multiplier) != pkg["multiplier_sha256"]:
         raise MissingSource("Multiplier changed")

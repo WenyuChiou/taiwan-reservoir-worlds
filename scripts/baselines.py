@@ -49,10 +49,11 @@ def report(example=True):
     actual = [inputs.operators[d.day] for d in sample[0]]
     if len(actual) != 308:
         raise ValueError("Incomplete operator comparison")
-    return dict(sample=False, note="真人（推估）包含發電與洪水調節。用後來的修正版。",
+    return dict(sample=False, note="真人（推估）包含發電與洪水調節。回顧採修正版，換表不確定時蓄水留白。計畫依 2014 年用水試算。",
                 rule_note=RULE_NOTE, baselines=lines, annual_audit=audit,
                 start=inputs.openings[START], week_start=inputs.openings[WEEK],
                 comparison=dict(days=len(actual), first=str(sample[0][0].day), last=str(sample[0][-1].day),
+                                days_with_stock=sum(v["storage"] is not None for v in actual),
                                 estimated_release=sum(v["release"] for v in actual),
                                 final=actual[-1]["storage"]),
                 chronology={str(d): v for d, v in inputs.sources_by_day.items()

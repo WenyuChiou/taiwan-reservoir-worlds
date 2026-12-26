@@ -4,14 +4,14 @@
 
 ## 同一天可能有兩種蓄水
 
-1. 看歷史，可以用年末對帳，重建那一天。天與天之間是水量推算，沒有逐日量測的驗證。參閱[年表處理](annual.md)。
-2. 做決定，只知道先前發生的事。遊戲從前一年公布的年底存量開始，加上截至昨天的每日進水，減去排洪排砂、發電和庫區直接供水。每日只加上當天可用的歷年平均修正量。情境開始後，放水改由各條線自己決定。
+1. 看歷史，採年表與分段水量重建，另用同期公開水情核對。不能當成每天都有量到。參閱[分段和查核](stock.md)。
+2. 做決定，以臺灣時間上午 10 時 15 分為界。採用在這之前刊出的讀值，不用年末數字倒推。大旱從 8 月 26 日中午加五個完整日的進出水，單週用 5 月 24 日 17 時的紀錄。情境開始後，每條線各自決定放水。
 
-大旱從 2020 年 9 月 1 日起算，入流、雨量的第一段回顧從 8 月 4 日開始。單週另從 2021 年 5 月 25 日起算。兩者分開重建起點。同一週的玩家、四種想法、AI 猜測共用相同的起點。2022 年版規線只供假設情境使用。規線還沒有人工核對。
+大旱從 2020 年 9 月 1 日起算，入流、雨量的第一段回顧從 8 月 4 日開始。單週另從 2021 年 5 月 25 日起算。兩者各有起點。同一週的玩家、四種想法、AI 猜測共用相同的起點。2022 年版規線只供假設情境使用。規線還沒有人工核對。
 
 ## 日期與條件
 
-營運表用後來的修正版。營運數字代表當年，不保證與最早刊出的原表相同。依[經濟部水利署統計動態](https://www.wra.gov.tw/News.aspx?n=2881&sms=9052)的公開日期，隔天起可用。以有明確期初欄位、通過年審並可追溯公告的現代年表校正。2015 年期初期末不能銜接，2018 年放水與年底差額不合格，均不採用其修正量。詳見[公告日期表](../config/announcements.json)。頁次為 2026 年 12 月 26 日所見，往後可能挪動。
+回顧用後來的修正版。以下是[水利署統計動態](https://www.wra.gov.tw/News.aspx?n=2881&sms=9052)的公告日期，無法單獨證明修訂後的每個數字當初都能取得。出題另外核實版次，詳見[公告日期與來源](../config/announcements.json)。頁次依 2026 年 12 月 26 日所見，往後可能挪動。
 
 | 年表 | 營運公告 | 容量公告 |
 |---|---|---|
@@ -21,12 +21,12 @@
 | 2019 | [2020-05-01](https://www.wra.gov.tw/News.aspx?PageSize=10&n=2881&page=14&sms=9052) | 同日 |
 | 2020 | [2021-04-30](https://www.wra.gov.tw/News.aspx?PageSize=10&n=2881&page=14&sms=9052) | [2021-06-04 修正版](https://www.wra.gov.tw/News.aspx?PageSize=10&n=2881&page=13&sms=9052) |
 
-- 當時可用的最近年度生活加工業為公共需求，農業另計。先按當年每月天數分配，再平均到每日。以往用水當作計畫的近似值。這裡沒有取得當時的供水計畫。2021 年 5 月 1 日才開始使用 2020 年營運表的需求數字。
-- 當時已完成施測且已公布的有效容量才可用。歷年修正量還要等營運、容量兩表都公布。2021 年 6 月 5 日起才用 2020 年調查的容量和該年的修正量。校正以每一合格年的每日修正值各取一次平均。
+- 用 2014 年分項用水除以模擬年度天數，生活加工業為公共需求，農業另計。未取得實際供水計畫。找不到同時符合重建條件、並有當時版次可核對的修正量，情境設為零。
+- 大旱最初用 2018 年表的有效容量，2021 年 5 月依已出刊五個完整日的週報支持的精度更新。5 月 11 日換為 20,000，25 日換為 20,300。後期回顧的 20,266 不進題目。
 - 營運資料中的石門編號 10201 另核對[北區水資源局報告表 2-2](https://www-ws.wra.gov.tw/001/Upload/OldFileWranb//media/382057/ed000499%E6%95%B4%E5%90%88.pdf#page=43)。設定檔內 2025 年 11 月的有效容量只表示最新一期年表，不套回歷史。
-- 真人放水是依操作量推估，包含發電與洪水調節。猜水庫人員的問題只看決定日前的資料。2004 年額外一週無法證實在當時已經公布的完整年度資料，沿用相同題幹，只附前四週進水、雨量、放水和月份，沒有計畫量、容量和蓄水。所有題目都先遮去地名、日期、年份並換算水量，唯獨記憶檢查題刻意提供地名與十個日期。
+- 真人放水是依操作量推估，包含發電與洪水調節。猜水庫人員的問題只看決定日前的資料。2002、2004 的蓄水基準對不上，兩週都略過。2015 年 3 月 23 日入選，若額度足夠，沿用相同題幹，只附前四週進水、雨量、放水和月份，沒有計畫量、容量和蓄水。所有題目都先遮去地名、日期、年份並換算水量，唯獨記憶檢查題刻意提供地名與十個日期。
 - 最初 13 題只問一次。至少 10 份可用才能加入額外那一週，再接單週政策、記憶檢查和大旱。共用題幹與相同輸入要重用回答。每個失敗或被退回的決定都計入總額。額外一週優先讓出核心 34 題所需的空間。所有結果保留，沒有計算準確率。
 
 ## Reproducing the scenario
 
-Run the three commands above from the repository root. All answers from `--mock` are test fixtures. The measured run uses the daily observations and publication chronology above. No visitor sends information to a provider. A later revision of a published year can differ from the original. Retrospective closing stocks include the year-end correction. Decision-time inputs use only preceding observations and earlier published years. The 2004 comparison has a smaller information set. Two weeks cannot establish forecasting skill.
+Run the three commands above from the repository root. All answers from `--mock` are test fixtures. The measured run uses the daily observations and publication chronology above. No visitor sends information to a provider. A later revision of a published year can differ from the original. Historical stocks are reconstructed in separate intervals. Only comparable endpoints support a distributed residual. Decision scenarios use dated prior readings, approximate operating capacities, a fixed 2014 demand proxy and zero fitted correction. The optional 2015 comparison uses a smaller information set. A handful of weeks cannot establish forecasting skill.

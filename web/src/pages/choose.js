@@ -48,7 +48,7 @@ function askOne(i){
   const rain=data.history.season.find(r=>r[0]==='2021-05-24')?.[2]
   const hint=i===1&&Number.isFinite(rain)?
     `昨天，石門下了 ${fmt(rain)} mm 的雨。${measured()}`:
-    i===2?'這是最後一題。答完，換你開閘。':`石門水庫只剩 ${gameLevel()} ${waterBadge('（重建）')}。等一下，換你放水。`
+    i===2?'這是最後一題。答完，換你開閘。':`石門水庫只剩 ${gameLevel()} ${waterBadge('（前日 17 時）')}。等一下，換你放水。`
   const progress=data.game.questions.map((_,k)=>`<i class="${k===i?'active':k<i?'past':''}"></i>`).join('')
   mount('quiz',`<div class="question">
     <p class="eyebrow">${i===0?'先答三題，讓 AI 猜你':'AI 猜你'}<span>${i+1} / 3</span></p>
@@ -87,7 +87,7 @@ function slider(){
     `<div class="sealed">${crystal()}<span>${sample?'樣本已封存':'AI 已經猜好了'}<small>${sample?'八組示範答案，先封住你的那組':'八種回答都事先問過 AI，先封住你的那組'}</small></span></div>`:
     '<p>這組回答沒有有效的猜測。你還是可以放水。</p>'
   mount('slide',`<div class="question">
-    <p class="eyebrow">石門水庫 <span>2021.05.25</span> ${waterBadge('蓄水重建')}</p>
+    <p class="eyebrow">石門水庫 <span>2021.05.25</span> ${waterBadge('前日 17 時')}</p>
     <h1>水庫剩 ${gameLevel()}。<wbr><span>你每天要放多少水？</span></h1>
     ${g.skip?'':`<p class="sealed-choices">你選了 ${shortAnswers(g).join(' · ')}</p>`}</div>
     ${lock}
@@ -136,7 +136,7 @@ function remaining(n,role){
     <span aria-hidden="true"><i style="width:${clamp(row.end/week.start)*100}%"></i></span></span>`
 }
 function twoLevels(q){
-  return `<div class="rulers"><small>七天沒有進水 · 滿格為起點 ${gameLevel()} ${waterBadge('（重建）')}</small>
+  return `<div class="rulers"><small>七天沒有進水 · 滿格為起點 ${gameLevel()} ${waterBadge('（前日 17 時）')}</small>
     <div>${remaining(app.play.amount,'you')}${remaining(q.amount,'ai')}</div></div>`
 }
 function sealedBranch(q,g) {

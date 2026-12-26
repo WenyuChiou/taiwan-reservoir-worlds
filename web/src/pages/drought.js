@@ -77,7 +77,7 @@ function drought(){
   const initial=policy.baselines.rule[iMay].start
   const explanation=`<p>${dateSource()}提供每日進水與雨量。${reporters()}這裡的規線情境從 2020 年 9 月 1 日算起，逐日帶入實際進水。每七天依當天的規線與計畫重新決定，和另外四個 AI 的做法不同。</p>
     <p>同樣是 5 月 25 日，這條規線從前一年九月走到那天早上，剩 ${waterQty(initial)}。遊戲另從 ${waterQty(week.start)} 出發。${!real?'兩個起點、容量、用水計畫和水量修正都用示範設定。情境見底不代表當年真的放乾。':''}</p>
-    <p>${esc(week.rule_note)}。2022 年的規線是這次試算的共同條件，當時適用的版本不同。這段歷史不用 AI。</p>`
+    <p>${esc(week.rule_note)}。2022 年的規線是這次試算的共同條件，當時適用的版本不同。這段歷史不用 AI。${real?'滿庫量、計畫和起點都按當時可得資料試算，詳見方法。':''}</p>`
   mount('drought',`<div class="question season-title">
     <p class="eyebrow">石門 <span>2021 年大旱</span> ${waterBadge()}</p>
     <h1>那一年，雨都去哪了？</h1>
@@ -100,7 +100,8 @@ function drought(){
     const cap=policy.capacity[i],demand=policy.demand[i]
     const rate=day.end/cap, wet=clamp(rain/36)
     const observedCap=historicalCapacity(date)
-    const operator=observedCap>0&&Number.isFinite(real?.[i]?.storage)&&Number.isFinite(real[i].release)?real[i]:null
+    const logged=Number.isFinite(real?.[i]?.release)?real[i]:null
+    const operator=observedCap>0&&Number.isFinite(logged?.storage)?logged:null
     const program=world(rate,day.applied,'rule',demand>0?day.applied/demand:1)
     const historic=operator?world(operator.storage/observedCap,operator.release,'human',demand>0?operator.release/demand:1):null
     const aspect=$('land').clientWidth/$('land').clientHeight
@@ -114,11 +115,11 @@ function drought(){
         <div><small>● 真人（重建）</small><b>${percent(operator.storage/observedCap)}</b></div>
         <div><small>┄ 照規線 ${waterBadge()}</small><b>${percent(rate)}</b></div>
        </div><small>兩邊都看日末蓄水率。右邊是試算。</small>`:
-      `┄ 照規線 <b>${percent(rate)}</b> ${waterBadge()}<small>一天結束時的蓄水率 · 試算</small>`
+      `┄ 照規線 <b>${percent(rate)}</b> ${waterBadge()}<small>${logged?'真人蓄水留白 · 只看試算':'一天結束時的蓄水率 · 試算'}</small>`
     $('dailyWeather').innerHTML=`<div>當天雨量 ${observed(rain,' mm')}</div><div>流進水庫 ${observed(inflow)}</div>`
     $('todayReport').innerHTML=`<h3>${dated(date)}，照規線的那一天</h3>
       <p>早上 ${waterQty(day.start)}，流進 ${observed(inflow)}，水量修正 ${waterQty(day.adjustment)}，實際可放 ${waterQty(day.applied)}，溢出 ${waterQty(day.spill)}，晚上剩 ${waterQty(day.end)}。${day.underflow?'未能扣除 '+qty(day.underflow)+'。':''}</p>
-      ${operator?`<p>左邊是事後重建。真人這天放 ${fmt(operator.release)} 萬 m³（推估），日末 ${fmt(operator.storage)} 萬 m³（重建），當年有效容量 ${fmt(observedCap)} 萬 m³。右邊試算用決定當天已公布的容量 ${fmt(cap)} 萬 m³ ${waterBadge()}。</p>`:''}
+      ${operator?`<p>左邊是事後重建。真人這天放 ${fmt(operator.release)} 萬 m³（推估），日末 ${fmt(operator.storage)} 萬 m³（重建），當日參考容量 ${fmt(observedCap)} 萬 m³。右邊依當時公布資料試算，容量約 ${fmt(cap)} 萬 m³ ${waterBadge()}。</p>`:logged?`<p>真人這天放 ${fmt(logged.release)} 萬 m³（推估）。水位換算表的切換日期不明，當天蓄水留白。</p>`:''}
       <p>計畫 ${waterQty(demand)}，少供 ${waterQty(day.shortage)}。若每週按第一天的計畫要求供水，這個晚上剩 ${waterQty(plan.end)}。</p>`
   },iMay)
   charts($('below'))

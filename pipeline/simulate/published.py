@@ -6,9 +6,11 @@ day a decision is made. Never pass a reconstructed closing stock into a prompt.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from math import fsum
-from statistics import fmean
+from fractions import Fraction
+
+from .checkpoints import LOCAL, read as read_checkpoints
 import csv
 import json
 
@@ -42,71 +44,116 @@ def announcements():
     return dates
 
 
+def cutoff(day):
+    return datetime.combine(day, time(10, 15), LOCAL)
+
+
+def issued_stock(day, references):
+    """Select the last earlier, already published reading. No same-day lookahead."""
+    known = [p for p in references if p.kind == "timed" and p.day < day
+             and p.publication < cutoff(day) and p.observed < cutoff(day)]
+    if not known:
+        raise MissingSource("No eligible storage announcement")
+    latest = max(p.observed for p in known)
+    values = [p for p in known if p.observed == latest]
+    if len(values) != 1 or values[0].day != day - DAY:
+        raise MissingSource("Ambiguous or stale starting storage")
+    return values[0]
+
+
+def precision_supported(points):
+    """Choose the finest displayed pool supported by every value in the intersection."""
+    bounds = [p.interval() for p in points]
+    if not bounds:
+        raise MissingSource("No paired weekly readings")
+    lo, hi = max(b[0] for b in bounds), min(b[1] for b in bounds)
+    if lo > hi:
+        raise MissingSource("Incompatible weekly reports")
+    for unit in (100, 1000):
+        a = (lo + Fraction(unit, 2)) // unit
+        b = (hi + Fraction(unit, 2)) // unit
+        if a == b and a > 0:
+            return dict(pool=a * unit, precision=unit, lower=float(lo), upper=float(hi))
+    raise MissingSource("Cannot infer a pool even to the nearest ten million cubic metres")
+
+
 class AsOf:
-    """Use only published, reconciled years with explicit opening and closing stocks."""
+    """Decision-time evidence is separate from calendar eligibility and the year-end fit."""
 
-    def __init__(self, results, issues):
-        self.accounts = accounts()
-        self.issues = issues
-        self.adjustments = {}
-        with ANNUAL.open(encoding="utf-8", newline="") as src:
+    def __init__(self):
+        self.config = json.loads(ANNOUNCEMENTS.read_text("utf8"))
+        self.issues = announcements()
+        self.points = read_checkpoints()
+        if self.config["cutoff"] != "10:15":
+            raise MissingSource("Decision cutoff changed")
+        with ANNUAL.open(encoding="utf8", newline="") as src:
             self.rows = {int(r["year"]): r for r in csv.DictReader(src)}
-        for y, issue in issues.items():
-            report = results[y].report
-            if y != issue.year or y != report["year"]:
-                raise MissingSource("Publication belongs to another year")
-            if not report["ok"]:
-                continue
-            if self.accounts[y].opening_source != "reported" or self.accounts[y].status != "reported":
-                raise MissingSource("No explicit published stock and demand")
-            self.adjustments[y] = report["adjustment"]
+        self.yearbook = accounts()
+        with ANNUAL.with_name("sources.csv").open(encoding="utf8", newline="") as src:
+            self.editions = {(int(r["year"]), r["kind"]): r["sha256"] for r in csv.DictReader(src)}
+        for name, kind in (("demand", "ops"), ("pool", "cap")):
+            ref = self.config[name]
+            if ref["workbook_sha256"] != self.editions.get((ref["year"], kind)):
+                raise MissingSource("Unverified workbook edition")
 
-    def prior(self, day: date):
-        # A calibration needs both the operating bulletin and its capacity audit.
-        years = [y for y in sorted(self.adjustments) if y < day.year
-                 and max(self.issues[y].operations, self.issues[y].capacity) < day]
-        if not years:
-            raise MissingSource("No verified adjustment published in time")
-        return years
-
-    def correction(self, day: date):
-        return fmean(self.adjustments[y] for y in self.prior(day))
-
-    def origin(self, day: date):
-        year = day.year - 1
-        if (year not in self.adjustments or self.issues[year].operations >= day
-                or self.accounts[year].end is None):
-            raise MissingSource("No prior December close published before start")
-        # The only stock input is the prior December close. The daily lead-in
-        # excludes today's observations and applies the correction valid each day.
-        flows = list(read_days(date(day.year, 1, 1), day - DAY))
-        if any(o.inflow is None or o.candidate_release is None for o in flows):
-            raise MissingSource("Missing lead-in observations")
-        return float(self.accounts[year].end) + fsum(
-            o.inflow - o.candidate_release + self.correction(o.day) for o in flows)
-
-    def sources(self, day: date):
-        plans = [y for y in self.adjustments if y < day.year and self.issues[y].operations < day]
-        caps = [y for y, issue in self.issues.items() if y < day.year
-                and issue.capacity < day and self.accounts[y].effective_from <= day]
-        if not plans or not caps:
-            raise MissingSource("Missing prior demand plan or available capacity")
-        return max(plans), max(caps)
-
-    def values(self, day: date):
-        plan_year, cap_year = self.sources(day)
-        row = self.rows[plan_year]
+    def plan(self, day):
+        ref = self.config["demand"]
+        year = ref["year"]
+        issue = max(date.fromisoformat(ref["edition"]), date.fromisoformat(ref["announcement"]))
+        if year >= day.year or issue >= day:
+            raise MissingSource("No timely demand plan")
+        row = self.rows[year]
         if not all(row.get(key) for key in ("domestic", "industry", "farm")):
             raise MissingSource("Missing demand category")
-        plan = Demand.annual(float(row["domestic"]), float(row["industry"]), float(row["farm"]), day.year)
-        return plan, float(self.accounts[cap_year].capacity), self.correction(day)
+        return Demand.annual(float(row["domestic"]), float(row["industry"]), float(row["farm"]), day.year)
+
+    def pool(self, day):
+        ref = self.config["pool"]
+        y = ref["year"]
+        if (self.issues[y].capacity >= day or date.fromisoformat(ref["edition"]) >= day
+                or self.yearbook[y].effective_from > day):
+            raise MissingSource("No eligible operating pool")
+        # Weekly issue dates, without assuming an upload clock. Allow five
+        # complete intervening days before using a pair of published cells.
+        eligible = [d for d in self.config["pool_checks"] if date.fromisoformat(d) + 5 * DAY < day]
+        if not eligible:
+            return dict(pool=float(self.yearbook[y].capacity), capacity=y, reports=[])
+        controls = [p for p in self.points if p.kind == "weekly" and str(p.day) in eligible]
+        if sorted(str(p.day) for p in controls) != eligible:
+            raise MissingSource("Missing or duplicated capacity reports")
+        return dict(**precision_supported(controls), capacity=None, reports=eligible)
+
+    def origin(self, day):
+        if day == date(2021, 5, 25):
+            return float(issued_stock(day, self.points).volume)
+        if day != date(2020, 9, 1):
+            raise MissingSource("No separate as-of origin")
+        ref = self.config["lead_in"]
+        observed = datetime.fromisoformat(ref["observed_tw"])
+        published = datetime.fromisoformat(ref["published_tw"])
+        if (observed.tzinfo != LOCAL or published.tzinfo != LOCAL or not observed <= published < cutoff(day)
+                or observed.date() != date(2020, 8, 26) or not ref["source"].startswith("https://")):
+            raise MissingSource("Lead-in was not available")
+        # A midday reading includes part of that day's inflow. Count only
+        # complete days and disclose the unknown afternoon. Do not fit any drift.
+        flows = tuple(read_days(observed.date() + DAY, day - DAY))
+        if any(o.inflow is None or o.candidate_release is None for o in flows):
+            raise MissingSource("Missing lead-in observations")
+        return float(ref["storage"]) + fsum(o.inflow - o.candidate_release for o in flows)
+
+    def sources(self, day):
+        return dict(plan=self.config["demand"]["year"], adjustment=[], **self.pool(day))
+
+    def values(self, day):
+        # All otherwise eligible calibration years have only later corrected
+        # editions. Model observed flows without a fitted daily adjustment.
+        return self.plan(day), self.pool(day)["pool"], 0.0
 
 
 def calendar_data():
     results, _, choices = verified()
-    if not all(results[y].report["ok"] for y in (2019, 2020, 2021)):
-        raise MissingSource("The drought years and their opening must reconcile")
-    for y in (2020, 2021):
-        if results[y].report.get("join_gap") != 0:
-            raise MissingSource("Annual balances do not join")
-    return AsOf(results, announcements()), results, choices
+    if not all(results[y].report["flows_ok"] for y in (2020, 2021)):
+        raise MissingSource("Ineligible daily flows")
+    if not any(item.get("fixed") and item["date"] == "2021-05-25" for item in choices["weeks"]):
+        raise MissingSource("Unverified game week")
+    return AsOf(), results, choices
