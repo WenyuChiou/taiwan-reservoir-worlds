@@ -106,6 +106,7 @@ class Ledger:
         self.dir = pathlib.Path(folder).resolve()
         self.dir.mkdir(parents=True, exist_ok=True)
         self.file = self.dir / "ledger.jsonl"
+        self._retired = None
 
     @property
     def shared(self):
@@ -165,7 +166,50 @@ class Ledger:
         return sum(r["part"] == part and (not part.endswith("per_month") or
                    r["at"][:7] == month) for r in self.rows())
 
+    def publisher(self):
+        helper = pathlib.Path(os.environ.get("AI_LEDGER_SYNC", ""))
+        if not helper.is_absolute() or helper.name != "safe_push.py" or not helper.is_file():
+            raise Stop("missing approved ledger publisher")
+        return helper
+
+    def retired(self):
+        """Unsent, frozen questions still occupy space. Never count them as billed."""
+        if not self.shared:
+            return frozenset()
+        if self._retired is None:
+            try:
+                proc = subprocess.run([sys.executable, str(self.publisher()), "ledger", "--retired"],
+                                      cwd=self.dir, capture_output=True, timeout=30)
+                if proc.returncode:
+                    raise Stop("cannot verify retired requests")
+                policy = json.loads(proc.stdout)
+                if (not isinstance(policy, dict) or policy.get("version") != 1
+                        or not isinstance(policy.get("retired"), list)):
+                    raise Stop("unrecognized retirement policy")
+                ids = policy["retired"]
+                if (not all(isinstance(i, str) and re.fullmatch("[0-9a-f]{64}", i) for i in ids)
+                        or len(set(ids)) != len(ids) or len(ids) > BUDGET["calls_max"]["r1"]):
+                    raise Stop("invalid retirement list")
+                for i in ids:
+                    self._read_question(i)
+                if any(row.get("key") in ids for row in self.rows()):
+                    raise Stop("attempt against a retired request")
+            except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
+                raise Stop("cannot read retired requests") from exc
+            self._retired = frozenset(ids)
+        return self._retired
+
+    def remaining(self, part):
+        """Total uncharged slots before subtracting any active outbox reservations."""
+        withheld = len(self.retired()) if part == "r1" else 0
+        return BUDGET["calls_max"][part] - withheld - self.calls(part)
+
     def question(self, key):
+        if key in self.retired():
+            raise Stop("request retired without dispatch")
+        return self._read_question(key)
+
+    def _read_question(self, key):
         if not re.fullmatch("[0-9a-f]{64}", key):
             raise Stop("invalid question identifier")
         path = self.dir / "outbox" / (key + ".json")
@@ -178,15 +222,15 @@ class Ledger:
         return q
 
     def open(self):
-        return [self.question(f.stem) for f in sorted((self.dir / "outbox").glob("*.json"))]
+        blocked = self.retired()
+        return [self.question(f.stem) for f in sorted((self.dir / "outbox").glob("*.json"))
+                if f.stem not in blocked]
 
     def save(self):
         """The operator supplies the audited private-branch publisher, never a shell command."""
         if not self.shared:
             return
-        helper = pathlib.Path(os.environ.get("AI_LEDGER_SYNC", ""))
-        if not helper.is_absolute() or helper.name != "safe_push.py" or not helper.is_file():
-            raise Stop("missing approved ledger publisher")
+        helper = self.publisher()
         try:
             rc = subprocess.run([sys.executable, str(helper), "ledger", "--save"],
                                 cwd=self.dir, capture_output=True, timeout=180).returncode
@@ -249,7 +293,7 @@ def check_budget(part, body, ledger, key, *, reserve_queue=True):
     if part == "key":
         if len(ledger.today("key")) >= BUDGET["key_checks_per_day"]:
             raise DailyStop("enough key checks for today")
-    elif ledger.calls(part) >= BUDGET["calls_max"][part]:
+    elif ledger.remaining(part) <= 0:
         raise OverBudget(f"{part}: all calls used")
     cost = ledger.neurons_today() + worst_case(body)
     if cost > BUDGET["stop_at_neurons_per_day"]:
@@ -257,8 +301,7 @@ def check_budget(part, body, ledger, key, *, reserve_queue=True):
     if reserve_queue:
         others = [q for q in ledger.open() if q["key"] != key]
         if others and (
-            (part != "key" and ledger.calls(part) + sum(q["part"] == part for q in others)
-             >= BUDGET["calls_max"][part])
+            (part != "key" and sum(q["part"] == part for q in others) >= ledger.remaining(part))
             or cost + math.fsum(worst_case(q["body"]) for q in others)
             > BUDGET["stop_at_neurons_per_day"]
         ):
@@ -437,6 +480,8 @@ def ask(body, part, ledger, send=send_to_cloudflare, sleep=time.sleep,
         raise Stop("unsupported outbox batch")
     key = digest(body)
     with ledger.exclusive():
+        if key in ledger.retired():
+            raise Stop("request retired without dispatch")
         answer = cached(body, ledger)
         if answer:
             return answer
@@ -505,6 +550,8 @@ def main(argv):
         return 0
     if what == "budget":
         print(f"today {ledger.neurons_today():.0f} of {BUDGET['stop_at_neurons_per_day']} neurons")
+        if ledger.shared:
+            print(f"unsent and retired: {len(ledger.retired())} slots, zero charges")
         for part, cap in BUDGET["calls_max"].items():
             print(f"{part}: {ledger.calls(part)} of {cap} calls")
         return 0

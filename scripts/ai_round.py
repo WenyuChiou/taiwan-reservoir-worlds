@@ -36,11 +36,11 @@ def execute(inputs, ledger, folder, *, fixture=None, stop_after=None, verbose=Tr
     if state.is_file():
         if state.read_text("ascii").strip() != fingerprint:
             raise api.Stop("Code or input changed. Do not issue a second batch")
-    elif not ledger.shared or not (ledger.rows() or ledger.open()):
+    elif not ledger.shared:
         with state.open("x", encoding="ascii") as stream:
             stream.write(fingerprint + "\n")
-    elif not inputs.sample:
-        raise api.Stop("Restore the original input fingerprint before resuming")
+    else:
+        raise api.Stop("Restore the approved input fingerprint before issuing or resuming questions")
     book = Book(folder / "decisions.sqlite")
     batches = []
     try:
@@ -108,7 +108,7 @@ def main(argv=None):
     ledger = api.Ledger(os.environ["AI_LEDGER_DIR"])
     if not ledger.shared or ledger.dir.is_relative_to(ROOT) or manifest.is_relative_to(ROOT):
         raise api.Stop("The shared ledger and evidence must be outside the public code tree")
-    execute(inputs, ledger, manifest.parent / "locks", production=opts.production)
+    execute(inputs, ledger, manifest.parent / "locks" / "annual-3", production=opts.production)
     return 0
 
 

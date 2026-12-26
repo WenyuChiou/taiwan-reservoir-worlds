@@ -143,13 +143,14 @@ class Starter(unittest.TestCase):
         with patch.dict(os.environ, {"AI_LEDGER_SYNC": str(helper)}), patch.object(
                 ask_ai.subprocess, "run") as publish:
             publish.return_value.returncode = 0
+            publish.return_value.stdout = b'{"version":1,"retired":[]}'
             with self.assertRaises(ask_ai.Waiting):
                 ask_ai.ask(self.q(), "r1", self.led, send=ask_ai.outbox)
             key = ask_ai.digest(self.q())
             ask_ai.claim(key, self.led)
-            self.assertEqual(publish.call_count, 1)
-            ask_ai.record(key, reply()[1], self.led)
             self.assertEqual(publish.call_count, 2)
+            ask_ai.record(key, reply()[1], self.led)
+            self.assertEqual(publish.call_count, 3)
             self.assertEqual(publish.call_args.args[0][1:], [str(helper), "ledger", "--save"])
             publish.return_value.returncode = 1
             with self.assertRaises(ask_ai.Waiting):

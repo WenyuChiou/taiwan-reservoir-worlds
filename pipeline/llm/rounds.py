@@ -108,7 +108,7 @@ def previous_operator_guesses(inputs, ledger):
         key = api.digest(body)
         pending = {q["key"] for q in ledger.open()}
         known = pending | {r["key"] for r in ledger.rows()}
-        free = api.BUDGET["calls_max"]["r1"] - ledger.calls("r1") - len(pending)
+        free = ledger.remaining("r1") - len(pending - {r["key"] for r in ledger.rows()})
         if key not in known and free <= 34:
             rows.append(dict(**week, status="budget", reason=["core_reserved"]))
             continue
@@ -229,7 +229,7 @@ def line(inputs, ledger, book, key, arm, reserve=0, primary_keys=None):
             return
         # An open primary already owns one of the reserved slots. Open
         # corrections (including the weekly one) consume extra slots.
-        unused = api.BUDGET["calls_max"]["r1"] - len(sent) - len(pending - primary_keys)
+        unused = ledger.remaining("r1") - len(pending - primary_keys - sent)
         if unused <= reserve:
             raise api.OverBudget("Remaining calls reserved for the three primary lines")
 
