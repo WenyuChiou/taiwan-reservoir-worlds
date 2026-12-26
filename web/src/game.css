@@ -2,10 +2,15 @@
 [data-page=quiz] h1{font-size:1em;line-height:1.23}
 .quiz-controls{flex-direction:column;align-items:stretch;gap:10px;padding-bottom:39px}
 .answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:820px}
-.answer{color:var(--cream);border:1px solid #edfffdab;border-radius:16px;background:#0a2831c9;padding:16px 22px;font-size:clamp(18px,1.65vw,24px);text-align:left;transition:background .2s;backdrop-filter:blur(10px)}
+.answer{color:var(--cream);border:1px solid #edfffdab;border-radius:16px;background:#0a2831c9;padding:16px 22px;font-size:clamp(18px,1.65vw,24px);text-align:left;transition:border-color .16s;backdrop-filter:blur(10px)}
 .answer span{color:var(--aqua);margin-right:20px;font-size:.83em;font-weight:600}
 .answer:hover,.answer:focus-visible{background:var(--cream);color:var(--deep)}
 .answer:is(:focus-visible,:hover) span{color:#186062}
+.recap{display:flex;gap:16px;align-items:center;margin-top:7px;color:#edeee9;font-size:16px;font-weight:600}
+.recap button{color:var(--gold);text-shadow:0 1px 5px #051619;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#fddc827a}
+.recap i{font-style:normal;font-size:.88em}
+.recap button:is(:hover,:focus-visible){color:var(--aqua);text-decoration-color:currentColor}
+.sealed-choices{margin-top:8px;font-size:18px;font-weight:700;color:#ffdf97}
 .steps{display:inline-flex;gap:6px}
 .steps i{width:24px;height:4px;border-radius:5px;background:#ffffff50}
 .steps i.active{background:#ffdc9e}
@@ -47,7 +52,7 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
 #dropMask{--radius:min(28vw,170px);background:radial-gradient(ellipse at 50% 50%,#1d1453ed,#061327cc 55%,#020d19bf)}
 #dropMask::after{width:calc(var(--radius)*2);height:calc(var(--radius)*2)}
 #dropMask .branch-caption{position:absolute;top:calc(50% + var(--radius) + 15px);font-size:16px;letter-spacing:.08em;font-weight:700;text-shadow:0 2px 6px #13082c;text-align:center}
-.branch-caption b{color:#fff1bb;padding-left:.4em;letter-spacing:.14em}
+.branch-caption b{color:#fff1bb;letter-spacing:.06em}
 .branch-caption small{display:block;font-size:13px;color:#ede3ff}
 .seal-halo{position:absolute;left:50%;top:50%;height:0;width:0}
 .seal-halo i{position:absolute;left:-3px;top:-3px;border-radius:50%;width:6px;height:6px;background:#c7b5ff;transform:rotate(var(--turn)) translateY(calc(-1 * var(--radius)));box-shadow:0 0 11px #a884ff}
@@ -148,7 +153,14 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
 .rulers{position:absolute;left:50%;transform:translateX(-50%);width:min(800px,88%);text-align:center;z-index:1;padding:10px 18px 14px;background:linear-gradient(90deg,transparent,#031925d4 12%,#031925d4 88%,transparent)}
 .rulers small{font-weight:600;color:#eff7f5;margin:0 0 5px}
 .rulers>div{display:grid;grid-template-columns:1fr 1fr;gap:9%}
-[data-page=result] .rulers{bottom:max(212px,28%)}
+/* The answer, twin labels and bars can grow with the stored explanation.
+   Keep the river between them instead of placing text over the controls. */
+#stage:is([data-page=result],[data-page=counter]){height:auto;min-height:max(720px,100svh)}
+#stage:is([data-page=result],[data-page=counter]) #content{position:relative;min-height:inherit}
+.result-view,.trial-zone{display:flex;flex-direction:column;flex:1;margin:0 calc(-1 * var(--pad))}
+.result-view .twin-names{position:static;margin:auto 0;padding:24px 0}
+.result-view .rulers{position:static;transform:none;margin:0 auto}
+.summary.console{padding-top:12px}
 [data-page=result] blockquote{text-wrap:balance;max-width:35em}
 #etching svg{width:100%;height:100%}
 #stage .sample{padding:0 1px;background:transparent;color:#ead9ff;font-weight:600;text-shadow:0 1px 4px #130d24}
@@ -178,8 +190,8 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
   .thin>span{max-width:51%}
   .thin .text{font-size:13px}
   .quiz-controls{gap:8px}
-  .sealed{top:29%;right:16px;max-width:146px;gap:2px;font-size:14px}
-  .sealed small{display:none}
+  .sealed{top:35%;right:16px;max-width:155px;gap:5px;font-size:14px}
+  .sealed small{font-size:12px;line-height:1.3;text-wrap:balance}
   .sealed .crystal{width:47px}
   .sealed span{max-width:74px}
   [data-page=slide] .console{gap:6px}
@@ -193,6 +205,11 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
   .summary,.weekfilm,.mind-controls,[data-page=weekfilm] .console{flex-direction:column;align-items:stretch;gap:10px}
   [data-page=result] .land{bottom:186px}
   [data-page=result] blockquote{font-size:15px}
+  .recap{gap:11px;margin-top:0;font-size:14px}
+  .sealed-choices{font-size:14px}
+  #stage:is([data-page=result],[data-page=counter]){min-height:max(790px,100svh)}
+  .result-view .twin-names{padding:42px 0 64px}
+  .stack .actions .text{font-size:14px}
   [data-page=result] .console{padding-bottom:34px}
   .bars li{grid-template-columns:8.8em 1fr 6.5em;font-size:14px;min-height:26px;gap:7px}
   .stack .primary,#filmDone .primary{width:100%}
@@ -216,7 +233,7 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
   #mindVoice{margin-top:6px;font-size:16px}
   #mindEffect{font-size:14px;line-height:1.45}
   .all-seen{width:100%;padding-bottom:6px;text-align:center;left:0;font-size:14px}
-  [data-page=result] .rulers{bottom:84px;width:100%;font-size:15px}
+  [data-page=result] .rulers{width:100%;font-size:15px}
   [data-page=weekfilm] .land{bottom:152px}
   #stage .mind .remains b{font-size:13px}
   #stage .mind .remains .sample{display:block;line-height:1.1;margin:0 0 5px}
@@ -235,4 +252,11 @@ input[type=range]::-moz-range-thumb{height:22px;width:22px;background:var(--gold
   [data-page=slide] h1{font-size:min(8vw,40px)}
   .sealed span{max-width:96px;white-space:nowrap}
   .sealed small{white-space:normal}
+}
+@media(max-width:365px){
+  .recap{gap:8px;font-size:13px}
+  #stage[data-page=result] .actions{gap:11px}
+  [data-page=result] h1{font-size:clamp(23px,7.4vw,27px)}
+  .result-view .twin-names{padding:26px 0 47px}
+  .sealed{top:34%}
 }

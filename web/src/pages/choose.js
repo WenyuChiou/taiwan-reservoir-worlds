@@ -29,13 +29,31 @@ function choose() {
   return openingDrop()
 }
 
+// Keep the exact alternatives on the controls. The small recap is a way
+// back to a single fork without losing the visitor's original three picks.
+function shortAnswers(g){
+  const phrases=[['顧今天','顧下個月'],['雨快來了','雨還要等'],['照平常','換個做法']]
+  return g.answers.map((v,i)=>phrases[i][v])
+}
+function recap(g){
+  const links=shortAnswers(g).map((label,i)=>{
+    const q=data.game.questions[i],before=q.answers_zh[g.answers[i]],after=q.answers_zh[1-g.answers[i]]
+    return `<button data-act="rethink" data-which="${i}"
+      aria-label="${label}。試把「${esc(before)}」改成「${esc(after)}」">${label} <i aria-hidden="true">↔</i></button>`
+  })
+  return `<div class="recap" role="group" aria-label="點一個回答，看看另一組猜測">你選了 ${links.join('')}</div>`
+}
 function askOne(i){
   const item=data.game.questions[i]
+  const rain=data.history.season.find(r=>r[0]==='2021-05-24')?.[2]
+  const hint=i===1&&Number.isFinite(rain)?
+    `昨天，石門下了 ${fmt(rain)} mm 的雨。${measured()}`:
+    i===2?'這是最後一題。答完，換你開閘。':`石門水庫只剩 ${gameLevel()} ${waterBadge('（重建）')}。等一下，換你放水。`
   const progress=data.game.questions.map((_,k)=>`<i class="${k===i?'active':k<i?'past':''}"></i>`).join('')
   mount('quiz',`<div class="question">
     <p class="eyebrow">${i===0?'先答三題，讓 AI 猜你':'AI 猜你'}<span>${i+1} / 3</span></p>
     <h1>${esc(item.ask_zh)}</h1>
-    <p class="subtitle">石門水庫只剩 ${gameLevel()} ${waterBadge('（重建）')}。等一下，換你放水。</p></div>
+    <p class="subtitle">${hint}</p></div>
     <div class="console quiz-controls">
       <span class="steps" aria-hidden="true">${progress}</span>
       <div role="group" aria-label="選一個答案" class="answers">${item.answers_zh.map((label,k)=>
@@ -70,7 +88,8 @@ function slider(){
     '<p>這組回答沒有有效的猜測。你還是可以放水。</p>'
   mount('slide',`<div class="question">
     <p class="eyebrow">石門水庫 <span>2021.05.25</span> ${waterBadge('蓄水重建')}</p>
-    <h1>水庫剩 ${gameLevel()}。<wbr><span>你每天要放多少水？</span></h1></div>
+    <h1>水庫剩 ${gameLevel()}。<wbr><span>你每天要放多少水？</span></h1>
+    ${g.skip?'':`<p class="sealed-choices">你選了 ${shortAnswers(g).join(' · ')}</p>`}</div>
     ${lock}
     <div class="console">
       <div class="release-control">
@@ -122,12 +141,12 @@ function twoLevels(q){
 }
 function sealedBranch(q,g) {
   const number=parseInt(g.answers.join(''),2)
-  const code=g.answers.map(v=>v?'B':'A').join(' · ')
+  const code=shortAnswers(g).join('　')
   const dots=Array.from({length:8},(_,i)=>
     `<i class="${i===number?'chosen':''}" style="--turn:${i*45}deg"></i>`).join('')
   const label=sample?'離線樣本':q.receipt.received?.slice(0,10)+' 預存'
   return `<div class="seal-halo">${dots}</div>${crystal()}
-    <div class="branch-caption">打開你的那一組 <b>${code}</b><small>${esc(label)}</small></div>`
+    <div class="branch-caption"><b>${code}</b><small>打開你的那一組 · ${esc(label)}</small></div>`
 }
 function openingDrop() {
   const g=app.play,q=guess(),valid=Number.isFinite(q?.amount)
@@ -196,17 +215,22 @@ function outcome(){
       return [Array.from(key,(choice,n)=>data.game.questions[n].answers_zh[Number(choice)]).join(' · '),
               fmt(v.amount)+(sample?' 樣本':''),v.receipt?.received?.slice(0,19).replace('T',' ')||'沒有回覆']
     }))):''
+  const suggest=valid&&!g.triedAlternative
+  const secondary=suggest?'<button class="text" data-act="film">看這七天 ↗</button>':
+    valid?'<button class="text" data-act="counter">只改一題 ↔</button>':'<button class="text" data-act="again">再選一次</button>'
   mount('result',`<div class="question">
     <p class="eyebrow">${valid?'AI 猜你':'換你決定'} <span>萬 m³／天</span> ${badge()}</p>
-    <h1>${title}</h1>${reason}</div>
+    <h1>${title}</h1>${reason}${valid?recap(g):''}</div>
+    ${valid?`<div class="result-view"><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>${twoLevels(q)}</div>`:''}
     <div class="console summary">
       <div>${bars(amountRows())}${week.comparison?'':'<small>示範版省略真人對照</small>'}</div>
-      <div class="stack">${pill('看這七天發生什麼 '+arrow,'film',true)}
-      <div class="actions"><button class="text" data-act="go-minds">換一種想法 →</button>
-        <button class="text" data-act="card">做成一張圖</button>${valid?'<button class="text" data-act="counter">只改一題 ↔</button>':'<button class="text" data-act="again">再選一次</button>'}</div></div>
+      <div class="stack">${suggest?pill('只改一題，AI 會改猜嗎？','counter',true):pill('看這七天發生什麼 '+arrow,'film',true)}
+      <div class="actions">${secondary}
+        <button class="text" data-act="go-minds">換一種想法 →</button>
+        <button class="text" data-act="card">做成一張圖</button></div></div>
     </div>`,`<div class="next">${valid?pill('再選一次','again'):''}${pill('如果是四個 AI 來選','go-rules')}${pill('重看揭曉','reopen')}</div>`+gameNotes()+extra)
   stage.set({A:lineWorld(weekLine(g.amount,true),'you'),B:valid?lineWorld(weekLine(q.amount,true),'ai'):null})
-  if(valid)$('marks').innerHTML='<div class="divider"></div><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>'+twoLevels(q)
+  if(valid)$('marks').innerHTML='<div class="divider"></div>'
   say(title)
 }
 actions.reopen=()=>{app.play.phase='drop';openingDrop()}

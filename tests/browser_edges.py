@@ -473,8 +473,14 @@ def inspect_answer(page):
     }).map(el=>el.textContent)""")
     gap = page.evaluate("""()=>{
       const bottom=selector=>document.querySelector(selector).getBoundingClientRect().bottom
-      return document.querySelector('.bars').getBoundingClientRect().top-bottom('#marks .rulers')
+      return document.querySelector('.bars').getBoundingClientRect().top-bottom('.result-view .rulers')
     }""")
+    inset = page.evaluate("""()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect()
+      return [rect('.twin-names').top-rect('.recap').bottom,
+              rect('.rulers').top-rect('.twin-names').bottom]
+    }""")
+    assert min(inset) >= 4, inset
     bar = page.locator('nav[aria-label=主要頁面]')
     partial = bar.evaluate("""nav=>{
       const box=nav.getBoundingClientRect()
@@ -512,6 +518,18 @@ def one_change(page, capture=None):
     answers = "101"
     before = page.locator(".bars").inner_text()
     original_card = inspect_answer(page)
+    assert page.locator('[data-act=rethink]').count() == 3
+    for i, pick in enumerate(answers):
+        btn = page.locator('[data-act=rethink]').nth(i)
+        assert doc['game']['questions'][i]['answers_zh'][int(pick)] in btn.get_attribute('aria-label')
+        btn.press('Enter')
+        assert page.locator('[data-act=flip]').nth(i).get_attribute('aria-pressed') == 'true'
+        page.locator('[data-act=keep]').press('Enter')
+        focused = page.evaluate("""()=>{
+          const btn=document.activeElement, {top,bottom}=btn.getBoundingClientRect()
+          return [btn.dataset.act, Math.round(top), Math.round(innerHeight-bottom)]
+        }""")
+        assert focused[0] == 'film' and min(focused[1:]) >= 0, focused
     page.locator('[data-act=counter]').click()
     page.locator('#stage[data-page=counter]').wait_for()
     items = doc['people']['items']
@@ -533,6 +551,7 @@ def one_change(page, capture=None):
             assert f"{n:.1f}".removesuffix(".0") in result, result
             assert '樣本' in result
         assert row['answer']['because_zh'] in page.locator('#whyOther').inner_text()
+        assert page.locator('.trial-labels em').count() == 2
         assert page.url.endswith('#choose')
         spaces = page.evaluate("""()=>{
           const rect=q=>document.querySelector(q).getBoundingClientRect()
@@ -689,3 +708,43 @@ def reveal_sequence(page, capture=None):
     assert events['operators'] - events['landed'] >= 1450, events
     assert page.locator('.bars b').count() == 4
     return events
+
+
+def quiz_contrast(page):
+    """Check the first hovered frame too. A slow background with instant ink hid option B."""
+    choices = page.locator('[data-act=answer]')
+    choices.last.hover()
+    page.evaluate("""()=>document.querySelector('.answers button:last-child')
+      .getAnimations().forEach(a=>{a.pause();a.currentTime=0})""")
+    readings = choices.evaluate_all("""buttons=>buttons.map(btn=>{
+      const css=getComputedStyle(btn)
+      const channels=s=>s.match(/[.\\d]+/g).map(Number)
+      const [r,g,b,a=1]=channels(css.backgroundColor)
+      const fill=channels(css.color).slice(0,3)
+      const lum=rgb=>rgb.reduce((sum,v,i)=>{
+        const x=v/255
+        return sum+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+      },0)
+      const dark=lum(fill)<.4
+      const paper=lum([r,g,b].map(v=>v*a+(dark?0:255)*(1-a)))
+      return (Math.max(paper,lum(fill))+.05)/(Math.min(paper,lum(fill))+.05)
+    })""")
+    print('Minimum label contrast on black/white terrain', readings)
+    assert len(readings) == 2 and min(readings) >= 4.5, readings
+    return readings
+
+def continue_by_keyboard(page):
+    """The return action must make the next keyboard step visible even on short screens."""
+    page.locator('[data-act=counter]').press('Enter')
+    page.locator('[data-act=keep]').press('Enter')
+    focus = page.evaluate("""()=>{
+      const b=document.activeElement
+      const box=b.getBoundingClientRect()
+      return [b.dataset.act,box.top,box.bottom,innerHeight]
+    }""")
+    assert focus[0] == 'film' and 0 <= focus[1] < focus[2] <= focus[3], focus
+    page.keyboard.press('Enter')
+    page.locator('#stage[data-page=weekfilm]').wait_for()
+    page.locator('[data-act=back-result]').click()
+    page.locator('#stage[data-page=result]').wait_for()
+    return focus
