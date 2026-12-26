@@ -74,3 +74,10 @@ class HistoricalStrip(unittest.TestCase):
     def test_weeks_never_move_to_make_room_for_an_answer(self):
         selected = {r["year"]: r["date"] for r in self.series["picks"]}
         self.assertEqual(selected, {2002: None, 2004: None, 2015: "2015-03-23", 2021: "2021-05-25"})
+
+    def test_documented_weeks_follow_the_same_lock_as_the_strip(self):
+        guide = (ROOT / "docs/history.md").read_text(encoding="utf8")
+        lines = [line for line in guide.splitlines() if line.startswith("| 20")]
+        choices = [tuple(cell.strip() for cell in line.split("|")[1:3]) for line in lines]
+        expected = [(str(pick["year"]), pick["date"] or "未選週") for pick in self.series["picks"]]
+        self.assertEqual(choices, expected)

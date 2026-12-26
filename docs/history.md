@@ -42,10 +42,17 @@
 
 These UTF-8 tables retain both independently published inflow columns and source monthly totals. A blank is missing. No gap is imputed. Volumes are thousands of cubic metres, rainfall is millimetres. From 1 January 2001 through 25 December 2026. The published observations alone do not establish total releases, daily storage, or planned demand. Run `python -m unittest tests.test_history` offline to verify the snapshot. Source files and derived tables have separate SHA-256 columns in the provenance manifest.
 
-## 核算和鎖定星期一
+## 哪幾週能拿來對照真人
 
 `python scripts/audit_history.py --output audit-result` 逐年核對[年帳](annual.md)，將 26 期報告、每份原始資料的雜湊，以及選週結果存到新目錄。單純驗算可略去輸出參數。重算的來源與日期必須和 [weeks.json](../data/annual/weeks.json) 相同。選週通過之後，還要逐項檢查事前可得的輸入。
 
-- 2002 年 3 到 7 月、2004 年 1 到 6 月、2015 年 2 到 6 月各取重建蓄水最低的星期一早上。同量取最早的日期。比較未四捨五入的分數，不看當週放水量來打破平手。
-- 2021 年 5 月 25 日是原先固定的遊戲起點。其他年份沒有合格蓄水就留白。2002 年重建出負值，2015 年放水年合計超出容許範圍。
-- 歷史回顧允許用當年期末對帳。決定只能看過去的資料。選週檔的 input_hash 對應每年日表、兩張整理年表和原檔雜湊，見輸出目錄的 inputs.json。來源清冊按年表與每日實際使用的原檔各列一次。
+先訂出各年的月份範圍，再找出星期一日初重建蓄水量最少的一週。比較時保留完整精度，同量選較早的星期一。2021 年沿用遊戲指定的星期二。各週的起始日都在出題前固定。
+
+| 年份 | 起始日 | 判斷依據 |
+| --- | --- | --- |
+| 2002 | 未選週 | 3 月至 7 月的流量可查，無法確認當時的水位蓄水關係。 |
+| 2004 | 未選週 | 1 月至 6 月同樣缺乏可核對的蓄水基準。 |
+| 2015 | 2015-03-23 | [可核對的重建區間](stock.md)從 1 月 28 日開始。2 月至 6 月共 22 個星期一，當中 3 月 23 日的日初蓄水量最低，為 3,959.8 萬立方公尺。 |
+| 2021 | 2021-05-25 | 與玩家接班的那週一致，對照 5 月 25 至 31 日的平均放水量。 |
+
+選週時可以回顧年末資料來重建蓄水。提供給模型的[題目](decisions.md)只使用決定前可取得的資料。入選日期不能證明模型已經回答。選週檔的 `input_hash` 對應每年日表、兩張整理年表、獨立查核點和來源雜湊，可對照輸出目錄的 `inputs.json`。
