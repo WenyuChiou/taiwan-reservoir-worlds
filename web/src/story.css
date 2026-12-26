@@ -21,8 +21,8 @@
 @keyframes pulse{50%{stroke-width:6}}
 .skip-flight{position:absolute;right:var(--pad);bottom:39px}
 [data-beat=sea] .front,[data-beat=sea] .atlas-key,[data-beat=taiwan] .atlas-key{visibility:hidden}
-[data-beat=taiwan] .front{animation:rise .72s both}
-@keyframes rise{from{opacity:0;transform:translateY(17px)}}
+[data-beat=taiwan] .front{animation:rise .54s both}
+@keyframes rise{from{opacity:.87;transform:translateY(13px)}}
 [data-page=island] .question{max-width:60%}
 [data-page=island].flat .shade{
   background:linear-gradient(180deg,#031721cc,transparent 32%,transparent 79%,var(--page))

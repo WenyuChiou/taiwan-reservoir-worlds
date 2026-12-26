@@ -49,8 +49,8 @@ function askOne(i){
   const heading=esc(item.ask_zh).replace(/^(.*?(?:，|星期))(.+)$/u,'<span>$1</span><span>$2</span>')
   const rain=data.history.season.find(r=>r[0]==='2021-05-24')?.[2]
   const hint=i===1&&Number.isFinite(rain)?
-    `昨天，石門下了 ${fmt(rain)} mm 的雨。${measured()}`:
-    i===2?'這是最後一題。答完，換你開閘。':`石門水庫只剩 ${gameLevel()} ${waterBadge('（前日 17 時）')}。等一下，換你放水。`
+    `石門昨天下了 ${fmt(rain)} mm 的雨。${measured()}<br>每平方公尺能接到 ${fmt(rain)} 公升。`:
+    i===2?'想想平常的你。答完就換你開閘。':`石門水庫只剩 ${gameLevel()} ${waterBadge('（前日 17 時）')}。等一下，換你放水。`
   const progress=data.game.questions.map((_,k)=>`<i class="${k===i?'active':k<i?'past':''}"></i>`).join('')
   mount('quiz',`<div class="question">
     <p class="eyebrow">${i===0?'先答三題，讓 AI 猜你':'AI 猜你'}<span>${i+1} / 3</span></p>
@@ -60,7 +60,7 @@ function askOne(i){
       <span class="steps" aria-hidden="true">${progress}</span>
       <div role="group" aria-label="選一個答案" class="answers">${item.answers_zh.map((label,k)=>
         `<button class="answer" data-act="answer" data-pick="${k}"><span>${k?'B':'A'}</span>${esc(label)}</button>`).join('')}</div>
-      <div class="thin"><span>只是遊戲，不測個性。</span><button data-act="skip" class="text">跳過，直接放水 →</button></div>
+      <div class="thin"><span>只是一個遊戲，<wbr>不是測驗你的個性。</span><button data-act="skip" class="text">跳過，直接放水 →</button></div>
     </div>`,gameNotes())
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
@@ -157,7 +157,7 @@ function openingDrop() {
   const left=lineWorld(weekLine(g.amount,true),'you')
   const right=valid?lineWorld(weekLine(q.amount,true),'ai'):null
   const human=showPeople?spoken('<span class="who">● 當年的水庫人員</span>',old.release,'human','<span class="source">推估</span>'):'<span class="gap">示範版省略真人對照。</span>'
-  const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('<span class="who">■ AI 猜真人</span>',peopleGuess.amount,'ai',badge()):''
+  const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('<span class="who">■ AI 猜水庫人員</span>',peopleGuess.amount,'ai',badge()):''
   mount('reveal',`<div class="question"><p class="eyebrow">5 月 25 日 · 每天放水量 <span>萬 m³</span></p>
     <h1 id="revealTitle">這是你的決定。</h1></div>
     <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(q,g):''}</div>
@@ -174,9 +174,15 @@ function openingDrop() {
   const impact=at+.65
   const humanAt=valid?impact+1.6:at+.15
   const landing=$('aiLanding')
+  const title=$('revealTitle')
   let landed=null
+  const settle=()=>{
+    if(landed!==null||!landing.isConnected)return
+    landed=performance.now()
+    title.textContent=label
+  }
   const reached=e=>{
-    if(e.target===landing&&e.animationName==='fall')landed=performance.now()
+    if(e.target===landing&&e.animationName==='fall')settle()
   }
   landing.addEventListener('animationend',reached)
   landing.addEventListener('animationcancel',reached)
@@ -186,7 +192,7 @@ function openingDrop() {
     if(!valid||elapsed<=impact)return elapsed
     if(landed===null){
       if(landing.getAnimations?.().some(a=>a.animationName==='fall'&&a.playState==='running'))return impact
-      landed=performance.now()
+      settle()
     }
     return Math.min(elapsed,impact+(performance.now()-landed)/1000)
   }
@@ -199,7 +205,8 @@ function openingDrop() {
     $('stage').dataset.beat=['visitor','sealed','guess','operators','operatorsGuess'][turn]
     mask.hidden=!valid||turn===0||turn>=3
     mask.classList.toggle('burst',turn>=2)
-    $('revealTitle').textContent=turn<2?'這是你的決定。':label
+    title.textContent=turn<2?'這是你的決定。':
+      valid&&turn===2&&landed===null?'AI 猜你會放多少？':label
     $('aiLanding').hidden=!(valid&&turn>=2)
     $('previewLines').hidden=!(valid&&turn>=2)
     $('peopleLine').hidden=turn<3
@@ -213,7 +220,7 @@ function amountRows() {
   if(Number.isFinite(q?.amount))list.push(['AI 猜你',q.amount,'ai',badge()])
   if(old){
     list.push(['當年的水庫人員',old.release,'human','推估'])
-    if(Number.isFinite(people.items.people?.amount))list.push(['AI 猜真人',people.items.people.amount,'ai',badge()])
+    if(Number.isFinite(people.items.people?.amount))list.push(['AI 猜水庫人員',people.items.people.amount,'ai',badge()])
   }
   return list
 }
@@ -285,7 +292,8 @@ actions.film=()=>{
       <path d="M0 12 10 10 14 15 37 17 54 24 60 23 86 32 125 41 163 55 217 62 234 68 300 73V80H0Z" fill="url(#coast)"/>
       <path d="M0 22 29 25 90 43 137 58 171 67 233 76M0 38 25 40 105 63 149 78" stroke="#745237" fill="none"/>
       <path d="M0 ${40+Math.abs(offset)*40}H300V80H0Z" fill="#4dd7ce" opacity=".34"/>
-    </svg><i class="you" style="bottom:${50+offset*50}%"></i><i class="${role}" style="bottom:${50-offset*50}%"></i>`
+    </svg><i class="you" style="bottom:${50+offset*50}%"><b>◆ 你</b></i>
+    <i class="${role}" style="bottom:${50-offset*50}%"><b>${valid?'■':'┄'} ${otherName}</b></i>`
   $('loupe').querySelector('small').textContent=Math.abs(gap)<1e-12?'兩條線重合，蓄水率相同':
     `同段岸線示意 · 蓄水率差距放大 ${fmt(magnification)} 倍`
   let last=-1
@@ -304,7 +312,12 @@ actions.film=()=>{
     if(last===i)return
     last=i
     $('filmDate').textContent=`2021.05.${25+i}  ／  第 ${i+1} 天`
-    $('filmTitle').textContent=i===5?'第六天，大雨來了。':i===6?'七天後，水位留在哪裡？':i===4?'第五天，水開始回來了嗎？':'同一座山谷，兩個選擇。'
+    let dryDays=0
+    for(let j=i;j>=0&&week.rain[j]===0;j--)dryDays++
+    $('filmTitle').textContent=i===5?'第六天，大雨來了。':i===6?'七天後，水位留在哪裡？':
+      i===0?'同一座山谷，兩個選擇。':dryDays>1?`連續 ${dryDays} 天沒下雨了。`:
+      week.inflows[i]<left[i].applied?'今天，進的水比你放的少。':
+      week.inflows[i]>left[i].applied?'今天，進的水比你放的多。':'今天的進水和放水一樣多。'
     $('filmRain').innerHTML=`雨量 ${fmt(week.rain[i])} mm · 入流 ${fmt(week.inflows[i])} 萬 m³ ${measured()}`
   },()=>{
     $('endFilm').hidden=true;$('filmDone').hidden=false

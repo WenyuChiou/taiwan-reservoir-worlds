@@ -244,7 +244,7 @@ function eventAt(a,b,i) {
       const start=dayNumber(picked.date)
       const mean=sevenDayRelease(start)
       if(mean===null)return '<h2>七天放水紀錄不完整</h2><p>無法計算每日平均放水量。</p>'
-      return `<p class="event-meta">${dated(picked.date)} 起七天</p><h2>這週選來讓 AI 猜真人</h2>
+      return `<p class="event-meta">${dated(picked.date)} 起七天</p><h2>這週讓 AI 猜水庫人員會放多少水</h2>
         <p>真人每天平均放 ${fmt(mean)} 萬 m³（推估）。用前四週的水情，看能不能猜到這個選擇。</p>
         <button class="text" data-act="week-results">看選週方式與猜測 ↓</button>`
     }
@@ -314,7 +314,7 @@ function river(){
          <input id="historyDate" aria-label="跳到指定日" type="date" min="${strip.first}" max="${strip.last}">
          <button data-act="river-step" data-dir="1" aria-label="下一期">＋</button>
        </div>
-       <button class="text" data-act="week-results">AI 猜真人 ↓</button>
+       <button class="text" data-act="week-results">AI 猜水庫人員 ↓</button>
      </div>
    </div>`,
    `<p>真人放水量包含發電與洪水調節。蓄水是事後重建，不能證明當天的人知道後來會下多少雨。</p>

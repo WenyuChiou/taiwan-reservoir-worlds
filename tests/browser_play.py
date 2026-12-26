@@ -266,9 +266,12 @@ def play(browser, document, output, name, width, phone):
         here(page, "weekfilm")
         page.locator("#filmDone").wait_for(timeout=32000)
         assert "第 6 天降雨" in page.locator("#filmRain").inner_text()
+        assert page.locator("#loupe").is_visible()
+        assert page.locator("#etching i b").all_inner_texts() == ["◆ 你", "■ AI 猜你"]
         act(page, "go-minds")
         here(page, "minds")
         print("First flow (ms)", edge.head_sequence(page))
+        edge.compare_voices(page)
         if not page.locator("#stage.flat").count():
             act(page, "mind", 0)
             edge.trace_geometry(page)
@@ -373,6 +376,10 @@ def legibility(page, view):
         } else if(view.startsWith('quiz') || view==='island'){
           const title = lines(q('#content h1'))
           if(title.length>2 || title.some(t=>/[星時]$/.test(t))) issues.push(title)
+          if(view.startsWith('quiz')){
+            const note=lines(q('.thin>span'))
+            if(note.some(t=>t.endsWith('不')))issues.push(note)
+          }
         } else if(view==='slide' || view==='quick'){
           const rows=document.querySelectorAll('#consequences p')
           if(rows.length!==2) issues.push('Missing slider consequence')
@@ -463,6 +470,9 @@ def gallery_run(browser, document, dest, width):
         for index in range(4):
             act(page, "mind", index)
             snap(f"mind-{index+1}")
+        act(page, "listen")
+        snap("mind-pair")
+        act(page, "listen")
         act(page, "theory")
         snap("theory")
         page.keyboard.press("Escape")

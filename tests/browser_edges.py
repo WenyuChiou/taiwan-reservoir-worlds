@@ -687,11 +687,15 @@ def reveal_sequence(page, capture=None):
     """Time visible beats, including the CSS landing. The visitor has answered three questions."""
     page.evaluate("""()=>{
       const marks=window.observedBeats=[]
+      window.sealText={}
       const note=(name)=>marks.push([name,Math.round(performance.now())])
       const stage=document.querySelector('#stage')
       const watch=new MutationObserver(()=>{
         const next=stage.dataset.beat||stage.dataset.page
         if(next!==marks.at(-1)?.[0])note(next)
+        if(next==='guess'||next==='operators'){
+          window.sealText[next]=document.querySelector('#revealTitle').innerText
+        }
         if(next==='operatorsGuess'){
           const rect = q=>document.querySelector(q).getBoundingClientRect()
           const colour = q=>getComputedStyle(document.querySelector(q)).color
@@ -704,8 +708,15 @@ def reveal_sequence(page, capture=None):
         if(next==='result')watch.disconnect()
       })
       watch.observe(stage,{attributes:true,attributeFilter:['data-beat','data-page']})
+      stage.addEventListener('animationstart',function falling(e){
+        if(e.target.id==='aiLanding'&&e.animationName==='fall'){
+          window.sealText.falling=document.querySelector('#revealTitle').innerText
+          stage.removeEventListener('animationstart',falling)
+        }
+      })
       stage.addEventListener('animationend',function landed(e){
         if(e.target.id==='aiLanding'&&e.animationName==='fall'){
+          window.sealText.landed=document.querySelector('#revealTitle').innerText
           note('landed')
           stage.removeEventListener('animationend',landed)
         }
@@ -728,6 +739,12 @@ def reveal_sequence(page, capture=None):
         'visitor', 'sealed', 'guess', 'landed', 'operators', 'operatorsGuess', 'result'
     ], sequence
     events = dict(sequence)
+    labels = page.evaluate('window.sealText')
+    print('Sealed until landing', labels)
+    for beat in ('guess', 'falling'):
+        assert labels[beat] == 'AI 猜你會放多少？', labels
+    assert labels['landed'] == labels['operators'] == page.locator('#stage h1').inner_text(), labels
+    assert 'AI 猜水庫人員' in page.locator('.bars').inner_text()
     layout = page.evaluate("window.legend")
     print('Operator comparison', layout)
     assert layout['operator'] == 'rgb(128, 216, 255)', layout
@@ -776,6 +793,44 @@ def continue_by_keyboard(page):
     page.locator('[data-act=back-result]').click()
     page.locator('#stage[data-page=result]').wait_for()
     return focus
+
+
+def compare_voices(page):
+    """After the fourth head, show the last two distinct choices, not curated opposites."""
+    doc = json.loads(page.locator('#replay').text_content())
+    source = [doc['people']['items']['mind_'+m['id']] for m in doc['minds']]
+    heads = page.locator('.mind')
+    toggle = page.locator('#hearBoth')
+    toggle.press('Enter')
+    for i, j in ((2, 3), (3, 0), (0, 2), (2, 1)):
+        if j != 3:
+            heads.nth(j).press('Enter')
+        assert toggle.get_attribute('aria-pressed') == 'true'
+        spoken = page.locator('#twoVoices blockquote')
+        assert spoken.count() == 2 and spoken.first.is_visible()
+        names = page.locator('.mind-shore').all_inner_texts()
+        for side, k in enumerate((i, j)):
+            assert source[k]['answer']['thought_zh'] in spoken.nth(side).inner_text()
+            assert doc['minds'][k]['name_zh'] in names[side]
+        delta = abs(source[i]['amount'] - source[j]['amount'])
+        heading = page.locator('#mindTitle').inner_text()
+        if delta == 0:
+            assert '放得一樣多' in heading
+        else:
+            assert abs(float(re.search(r'[0-9.]+', heading)[0])-delta) <= .050001, heading
+        assert '七天沒進水' in page.locator('.question .eyebrow').inner_text()
+        assert 'AI 演的' in page.locator('.question').inner_text()
+        gap = page.evaluate("""()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          return [box('.mind-shores').top-box('#twoVoices').bottom,
+                  box('.mind-controls').top-box('#hearBoth').bottom,
+                  innerWidth-document.documentElement.scrollWidth]
+        }""")
+        assert min(gap) >= -1, gap
+    toggle.press('Enter')
+    assert not page.locator('#twoVoices').is_visible()
+    assert toggle.get_attribute('aria-pressed') == 'false'
+    assert '你' in page.locator('.mind-shore').first.inner_text()
 
 
 def check_shores(page, player=None):
@@ -870,6 +925,14 @@ def no_phantom_shore(page):
     page.locator(".mind").nth(2).click()
     assert page.locator(".mind-shore").count() == 1
     assert not page.locator("#marks .divider").count()
+    assert not page.locator('#hearBoth').is_visible()
+    page.locator('.mind').nth(0).click()
+    page.locator('#hearBoth').click()
+    assert page.locator('#twoVoices blockquote').count() == 2
+    page.locator('.mind').nth(3).click()
+    assert not page.locator('#hearBoth').is_visible()
+    assert not page.locator('#twoVoices blockquote, .mind-shore').count()
+    assert '沒有有效的回答' in page.locator('#mindVoice').inner_text()
 
 
 def played_ties(page):
@@ -893,3 +956,8 @@ def played_ties(page):
                 assert text.index("每天比你") < text.index("這兩種想法")
         left, right = page.locator(".mind-shore").all_inner_texts()
         assert "你" in left and "120" in left and "100" in right, (left, right)
+    for index in (1, 3, 0, 2):
+        page.locator(".mind").nth(index).click()
+    page.locator('#hearBoth').click()
+    assert '放得一樣多' in page.locator('#mindTitle').inner_text()
+    assert page.locator('#twoVoices blockquote').count() == 2

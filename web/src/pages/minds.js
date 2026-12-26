@@ -41,7 +41,7 @@ function minds(){
     return `<button type="button" class="mind" data-act="mind" data-index="${i}" aria-pressed="false">
       ${portrait(m,i,row.amount,max,ref)}
       <b>${esc(m.name_zh)}</b>
-      <span class="ai attribution">AI 演的</span><span class="mind-n">${Number.isFinite(row.amount)?'放 '+fmt(row.amount):'缺答'} ${badge()}</span>
+      <span class="sr">AI 演的</span><span class="mind-n">${Number.isFinite(row.amount)?'放 '+fmt(row.amount):'缺答'} ${badge()}</span>
       <span class="mind-result">${Number.isFinite(row.amount)?remaining(row.amount,'ai'):'沒有回答'}</span></button>`
   }).join('')
   const details=list.map((m,i)=>{
@@ -55,18 +55,23 @@ function minds(){
     </details></section>`
   }).join('')
   mount('minds',`<div class="question">
-    <p class="eyebrow">換一種想法 <span>2021.05.25</span></p>
+    <p class="eyebrow">換一種想法 <span>2021.05.25 · 假設七天沒進水</span></p>
     <h1 id="mindTitle">同一個早上，換個腦袋。</h1>
-    <blockquote id="mindVoice">${app.play?.phase==='result'?'點一顆頭，跟你剛才放的水比一比。':'點一顆頭。頭裡的水越多，它放得越多。'}</blockquote>
-    <p id="mindEffect"></p>
+    <blockquote id="mindVoice">點一顆頭，把它想放的水倒進河裡。</blockquote>
+    <p id="mindEffect">同一個 AI 演四種想法。頭越滿，放得越多。</p>
    </div>
-   <div id="reservoirPair"></div>
+   <div id="reservoirPair">
+     <div id="twoVoices" hidden></div>
+     <div id="mindValleys"></div>
+     <button type="button" class="text" data-act="listen" id="hearBoth"
+       aria-pressed="false" aria-controls="twoVoices" hidden></button>
+   </div>
    <div class="console mind-controls">
      <div class="heads" role="group" aria-label="選一種想法">
        <span id="moreMinds" class="all-seen" hidden></span>
        <span id="together" class="all-seen" hidden>七天沒進水 · 滿格是起點</span>
        ${buttons}</div>
-     <div class="mind-reference"><p>頭越滿，每天放越多，庫裡剩越少。</p>
+     <div class="mind-reference"><p>頭裡裝的是每天要放的水。</p>
        <small>萬 m³／天 · 虛線是${comparison?'當年七天的平均':'按蓄水量限制供水的基準'}</small>
        ${spoken(refWord,ref,comparison?'human':'rule',comparison?'推估':badge())}
        <small>${comparison?'平均每天的放水量':esc(week.rule_note)}</small>
@@ -81,7 +86,11 @@ function minds(){
   actions.theory=()=>detail('為什麼有這種想法',details)
   const controls=[...document.querySelectorAll('.mind')]
   const player=app.play?.phase==='result'?app.play.amount:null
-  let previous=null
+  let previous=null,listen=false
+  const toggle=$('hearBoth'),voices=$('twoVoices')
+  // Two recorded answers, in the order the visitor chose. No ranking or new replies.
+  const quotation=i=>`<div><strong>${esc(list[i].name_zh)} ${badge()}</strong>
+    <blockquote>「${esc(lookup[i].answer.thought_zh)}」</blockquote></div>`
   function dryWorld(n,role='ai'){
     if(!Number.isFinite(n))return world(week.start/week.capacity,0,role)
     const out=lineWorld(weekLine(n,true),role)
@@ -103,7 +112,10 @@ function minds(){
     if(prior!==null&&prior!==index)previous=prior
     const last=previous===null?null:lookup[previous].amount
     const valid=Number.isFinite(amount)
-    const played=Number.isFinite(player)
+    app.seen.add(m.id);app.hot=index
+    const canCompare=valid&&Number.isFinite(last)&&app.seen.size===list.length
+    if(!canCompare)listen=false
+    const played=!listen&&Number.isFinite(player)
     // Keep the visitor in the left-hand valley. Without a finished play
     // compare to the most recent distinct choice, including equal amounts.
     const anchor=played?player:last
@@ -111,13 +123,21 @@ function minds(){
     const name=played?'你':previous===null?'':list[previous].name_zh
     const role=played?'you':'ai'
     const left=paired?dryWorld(anchor,role):null
-    app.seen.add(m.id);app.hot=index
     const all=app.seen.size===list.length
     controls.forEach((button,i)=>{
       button.classList.toggle('visited',app.seen.has(list[i].id))
       button.setAttribute('aria-pressed',String(i===index))
     })
-    $('mindTitle').textContent=m.name_zh
+    const difference=listen?Math.abs(amount-last):0
+    const summary=difference===0?'這兩種想法，這次放得一樣多。':difference<.05?
+      '每天差不到 0.05 萬 m³':`每天差 ${fmt(difference)} 萬 m³`
+    $('mindTitle').innerHTML=listen?summary+' '+badge():esc(m.name_zh)
+    $('mindVoice').hidden=listen
+    voices.hidden=!listen
+    voices.innerHTML=listen?quotation(previous)+quotation(index):''
+    toggle.hidden=!canCompare
+    toggle.setAttribute('aria-pressed',String(listen))
+    toggle.textContent=listen?'回到一顆頭 ↩':'兩種想法並排看 ↔'
     $('mindVoice').textContent=valid?'「'+item.answer.thought_zh+'」':'這次沒有有效的回答，放水量留白。'
     const equal=valid&&last===amount
     let effect=esc(m.line_zh)
@@ -130,12 +150,13 @@ function minds(){
         `每天比${who}${amount>anchor?'多':'少'}放 ${fmt(gap)} 萬 m³ ${badge()}`
       effect=diff+(tie?' · '+tie:'')
     }
-    $('mindEffect').innerHTML=valid?effect:''
+    $('mindEffect').innerHTML=!valid?'':listen?'AI 演的 · 再點一顆頭，和上一顆並排看。':effect
     $('marks').innerHTML=paired?'<div class="divider"></div>':''
-    $('reservoirPair').innerHTML=valid?`
+    $('mindValleys').innerHTML=valid?`
       <div class="mind-shores">${paired?shore(name,anchor,role):''}${shore(m.name_zh,amount,'ai')}</div>
-      <small>每天放水量（萬 m³） · 七天零入流試算</small>`:''
-    say([m.name_zh,$('mindVoice').textContent,$('mindEffect').textContent,$('reservoirPair').textContent].join('，'))
+      <small>${listen?'每天放水量（萬 m³）':'AI 演的 · 每天放水量（萬 m³）'}</small>`:''
+    say([listen?summary+'，'+voices.textContent:m.name_zh+'，'+$('mindVoice').textContent,
+      $('mindEffect').textContent,$('mindValleys').textContent].join('，'))
     const button=controls[index], icon=button.querySelector('svg')
     const old=before.fill[0]
     const setBlend=k=>{
@@ -156,7 +177,7 @@ function minds(){
       $('moreMinds').hidden=all
       if(all) {
         $('stage').classList.add('compared')
-        $('together').hidden=false
+        $('together').hidden=listen
       }
     }
     stage.running=null
@@ -173,6 +194,11 @@ function minds(){
       setBlend(ease(p/.80))
       if(stream)stream.advance(p)
     },finish)
+  }
+  actions.listen=()=>{
+    if(toggle.hidden)return
+    listen=!listen
+    change(app.hot,false)
   }
   actions.mind=el=>change(Number(el.dataset.index),true)
   if(app.hot!==null)change(app.hot,false)
