@@ -17,6 +17,7 @@ class Observation:
     inflow: float | None
     rain_mm: float | None
     candidate_release: float | None  # components only, never approved by default
+    power_release: float | None = None
 
 
 def read_days(first: date, last: date, folder=ROOT / "data/history"):
@@ -32,9 +33,12 @@ def read_days(first: date, last: date, folder=ROOT / "data/history"):
                 if day != expected:
                     raise MissingSource(f"Expected {expected}, received {day}")
                 values = [row[k] for k in ("flood_sediment_kt", "power_kt", "direct_kt")]
+                if any(int(v) < 0 for v in values if v):
+                    raise ValueError(f"Negative release component on {day}")
                 yield Observation(day, int(row["inflow_kt"]) / 10 if row["inflow_kt"] else None,
                                   float(row["rain_mm"]) if row["rain_mm"] else None,
-                                  sum(map(int, values)) / 10 if all(values) else None)
+                                  sum(map(int, values)) / 10 if all(values) else None,
+                                  int(row['power_kt']) / 10 if row['power_kt'] else None)
                 expected += timedelta(days=1)
     if expected != last + timedelta(days=1):
         raise MissingSource(f"Observations stop before {expected}")

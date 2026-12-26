@@ -49,6 +49,7 @@ class Account:
     effective_from: date
     source: str
     opening_source: str
+    power: Fraction | None = None
 
 
 @dataclass(frozen=True)
@@ -83,9 +84,12 @@ def accounts(path: Path = ANNUAL):
             if raw["opening_source"] == "previous_december_31":
                 if year - 1 not in rows or values[0] is None or values[0] != rows[year - 1].end:
                     raise ValueError("Unverified opening stock")
+            power = number(raw["power"])
+            if power is not None and power < 0:
+                raise ValueError("Negative generation release")
             rows[year] = Account(year, *values, raw["ops_status"], cap,
                                  date.fromisoformat(raw["effective_from"]), raw["ops_workbook"],
-                                 raw["opening_source"])
+                                 raw["opening_source"], power)
     return rows
 
 
