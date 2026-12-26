@@ -1,0 +1,38 @@
+{
+  "version": "shimen-weeks-v1",
+  "through": "2026-12-25",
+  "input_hash": "19ac736163d24deb4e52c7a14c6763d5fa65fb222bbe6b1678e6cbaaf086f94d",
+  "policy": "lowest-opening-earliest-monday",
+  "weeks": [
+    {
+      "year": 2002,
+      "date": null,
+      "reason": [
+        "stock_bounds"
+      ]
+    },
+    {
+      "year": 2004,
+      "date": "2004-02-02",
+      "candidates": 26,
+      "opening_exact": "826669/305",
+      "window": [
+        1,
+        6
+      ]
+    },
+    {
+      "year": 2015,
+      "date": null,
+      "reason": [
+        "annual_outflow"
+      ]
+    },
+    {
+      "year": 2021,
+      "date": "2021-05-25",
+      "fixed": true,
+      "reason": []
+    }
+  ]
+}

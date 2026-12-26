@@ -39,6 +39,23 @@ class Annual(unittest.TestCase):
         self.assertTrue(within(0, 0))
         self.assertFalse(within(F(1, 10000), 0))
 
+    def test_residual_loss_and_overflow_boundaries(self):
+        records, days = example()
+        year = records[2002]
+        for delta, expected in [(F(), True), (F(1, 1000), False)]:
+            # Loss accounts for the annual discrepancy, while daily release
+            # matches the implied comparison volume exactly.
+            account = replace(year, end=F(450) - delta, loss=F(50) + delta)
+            result = replay_year(2002, days, {2002: account})
+            self.assertEqual(result.report["ok"], expected)
+            self.assertEqual(result.report["outflow_gap_pct"], 0)
+            self.assertEqual(bool(result.history), expected)
+            account = replace(year, start=F(1050) + delta, end=F(1050) + delta)
+            result = replay_year(2002, days, {2002: account})
+            self.assertEqual(result.report["ok"], expected)
+            self.assertEqual(len(result.report["over_capacity"]), 365)
+            self.assertEqual(bool(result.history), expected)
+
     def test_repeated_cells_and_visible_precision(self):
         data = fromstring('<row xmlns:t="urn:oasis:names:tc:opendocument:xmlns:table:1.0">'
                           '<t:table-cell t:number-columns-repeated="3"/>'
@@ -98,6 +115,30 @@ class Annual(unittest.TestCase):
         result = replay_year(2002, obs, records)
         self.assertEqual(result.report["failures"], ["stock_bounds"])
         self.assertFalse(result.history)
+
+    def test_22_replay_every_year_and_pin_selections(self):
+        from pipeline.simulate.calendar_audit import verified
+        results, sources, selected = verified()
+        self.assertEqual(len(sources), 28)
+        self.assertEqual(sum(r.report["days"] for r in results.values()), 9490)
+        self.assertEqual([k for k, r in results.items() if r.report["ok"]],
+                         [2003, 2004, 2007, 2008, 2016, 2017, 2019, 2020,
+                          2021, 2022, 2023, 2025])
+        for year, outcome in results.items():
+            report = outcome.report
+            if report["ok"]:
+                self.assertEqual(len(outcome.history), report["days"])
+                self.assertEqual(report["replay_max_error"], 0)
+                self.assertEqual(outcome.history[-1].closing, accounts()[year].end)
+            else:
+                self.assertTrue(report["failures"])
+                self.assertFalse(outcome.history)
+        self.assertEqual(results[2002].report["first_bound_failure"], "2002-04-28")
+        self.assertEqual(results[2015].report["failures"], ["annual_outflow"])
+        self.assertEqual(results[2026].report["missing_flow_dates"],
+                         ["2026-05-20", "2026-06-25", "2026-07-11"])
+        self.assertEqual([r["date"] for r in selected["weeks"]],
+                         [None, "2004-02-02", None, "2021-05-25"])
 
     def test_annual_sources_and_selection_anchors(self):
         root = Path(__file__).resolve().parents[1]

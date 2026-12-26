@@ -1,6 +1,6 @@
 # 石門水庫逐日資料
 
-[經濟部水利署北區水資源分署的營運統計](https://web.wra.gov.tw/shihmen/cl.aspx?n=7471)提供入流量、運轉水量及降雨量。這份快照從 2018 年 1 月 1 日到 2026 年 12 月 25 日。CSV 用 UTF-8 及 LF，空欄是缺資料，0 是來源明列的零。沒有插值。
+[經濟部水利署北區水資源分署的營運統計](https://web.wra.gov.tw/shihmen/cl.aspx?n=7471)提供入流量、運轉水量及降雨量。這份快照從 2001 年 1 月 1 日到 2026 年 12 月 25 日。CSV 用 UTF-8 及 LF，空欄是缺資料，0 是來源明列的零。沒有插值。
 
 ## 如何讀取
 
@@ -18,9 +18,9 @@
 | allocated_kt | 標的總配水 | 已配水量，不能當成事前計畫 |
 | rain_mm | 石門水庫日降雨量 | 各年網頁日表。當次雨量 ODS 所有日格都是空白 |
 
-2020 和 2024 年 2 月 29 日的降雨量缺值。這兩天網頁入流量也空白，但入流量 ODS 有數字。2026 年 5 月 20 日、6 月 25 日、7 月 11 日的入流量缺值。運轉表的零值保留在自己的欄位。加總已報告的每日入流與入流量月表相符，無法由此判定缺日為零。運轉表的數字可能與入流量表或自行加總不同。例如 2021 年入流量月表加總 1,365,904 千噸，運轉月表的入流量加總 1,365,898 千噸，運轉日表合計 1,365,927 千噸。官網運轉頁的全年標題另列 1,365,899 千噸。保留日表與月表的欄位，不強制對平。2024 年 2 月降雨月表為 48 毫米，已報日值合計 47 毫米，沒有用差額回填閏日。
+2004 到 2024 每個閏年 2 月 29 日的降雨量缺值。這六天網頁入流量也空白，但入流量 ODS 有數字。2026 年 5 月 20 日、6 月 25 日、7 月 11 日的入流量缺值。運轉表的零值保留在自己的欄位。加總已報告的每日入流與入流量月表相符，無法由此判定缺日為零。運轉表的數字可能與入流量表或自行加總不同。例如 2021 年入流量月表加總 1,365,904 千噸，運轉月表的入流量加總 1,365,898 千噸，運轉日表合計 1,365,927 千噸。官網運轉頁的全年標題另列 1,365,899 千噸。保留日表與月表的欄位，不強制對平。2024 年 2 月降雨月表為 48 毫米，已報日值合計 47 毫米，沒有用差額回填閏日。
 
-這批表格無法直接證明總放水量、每日蓄水或計畫需求，沒有替缺少的年度核對資料指定虛構值。
+推估放水含發電與洪水調節。逐日表沒有蓄水量，須另查[年表](annual.md)才能回推。無法逐年對帳時，保留流量、雨量，蓄水留白。
 
 ## 重現檢查
 
@@ -32,4 +32,12 @@
 
 ## English
 
-These UTF-8 tables retain both independently published inflow columns and source monthly totals. A blank is missing. No gap is imputed. Volumes are thousands of cubic metres, rainfall is millimetres. The last date is 25 December 2026. The published observations alone do not establish total releases, daily storage, or planned demand. Run `python -m unittest tests.test_history` offline to verify the snapshot. Source files and derived tables have separate SHA-256 columns in the provenance manifest.
+These UTF-8 tables retain both independently published inflow columns and source monthly totals. A blank is missing. No gap is imputed. Volumes are thousands of cubic metres, rainfall is millimetres. From 1 January 2001 through 25 December 2026. The published observations alone do not establish total releases, daily storage, or planned demand. Run `python -m unittest tests.test_history` offline to verify the snapshot. Source files and derived tables have separate SHA-256 columns in the provenance manifest.
+
+## 核算和鎖定星期一
+
+`python scripts/audit_history.py --output audit-result` 逐年核對[年帳](annual.md)，將 26 期報告、每份原始資料的雜湊，以及選週結果存到新目錄。單純驗算可略去輸出參數。重算的來源與日期必須和 [weeks.json](../data/annual/weeks.json) 相同。選週通過之後，還要逐項檢查事前可得的輸入。
+
+- 2002 年 3 到 7 月、2004 年 1 到 6 月、2015 年 2 到 6 月各取重建蓄水最低的星期一早上。同量取最早的日期。比較未四捨五入的分數，不看當週放水量來打破平手。
+- 2021 年 5 月 25 日是原先固定的遊戲起點。其他年份沒有合格蓄水就留白。2002 年重建出負值，2015 年放水年合計超出容許範圍。
+- 歷史回顧允許用當年期末對帳。決定只能看過去的資料。選週檔的 input_hash 對應每年日表、兩張整理年表和原檔雜湊，見輸出目錄的 inputs.json。來源清冊按年表與每日實際使用的原檔各列一次。

@@ -20,16 +20,19 @@ def setup():
     from pipeline.llm.rounds import people
 
     provenance = ROOT / "data/PROVENANCE.csv"
+    required = {f"data/history/shimen-{year}-{interval}.csv" for year in range(2001, 2027)
+                for interval in ("daily", "monthly")}
+    required.update(("data/annual/shimen.csv", "data/annual/sources.csv", "data/annual/weeks.json"))
     verified = set()
     with provenance.open(encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle):
-            if not row["path"].startswith("data/history/"):
+            if row["path"] not in required:
                 continue
             path = (ROOT / row["path"]).resolve()
-            if not path.is_relative_to(ROOT / "data/history") or sha256(path.read_bytes()).hexdigest() != row["sha256"]:
+            if not path.is_relative_to(ROOT / "data") or sha256(path.read_bytes()).hexdigest() != row["sha256"]:
                 raise SystemExit("A history file changed. See data/PROVENANCE.csv")
-            verified.add(path)
-    if len(verified) != 18:
+            verified.add(row["path"])
+    if verified != required:
         raise SystemExit("Incomplete Shimen data")
     print(f"Python {sys.version.split()[0]}, SQLite {sqlite3.sqlite_version}, "
           f"{len(verified)} data files, {len(people.minds())} minds. No packages to install.")

@@ -39,16 +39,16 @@ class History(unittest.TestCase):
                          [1636, 710, 551, 379, 435, 3604, 9831, 7555, 6812, 3840, 5853])
 
     def test_contiguous_calendar_without_filling(self):
-        rows = [r for year in range(2018, 2027)
+        rows = [r for year in range(2001, 2027)
                 for r in read(SNAPSHOT / f"shimen-{year}-daily.csv")]
-        cursor = date(2018, 1, 1)
+        cursor = date(2001, 1, 1)
         for row in rows:
             self.assertEqual(row["day"], cursor.isoformat())
             self.assertEqual(tuple(row)[1:], FIELDS)
             cursor += timedelta(days=1)
         self.assertEqual(cursor, date(2026, 12, 26))
         self.assertEqual([r["day"] for r in rows if r["rain_mm"] == ""],
-                         ["2020-02-29", "2024-02-29"])
+                         [f"{year}-02-29" for year in range(2004, 2025, 4)])
         self.assertEqual([r["day"] for r in rows if r["inflow_kt"] == ""],
                          ["2026-05-20", "2026-06-25", "2026-07-11"])
         self.assertEqual(integer("0"), 0)
@@ -75,8 +75,19 @@ class History(unittest.TestCase):
             self.assertEqual(r["license"], LICENSE)
             self.assertEqual(len(read(path)), int(r["rows"]))
             paths.add(path)
-        self.assertEqual(len(paths), 18)
+        self.assertEqual(len(paths), 52)
         self.assertEqual(paths, set(SNAPSHOT.glob("*.csv")))
+
+    def test_months_keep_every_reported_day(self):
+        for year in range(2001, 2027):
+            rows = read(SNAPSHOT / f"shimen-{year}-daily.csv")
+            monthly = read(SNAPSHOT / f"shimen-{year}-monthly.csv")
+            self.assertEqual(len(monthly), 12)
+            for month, record in enumerate(monthly, 1):
+                self.assertEqual(record["month"], f"{year}-{month:02}")
+                total = sum(int(r["inflow_kt"]) for r in rows
+                            if r["day"][:7] == record["month"] and r["inflow_kt"])
+                self.assertEqual(total, int(record["inflow_kt"]))
 
     def test_html_excludes_forms_and_keeps_columns(self):
         t = Tables()

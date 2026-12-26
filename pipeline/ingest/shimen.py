@@ -230,7 +230,7 @@ def read_year(folder: Path, year: int, cut: date):
 def build(folder: Path, output: Path, cut: date = date(2026, 12, 25)):
     destination = output / "history"
     provenance, reports = [], []
-    for year in range(2018, cut.year + 1):
+    for year in range(2001, cut.year + 1):
         rows, monthly, sources, differences = read_year(folder, year, cut)
         missing = {name: [r[0] for r in rows if r[i] is None]
                    for i, name in enumerate(FIELDS, 1)}
