@@ -30,6 +30,7 @@ class Personal(unittest.TestCase):
         self.ini.write_text(SETTINGS, encoding="utf8")
         self.output = io.StringIO()
         self.requests = []
+        self.errors = []
         self.reply = "ok"
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("network")))
         self.enterContext(patch.object(api.os, "environ", {}))
@@ -55,10 +56,12 @@ class Personal(unittest.TestCase):
                 def read(self, *args):
                     raise api.http.client.IncompleteRead(b"")
 
-            raise api.urllib.error.HTTPError(req.full_url, 503, "", {}, ShortRead())
+            self.errors.append(api.urllib.error.HTTPError(req.full_url, 503, "", {}, ShortRead()))
+            raise self.errors[-1]
         if self.reply == "allocation":
             payload = json.dumps({"errors": [{"code": 3036, "message": DUMMY}]}).encode()
-            raise api.urllib.error.HTTPError(req.full_url, 429, "", {}, io.BytesIO(payload))
+            self.errors.append(api.urllib.error.HTTPError(req.full_url, 429, "", {}, io.BytesIO(payload)))
+            raise self.errors[-1]
         if self.reply == "oversized":
             return LocalReply(b"x" * 1_000_001)
         message = dict(content=json.dumps(example_answer(body)), reasoning="discard this reasoning")
@@ -141,7 +144,32 @@ class Personal(unittest.TestCase):
                         self.execute()
                     self.assertNotIn(DUMMY, str(stopped.exception))
                 self.assertEqual(len(self.requests), 1)
+                self.assertTrue(all(err.closed for err in self.errors))
                 self.assert_clean()
+
+    def test_normalize_only_the_checkout_parent(self):
+        # Windows may spell a temporary parent with an 8.3 alias.
+        inner = self.root / "inner"
+        inner.mkdir()
+        with patch.object(run, "ROOT", inner / ".."):
+            self.execute(count=1)
+        self.execute(count=1)
+        self.assertEqual(len(self.requests), 1)
+        self.assert_clean()
+
+    def test_rejects_an_external_ledger_path(self):
+        actual = Path.resolve
+        outside = self.root / "elsewhere"
+
+        def redirect(path, *args, **kwargs):
+            if path.name == "personal" and path.parent.name == ".ledger":
+                return outside
+            return actual(path, *args, **kwargs)
+
+        with patch.object(Path, "resolve", redirect), self.assertRaises(SystemExit):
+            self.execute(count=1)
+        self.opener.assert_not_called()
+        self.assertFalse(outside.exists())
 
     def test_budgets_apply_before_transport(self):
         ledger = api.Ledger(self.root / ".ledger/personal")

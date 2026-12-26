@@ -280,8 +280,9 @@ def send_to_cloudflare(body, *, credentials=None):
             return r.status, data
     except urllib.error.HTTPError as e:
         try:
-            codes = [x["code"] for x in json.loads(e.read(100_000)).get("errors", [])
-                     if isinstance(x, dict) and type(x.get("code")) is int]
+            with e:
+                codes = [x["code"] for x in json.loads(e.read(100_000)).get("errors", [])
+                         if isinstance(x, dict) and type(x.get("code")) is int]
         except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError, RecursionError):
             codes = []
         return e.code, {"error_codes": codes}       # the address holds the account id, so it is never repeated in a message

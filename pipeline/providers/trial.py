@@ -120,8 +120,11 @@ def compare(root: Path, count: int, offline: bool):
     if type(count) is not int or not 1 <= count <= len(ARMS):
         raise SystemExit("Choose 1, 2 or 3 decisions")
     try:
+        # Resolve the checkout first. Its parent may have a Windows short name.
+        # Nothing below this root may redirect the personal ledger elsewhere.
+        root = root.resolve(strict=True)
         folder = root / ".ledger" / ("sample" if offline else "personal")
-        if folder.resolve() != folder.absolute() or (folder / ".git").exists():
+        if folder.resolve() != folder or (folder / ".git").exists():
             raise api.Stop("local folder only")
         ledger = api.Ledger(folder)
         if any(f.is_symlink() for f in folder.rglob("*")):
