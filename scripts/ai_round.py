@@ -108,7 +108,7 @@ def main(argv=None):
     ledger = api.Ledger(os.environ["AI_LEDGER_DIR"])
     if not ledger.shared or ledger.dir.is_relative_to(ROOT) or manifest.is_relative_to(ROOT):
         raise api.Stop("The shared ledger and evidence must be outside the public code tree")
-    execute(inputs, ledger, manifest.parent / "locks" / "annual-3", production=opts.production)
+    execute(inputs, ledger, manifest.parent / "locks" / "annual-3-attempts", production=opts.production)
     return 0
 
 

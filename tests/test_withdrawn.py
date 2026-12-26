@@ -54,7 +54,7 @@ class Reserved(unittest.TestCase):
                     action()
             self.assertEqual(self.ledger.calls("r1"), 0)
             self.assertEqual(self.ledger.neurons_today(), 0)
-            self.assertEqual(self.ledger.remaining("r1"), 47)
+            self.assertEqual(self.ledger.remaining("r1"), 60)
             self.assertEqual(self.ledger.remaining("r3"), 20)
             self.assertEqual(self.manifest(), before)
 
@@ -72,6 +72,8 @@ class Reserved(unittest.TestCase):
             other = api.Ledger(self.ledger.dir)
             next(self.outbox.glob("*.json")).unlink()
             with self.assertRaises(api.Stop):
+                self.ledger.open()
+            with self.assertRaises(api.Stop):
                 other.open()
             for raw in (b"{}", b"broken", b'{"version":2,"retired":[]}',
                         b'{"version":1,"retired":["malformed"]}'):
@@ -79,14 +81,33 @@ class Reserved(unittest.TestCase):
                 with self.assertRaises(api.Stop):
                     api.Ledger(self.ledger.dir).open()
 
-    def test_ledger_cap_is_not_just_the_number_of_charged_calls(self):
-        with patch.object(self.ledger, "retired", return_value=self.keys, create=True):
-            for i in range(47):
+    def test_sending_one_of_the_archived_questions_is_always_a_hard_stop(self):
+        with patch.object(self.ledger, "retired", return_value=self.keys):
+            self.ledger.write(dict(id="a", key=self.old[0]["key"], part="r1",
+                                   at=api.now().isoformat(), neurons=1, status="failed"))
+            with self.assertRaisesRegex(api.Stop, "retired"):
+                self.ledger.remaining("r1")
+
+    def test_pending_and_failed_attempts_share_the_same_ceiling(self):
+        before = self.manifest()
+        with patch.object(self.ledger, "retired", return_value=self.keys):
+            for i in range(59):
                 self.ledger.write(dict(id=str(i), key=api.digest({"done": i}), part="r1",
-                                       at=api.now().isoformat(), neurons=1, status="ok"))
+                                       at=api.now().isoformat(), neurons=1, status="failed"))
+            q = prior(999)
+            with self.assertRaises(api.Waiting):
+                api.ask(q["body"], "r1", self.ledger, send=api.outbox)
+            self.assertEqual(self.ledger.open(), [q])
+            with self.assertRaises(api.Waiting):
+                api.ask(prior(1000)["body"], "r1", self.ledger, send=api.outbox)
+            self.assertEqual(self.ledger.open(), [q])
+            api.claim(q["key"], self.ledger)
+            self.assertEqual(self.ledger.remaining("r1"), 0)
+            api.record(q["key"], {}, self.ledger, status=408)
+            self.assertEqual(self.ledger.calls("r1"), 60)
             with self.assertRaises(api.OverBudget):
-                api.ask(prior(999)["body"], "r1", self.ledger, send=api.outbox)
-            self.assertEqual(len(self.manifest()), 13)
+                api.ask(prior(1001)["body"], "r1", self.ledger, send=api.outbox)
+            self.assertEqual(before, self.manifest())
 
     def test_detached_rehearsal_reserves_core_and_replays_without_resend(self):
         before = self.manifest()
@@ -94,16 +115,19 @@ class Reserved(unittest.TestCase):
                 patch.object(self.ledger, "retired", return_value=self.keys, create=True):
             inputs = measured_inputs()
             result, sizes = execute(inputs, self.ledger, self.work, fixture=fake_round, verbose=False)
-            self.assertEqual(sizes[:2], [13, 4])
-            self.assertEqual(result["people/2021-05-25.json"]["earlier_weeks"][-1]["status"], "budget")
-            self.assertEqual(self.ledger.calls("r1"), 47)
-            self.assertEqual(self.ledger.remaining("r1"), 0)
+            self.assertEqual(sizes[:3], [13, 1, 4])
+            weeks = result["people/2021-05-25.json"]["earlier_weeks"]
+            self.assertEqual([w["status"] for w in weeks], ["unavailable", "unavailable", "ok"])
+            self.assertEqual(weeks[-1]["date"], "2015-03-23")
+            self.assertGreaterEqual(self.ledger.calls("r1"), 48)
+            self.assertLessEqual(self.ledger.calls("r1"), 60)
+            self.assertLessEqual(self.ledger.neurons_today(), 5000)
+            self.assertEqual(self.ledger.remaining("r1"), 60 - self.ledger.calls("r1"))
             self.assertEqual(self.manifest(), before)
             self.assertFalse(set(row["key"] for row in self.ledger.rows()) & self.keys)
             self.assertTrue(all(row["test_only"] for row in self.ledger.rows()))
             arms = result["policy/drought_2020_21.json"]["arms"]
             self.assertTrue(all(len(arm["days"]) == 308 for arm in arms.values()))
-            self.assertTrue(any(r["rule_check"]["decided_by"] == "code_no_calls_left"
-                                for r in arms["gate"]["records"]))
+            self.assertTrue(all(r["rule_check"]["ok"] for r in arms["gate"]["records"]))
             replay = execute(inputs, self.ledger, self.work, fixture=lambda _: self.fail("again"), verbose=False)
             self.assertEqual(replay, (result, []))

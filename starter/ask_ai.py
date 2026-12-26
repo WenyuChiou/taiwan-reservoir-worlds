@@ -173,7 +173,7 @@ class Ledger:
         return helper
 
     def retired(self):
-        """Unsent, frozen questions still occupy space. Never count them as billed."""
+        """Permanently withdrawn drafts. They must be intact and can never be claimed."""
         if not self.shared:
             return frozenset()
         if self._retired is None:
@@ -200,9 +200,14 @@ class Ledger:
         return self._retired
 
     def remaining(self, part):
-        """Total uncharged slots before subtracting any active outbox reservations."""
-        withheld = len(self.retired()) if part == "r1" else 0
-        return BUDGET["calls_max"][part] - withheld - self.calls(part)
+        """Attempts still possible, before reserving the dispatchable outbox."""
+        if part == "r1":
+            blocked = self.retired()
+            if blocked and any(r.get("key") in blocked for r in self.rows()):
+                raise Stop("attempt against a retired request")
+        # Every started call counts, even a timeout or a missing receipt. An
+        # archived draft cannot have a row and is never returned by open().
+        return BUDGET["calls_max"][part] - self.calls(part)
 
     def question(self, key):
         if key in self.retired():
@@ -223,8 +228,10 @@ class Ledger:
 
     def open(self):
         blocked = self.retired()
-        return [self.question(f.stem) for f in sorted((self.dir / "outbox").glob("*.json"))
-                if f.stem not in blocked]
+        entries = sorted((self.dir / "outbox").glob("*.json"))
+        if not blocked.issubset(f.stem for f in entries):
+            raise Stop("missing retired question")
+        return [self.question(f.stem) for f in entries if f.stem not in blocked]
 
     def save(self):
         """The operator supplies the audited private-branch publisher, never a shell command."""
@@ -571,7 +578,7 @@ def main(argv):
     if what == "budget":
         print(f"today {ledger.neurons_today():.0f} of {BUDGET['stop_at_neurons_per_day']} neurons")
         if ledger.shared:
-            print(f"unsent and retired: {len(ledger.retired())} slots, zero charges")
+            print(f"withdrawn, never dispatchable: {len(ledger.retired())} drafts, zero attempts")
         for part, cap in BUDGET["calls_max"].items():
             print(f"{part}: {ledger.calls(part)} of {cap} calls")
         return 0
