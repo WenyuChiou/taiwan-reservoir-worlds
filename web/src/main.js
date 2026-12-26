@@ -5,7 +5,7 @@ function chapters(){
   const explain={world:'飛近石門水庫',choose:'答三題，再打開猜測',minds:'同一座山谷，四種想法',
     log:'看看哪一步會退回',rules:'只有規則不同，水位差多少',drought:'走過大旱的 308 天',
     history:'拖到當天看放水與決定',island:'找到石門和其他水庫',
-    about:'讓 AI 做決定，也讓人管得住',method:'從一筆水量往回查'}
+    about:'讓 AI 做決定，也讓人管得住',method:'從一筆水量往回查',system:'在本機演練缺值和改版'}
   const links=Object.entries(pages).map(([key,[title]],i)=>
     `<button data-act="go-${key}" ${app.route===key?'aria-current="page"':''}>
       <i>${String(i+1).padStart(2,'0')}</i>
@@ -24,6 +24,12 @@ function navigate(key){
   else location.hash=key
 }
 function render(){
+  try{showRoute()}catch{
+    if($('modal').open)$('modal').close()
+    fault('這一頁的紀錄不完整。')
+  }
+}
+function showRoute(){
   if($('modal').open)$('modal').close()
   chartData.clear()
   const key=route()
@@ -63,14 +69,17 @@ function mount(name,html,extra=''){
     nav.lastElementChild.style.marginRight=(18+tail)+'px'
     nav.scrollLeft=left
   }
-  $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">平面示意圖 · 湖形與燈火為示意</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
+  $('content').innerHTML=html+`<aside class="terrain-note"><span class="flatText">無法顯示 3D，改用平面示意圖 · 湖形與燈火為示意</span><span class="solidText">Copernicus DEM · ${name==='island'?'高度 ×5 · 位置約略':name==='home'?'台灣 ×5 · 石門 ×2.1 · 湖底推估 · 細線為滿庫':'高度 ×2.1 · 湖底推估 · 燈火示意'}</span></aside>`
   $('below').innerHTML=extra+(app.tour?'<p class="stair">'+pill(app.tour===9?'開始遊戲 '+arrow:'故事下一步 '+arrow,'turn-next',true)+'</p>':'')
   $('caveat').textContent='用過去的資料重播，AI 可能已看過部分答案。這個例子無法證明 AI 能預測真人。'
   window.scrollTo(0,0)
   $('content').focus({preventScroll:true})
 }
-function fault(){
-  $('app').innerHTML='<section class="fault"><h1>讀不到這份重播。</h1><p>資料不完整，暫時不能顯示水量。</p><button class="primary" data-act="retry">再試一次</button></section>'
+function fault(reason='資料不完整。'){
+  window.removeEventListener('hashchange',render)
+  document.querySelector('.skip').hidden=true
+  stage?.suspend()
+  $('app').innerHTML=`<section role="alert" class="fault"><h1>讀不到這份重播。</h1><p>${esc(reason)}暫時不能顯示水量。</p><button class="primary" data-act="retry">再試一次</button></section>`
 }
 actions.retry=()=>location.reload()
 document.addEventListener('click',event=>{
@@ -85,15 +94,16 @@ document.addEventListener('click',event=>{
 })
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();$('content').focus()})
 function start(){
+  let terrain
   try{
-    data=JSON.parse($('replay').textContent)
-    ;({week,people,policy}=data)
-    if(people.track!=='check'||week.track!=='policy'||policy.track!=='policy'||
-       data.info.track!=='index'||data.reservoirs.track!=='index')return fault()
-    sample=data.info.sample
+    const reason=replayProblem()
+    if(reason)return fault(reason)
   }catch{return fault()}
-  stage=new Landscape(JSON.parse($('terrain').textContent))
+  try{terrain=loadLandscape()}catch{return fault('地形檔案無法讀取。')}
+  if(sample&&typeof offerChecks==='function')offerChecks(pages)
+  stage=new Landscape(terrain)
   window.addEventListener('hashchange',render)
   render()
+  $('startup')?.remove()
 }
 start()

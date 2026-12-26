@@ -19,7 +19,7 @@ function gateTrail(branch=policy){
 function failureList(key,arm){
   const bad=arm.records.filter(r=>r.failure||r.rule_check.decided_by!=='model'||r.status!=='locked')
   const paused=arm.stopped?`<p>${armName(key)} AI 跑到這裡。${esc(arm.stopped)} 起沒有下一筆決定，水面留在最後有資料的那天。</p>`:''
-  return paused+(bad.length?bad.map(r=>`<p>${armName(key)} · ${esc(r.period.from)}　${r.status==='model_failed'?'沒有可比較的模型回答':'程式代為決定'}。${badge()}</p>`).join(''):'')
+  return paused+(bad.length?bad.map(r=>`<p>${armName(key)} · ${esc(r.period.from)}　${decisionStatus(r)||'沒有可比較的模型回答。'}${badge()}</p>`).join(''):'')
 }
 function allStats(){
   if(sample)return '<p>？　示意中。四個小畫面只用來試走時間軸，不能拿來比較哪一種管法比較省水。</p>'

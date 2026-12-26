@@ -1,0 +1,36 @@
+/* Loading is the only time the sky is painted before the terrain arrives. */
+#startup{position:absolute;z-index:5;inset:0;display:grid;align-content:center;justify-content:end;gap:14px;padding:var(--inset);background:linear-gradient(#193843,#678f99 35%,#e9c39e 49%,#2a6472 50%,#082c36 76%)}
+#startup b{color:#10313b;font-size:20px;background:#def7edda;padding:8px 20px;border-radius:32px}
+#startup i{width:min(37vw,435px);height:16px;display:block;border-radius:9px;background:#dcf9f855}
+#startup i:last-child{width:69%}
+.fault h1{font-size:clamp(34px,6vw,67px)}
+#nav nav a{min-width:44px;justify-content:center}
+.exercise-body{max-width:36em;line-height:1.62;text-shadow:0 2px 5px #04191e}
+.exercise-body h2{margin:12px 0 7px;font-size:clamp(27px,3.2vw,44px);line-height:1.27}
+.case-path{display:flex;gap:1.6em;font-size:15px;font-weight:700;color:var(--aqua)}
+.case-path span{position:relative;border-bottom:2px solid;padding:3px 0}
+.case-path span+span:before{content:'→';position:absolute;left:-1.32em;color:var(--muted)}
+[data-state=absent] .case-path span:first-child,[data-state=failed] .case-path span:nth-child(2){border-bottom-style:dashed}
+.case-control{display:flex;align-items:center;gap:11px;flex:none}
+.case-control select,.version-view button{border-radius:26px;background:#062a30e8;padding:6px 20px;border:1px solid var(--aqua);font-weight:bold;min-height:46px;cursor:pointer}
+.version-view{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:12px}
+.version-view button{font-size:15px;min-width:7.9em}
+[data-page=system] .shade{background:linear-gradient(82deg,#041e27d5,transparent 68%),linear-gradient(#061e26dc,transparent 47%,#061e26 93%)}
+@media(max-width:960px){
+  .console.exercise{flex-direction:column;align-items:flex-start;gap:22px}
+  .case-control{width:100%;flex-wrap:wrap;gap:12px}
+  .case-control select{max-width:56%;padding-inline:11px}
+}
+@media(max-width:640px){
+  .case-control{gap:10px;justify-content:space-between}
+  .case-control select{flex:1}
+  .case-control label{font-size:14px}
+  .case-control .text{font-size:15px}
+  .version-view{gap:6px}
+  .version-view button{min-width:0;padding:6px 10px}
+  .version-view output{font-size:14px;line-height:1.36;max-width:52%}
+  [data-page=system] .shade{background:linear-gradient(#061e26d9 8%,transparent 40%,#04191edb 68%,#061e26 91%)}
+}
+@media(max-width:365px){
+  .case-control label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}

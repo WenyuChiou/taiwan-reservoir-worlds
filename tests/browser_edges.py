@@ -345,3 +345,121 @@ def tour_return(page, modal_first=False):
         page.locator('[data-act=step-menu]').click()
         page.locator('dialog [data-act=go-tour-9]').click()
         page.locator('#stage[data-page=trial]').wait_for()
+
+
+def inspect_modes(page, capture=None):
+    """The local demo exercise uses the same status wording as the record reader."""
+    page.locator('#stage[data-page=system]').wait_for()
+    select = page.locator('#case')
+    body = page.locator('#caseBody')
+    assert '樣本' in page.locator('.eyebrow').inner_text()
+    assert select.locator('option').count() == 14
+    cases = {'new': '第一週還沒有資料', 'no-input': '缺少石門的每日進水量',
+             'locked': '已鎖定，下星期二揭曉', 'late': '資料停在 2021.05.25',
+             'corrected': '首次結算，七日平均 70', 'few': '週數還太少',
+             'refused': '模型拒答', 'format': '格式錯誤', 'timeout': '連線逾時',
+             'budget': '發問額度已用完', 'override': '程式代為決定',
+             'broken': '水面停在 2021.05.24', 'storm': '這個決定沒有更新',
+             'filter': '請換個條件'}
+    for key, text in cases.items():
+        select.select_option(key)
+        actual = body.inner_text()
+        assert text in actual, (key, actual)
+        if key in ('format', 'timeout', 'refused'):
+            assert '不列入比較' in actual and '先沿用前一期' in actual
+        if key == 'late':
+            assert '原決定已鎖定' in actual
+        if key == 'corrected':
+            flip = page.locator('[data-act=toggle-version]')
+            flip.press('Enter')
+            assert '最新重算，七日平均 75' in body.inner_text()
+            flip.press('Space')
+            assert text in body.inner_text()
+        if capture:
+            capture(key)
+    page.locator('[data-act=another]').press('Enter')
+    assert select.input_value() == 'new'
+
+
+def damage_page(document, which):
+    """Cut a saved field in a temporary sample document, never alter a receipt on disk."""
+    match = re.search(r'id="replay">(.+?)</script>', document)
+    data = json.loads(match[1])
+    assert data['info']['sample'] is True
+    if which == "terrain":
+        return document.replace('id="terrain">', 'id="terrain">!', 1)
+    if which == "missing-day":
+        data['week']['inflows'].pop()
+    elif which == "mixed":
+        data['people']['sample'] = False
+    elif which == "failed":
+        arm = data['policy']['arms']['gate']
+        row = arm['records'][0]
+        row.update(status='model_failed', failure='refused', answer=None)
+        row['rule_check']['decided_by'] = 'failed'
+        arm['days'][0]['failed'] = True
+    elif which == "no-rejections":
+        del data["policy"]["arms"]["gate"]["records"][0]["rejected"]
+    elif which == "past-stop":
+        arm = data["policy"]["arms"]["gate"]
+        arm["stopped"] = arm["days"][-1]["date"]
+    elif which == "extra-day":
+        arm = data["week"]["arms"]["gate"]
+        arm["days"].append(dict(arm["days"][-1], date="2021-06-01"))
+        arm["stopped"] = "2021-06-02"
+    elif which == "bad-view":
+        del data["reservoirs"]["items"]
+    elif which == "budget-rule":
+        for index, limit in enumerate((None, 0)):
+            row = data["policy"]["arms"]["gate"]["records"][index]
+            row["rule_check"].update(decided_by="code_no_calls_left", limit_per_day=limit)
+    elif which == "cut":
+        arm = data['policy']['arms']['gate']
+        arm['stopped'] = arm['days'][-1]['date']
+        arm['days'].pop()
+    else:
+        raise ValueError(which)
+    payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    return document[:match.start(1)] + payload + document[match.end(1):]
+
+
+def offline_failure(page):
+    page.locator('[role=alert].fault').wait_for()
+    assert '再試一次' in page.locator('.fault').inner_text()
+    assert not page.locator('#stage').count()
+    with page.expect_navigation(wait_until='load'):
+        page.locator('[data-act=retry]').click()
+    page.locator('.fault').wait_for()
+
+
+def record_failure(page):
+    """Follow a failed sample receipt and see the same exclusion in the timeline."""
+    page.locator('[data-act=choose-record]').first.click()
+    page.locator('[data-filter=failed]').click()
+    page.locator('[data-act=inspect-record]').first.click()
+    page.locator('[data-act=cue]').nth(2).click()
+    assert '模型拒答' in page.locator('#logFrame').inner_text()
+    page.locator('nav [href="#rules"]').click()
+    page.locator('#calendar').press('Home')
+    gate = page.locator('[data-arm=gate]')
+    assert '模型失敗' in gate.inner_text(), gate.inner_text()
+    detail = page.locator('details', has_text='哪些決定缺了').last
+    detail.locator('summary').click()
+    assert '模型拒答' in detail.inner_text()
+
+
+def cut_arm(page):
+    page.locator('#calendar').press('End')
+    gate = page.locator('[data-arm=gate]')
+    assert 'AI 跑到這裡' in gate.inner_text()
+    assert 'paused' in gate.get_attribute('class')
+    page.locator('#calendar').press('ArrowLeft')
+    assert 'AI 跑到這裡' not in gate.inner_text()
+
+
+def budget_rules(page):
+    page.locator('#stage[data-page=four]').wait_for()
+    detail = page.locator('details', has_text='哪些決定缺了').last
+    detail.locator('summary').click()
+    note = detail.inner_text()
+    assert '程式採用計畫量' in note and '程式採用規線上限' in note, note

@@ -140,7 +140,7 @@ function logBody(r,k,verbose=false){
     case 0:return `<p>資料截至 ${dated(r.input.as_of)}。</p><ul class="facts-read">${inputHighlights(r)}</ul>`+(verbose?fieldsTable(r):'<button class="text" data-act="read-input">全部輸入、來源與時間 ↗</button>')
     case 1:return optionsAt(r)
     case 2:return a?`<blockquote>「${tracedNumber(a.reason_zh)}」</blockquote>`:
-        `<p>${r.status==='model_failed'?'這次沒有收到有效回答。':'這次由程式接手，沒有可重播的理由。'}</p>`
+        `<p>${decisionStatus(r)||'沒有可重播的理由。'}</p>`
     case 3:return importantInputs(r)
     case 4:return ruleSummary(r,verbose)
     case 5:return a?`<p>${esc(a.not_known_zh)}</p><p>${esc(a.would_change_zh)}</p>`:'<p>沒有回答。</p>'
@@ -166,7 +166,7 @@ function logDetails(r) {
   const dry=days.filter(d=>d.unserved>0)
   const intro=`<p>${sample?'樣本紀錄。沒有向 AI 送出問題。':''}下列量以萬 m³ 計，每天的放水是萬 m³／天。水量按同一比例遮住，月份保留，地名和年份省去。理由的數字保留它在題目看到的版本，表格並列原單位。</p>
     <p>三個選項的期末試算用前七天日進水中位數，假設每天都一樣，修正量為零。鎖定後再按當年逐日入流、可用的歷史修正及各日容量結算。${esc(r.rule_note)}。</p>
-    ${r.status==='model_failed'?'<p>這一次沒有有效答案。先沿用前一期，沒有前一期就用計畫量。有把關時另守上限。此期不列入比較。</p>':''}
+    ${decisionStatus(r)?'<p>'+decisionStatus(r)+'</p>':''}
     ${dry.length?'<p>放不夠的日子　'+dry.map(d=>dated(d.date)).join('、')+'</p>':''}`
   return intro+stageNames.map((title,k)=>`<section class="log-section"><h3>${k+1}　${title}</h3>${logBody(r,k,true)}</section>`).join('')+
     rawSteps(r)+`<p>鎖定指紋　<code>${esc(r.record_sha256)}</code></p>`+

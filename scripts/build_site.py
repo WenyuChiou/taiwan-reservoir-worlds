@@ -18,8 +18,8 @@ from scripts.history_data import strip
 WEB = ROOT / "web"
 JS = ("world/scene", "world/flat", "world/stage", "state", "graphs", "pages/choose",
       "pages/minds", "pages/home", "pages/drought", "pages/four", "pages/history", "pages/log", "pages/reading", "pages/tour",
-      "picture", "main")
-CSS = ("common", "game", "story", "replay", "history", "log", "reading", "tour")
+      "picture", "status", "main")
+CSS = ("common", "game", "story", "replay", "history", "log", "reading", "tour", "status")
 
 
 def read(path):
@@ -118,12 +118,17 @@ def replay(folder, production=False, *, preview=False):
             "policy": docs["policy/drought_2020_21.json"], "reservoirs": docs["reservoirs.json"]}
 
 
+def program(sample):
+    names = (*JS[:-1], "pages/system", JS[-1]) if sample else JS
+    return "\n".join(read(WEB / "src" / f"{name}.js") for name in names)
+
+
 def build(folder, output, production=False, *, preview=False):
     data = replay(folder, production, preview=preview)
     terrain = {name: json.loads(read(WEB / "terrain" / f"{name}.json"))
                for name in ("taiwan", "shihmen", "coast")}
     styles = "\n".join(read(WEB / "src" / f"{name}.css") for name in CSS)
-    code = "\n".join(read(WEB / "src" / f"{name}.js") for name in JS)
+    code = program(data["info"]["sample"])
     html = (read(WEB / "template.html").replace("/* STYLES */", styles)
             .replace("/* PROGRAM */", code).replace("<!-- TERRAIN -->", encode(terrain))
             .replace("<!-- REPLAY -->", encode(data)))

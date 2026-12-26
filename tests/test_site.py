@@ -45,6 +45,15 @@ class Replay(unittest.TestCase):
             self.assertNotIn(key, html)
         self.assertIn("這是模擬的展示作品，不是操作建議，也不是官方水情", html)
 
+    def test_07_local_status_exercises_are_absent_from_public_script(self):
+        from scripts.build_site import program
+        self.assertIn('function systemView()', self.entry.read_text('utf8'))
+        published = program(False)
+        self.assertNotIn('function systemView()', published)
+        self.assertNotIn('const scenarios=', published)
+        self.assertIn('function decisionStatus(', published)
+        self.assertIn('function replayProblem()', published)
+
     def test_standalone_credit_and_flat_map_label(self):
         text = self.entry.read_text("utf8")
         footer = text.split("<footer>")[1].split("</footer>")[0]
