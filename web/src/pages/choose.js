@@ -120,29 +120,39 @@ function twoLevels(q){
   return `<div class="rulers"><small>七天沒有進水 · 滿格為起點 ${gameLevel()} ${waterBadge('（重建）')}</small>
     <div>${remaining(app.play.amount,'you')}${remaining(q.amount,'ai')}</div></div>`
 }
+function sealedBranch(q,g) {
+  const number=parseInt(g.answers.join(''),2)
+  const code=g.answers.map(v=>v?'B':'A').join(' · ')
+  const dots=Array.from({length:8},(_,i)=>
+    `<i class="${i===number?'chosen':''}" style="--turn:${i*45}deg"></i>`).join('')
+  const label=sample?'離線樣本':q.receipt.received?.slice(0,10)+' 預存'
+  return `<div class="seal-halo">${dots}</div>${crystal()}
+    <div class="branch-caption">打開你的那一組 <b>${code}</b><small>${esc(label)}</small></div>`
+}
 function openingDrop() {
   const g=app.play,q=guess(),valid=Number.isFinite(q?.amount)
   const old=week.comparison, peopleGuess=people.items.people
   const showPeople=old&&Number.isFinite(old.release)
   const left=lineWorld(weekLine(g.amount,true),'you')
   const right=valid?lineWorld(weekLine(q.amount,true),'ai'):null
-  const human=showPeople?spoken('當年的水庫人員',old.release,'human','推估'):'<span class="gap">示範版省略真人對照。</span>'
-  const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('AI 猜真人',peopleGuess.amount,'ai',badge()):''
+  const human=showPeople?spoken('<span class="who">● 當年的水庫人員</span>',old.release,'human','<span class="source">推估</span>'):'<span class="gap">示範版省略真人對照。</span>'
+  const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('<span class="who">■ AI 猜真人</span>',peopleGuess.amount,'ai',badge()):''
   mount('reveal',`<div class="question"><p class="eyebrow">5 月 25 日 · 每天放水量 <span>萬 m³</span></p>
     <h1 id="revealTitle">這是你的決定。</h1></div>
-    <div id="dropMask" aria-hidden="true" hidden>${valid?crystal():''}<span>打開封存的猜測</span></div>
+    <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(q,g):''}</div>
     <div class="horizon" id="waterlines">
       <div class="landing you">${spoken('你',g.amount,'you')}</div>
       <div class="landing ai" id="aiLanding" hidden>${spoken('AI 猜你',q?.amount,'ai',badge())}</div>
     </div>
     <div id="previewLines" hidden>${valid?twoLevels(q):''}</div>
-    <div class="console revealed">
+    <div class="operator-lines">
       <div id="peopleLine" hidden>${human}</div><div id="moreLine" hidden>${more}</div>
-      <button class="text" data-act="finish">略過動畫 →</button>
-    </div>`,gameNotes())
+    </div><button class="text skip-film" data-act="finish">略過動畫 →</button>`,gameNotes())
   const label=valid?verdict(q.amount,g.amount):g.skip?'你跳過了猜測。':'這次沒有有效的猜測。'
   const at=valid?1.58:.45
-  const humanAt=at+(valid?1.5:.15)
+  // The landing takes 220 ms of delay and 430 ms of motion. Leave another
+  // 1.5 seconds for the two guesses, including a modest allowance for frame pacing.
+  const humanAt=at+(valid?.65+1.5+.10:.15)
   const mask=$('dropMask')
   let last=-1
   stage.play(humanAt+(showPeople?1.95:.36),(_,time)=>{

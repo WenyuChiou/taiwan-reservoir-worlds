@@ -291,6 +291,8 @@ function world(g,C,s,w){ // 畫一個世界。w = 這一邊的水位和流量
     gl.drawArrays(gl.TRIANGLES,0,box.n);
   }
   const level=bot*g.ex,height=(top-bot)*g.ex,face=L*.32
+  // The overlay follows the actual jet origin even when the visitor rotates the valley.
+  if(s.shot==='minds')C.outlet=[a[0]+ux*L*.54,level+height*.6,a[1]+uz*L*.54]
   const lift=w.out>0?Math.min(1,.26+.86*w.out):0
   // These small illustrative panels share the dam's local basis. The open
   // portion, outlet and starting point of the spray move together.

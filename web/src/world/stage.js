@@ -9,7 +9,7 @@ function viewFor(shot,aspect) {
     ask0:{yaw:narrow?-1.33:-.92,pitch:.59,d:narrow?7.1:6.5,ox:narrow?0:.22},
     ask1:{yaw:narrow?-1.57:-1.29,pitch:.43,d:narrow?7.9:6.93,ox:narrow?0:.16},
     ask2:{yaw:narrow?-1.18:-.77,pitch:.71,d:narrow?7.6:6.1,ox:narrow?0:.23},
-    minds:{yaw:narrow?-1.29:-.91,pitch:narrow?.63:.50,d:narrow?7.9:6.48,ox:narrow?0:.21,oy:narrow?.035:.07},
+    minds:{yaw:narrow?-1.29:-.91,pitch:narrow?.63:.50,d:narrow?7.9:6.95,ox:narrow?0:.28,oy:narrow?.045:.29},
     edge:{t:[-.7,.43,-.02],yaw:-1.42,pitch:.56,d:small?6.4:5,fov:.58},
     gate:{t:[-2.37,.4,-.29],yaw:-2.7,pitch:.62,d:narrow?4.6:3.22},
     island:{t:[0,0,0],yaw:-.38,pitch:.78,d:narrow?625:532,fov:.77,ox:narrow?0:.23,oy:0}

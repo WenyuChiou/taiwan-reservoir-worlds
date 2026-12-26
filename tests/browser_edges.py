@@ -511,6 +511,7 @@ def one_change(page, capture=None):
     doc = json.loads(page.locator('#replay').text_content())
     answers = "101"
     before = page.locator(".bars").inner_text()
+    original_card = inspect_answer(page)
     page.locator('[data-act=counter]').click()
     page.locator('#stage[data-page=counter]').wait_for()
     items = doc['people']['items']
@@ -545,7 +546,9 @@ def one_change(page, capture=None):
             capture(f'if-{step}-{index}')
     page.locator('[data-act=keep]').press('Enter')
     assert page.locator('.bars').inner_text() == before
-    return inspect_answer(page)
+    final_card = inspect_answer(page)
+    assert original_card == final_card
+    return final_card
 
 
 def counter_fixture(document):
@@ -577,3 +580,112 @@ def counter_edges(page):
     page.locator('[data-act=decide]').click()
     page.locator('#stage[data-page=result]').wait_for()
     assert not page.locator('[data-act=counter]').count()
+
+
+def head_sequence(page, capture=None):
+    """Check the moving connector, response time, interruption and natural end."""
+    page.locator("#stage[data-page=minds]").wait_for()
+    entries = json.loads(page.locator('#replay').text_content())
+    buttons = page.locator('[data-act=mind]')
+    assert buttons.count() == 4
+    assert all('AI 演的' in label for label in buttons.all_inner_texts())
+    results = []
+    for index, item in enumerate(entries["minds"]):
+        button = buttons.nth(index)
+        page.evaluate("""()=>window.tapped=0""")
+        button.evaluate("""el=>el.addEventListener('click',()=>window.tapped=performance.now(),
+                          {once:true,capture:true})""")
+        button.click()
+        assert page.locator('#mindTitle').inner_text() == item['name_zh']
+        row = entries["people"]["items"]["mind_" + item['id']]
+        if row["answer"]:
+            assert row["answer"]["thought_zh"] in page.locator('#mindVoice').inner_text()
+        assert page.locator('[aria-pressed=true].mind').count() == 1
+        if index == 1:
+            page.wait_for_timeout(85)  # interrupt this one by picking the next
+            continue
+        if (row['amount'] and not page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")):
+            path = page.locator('#currentTrace')
+            path.wait_for(state='attached', timeout=1600)
+            connected = path.evaluate("""el=>new Promise(resolve=>{
+              function poll(){
+                if(!el.isConnected || performance.now()-window.tapped>1500)return resolve(false)
+                if(el.getAttribute('d')&&el.getTotalLength()>18)return resolve(true)
+                requestAnimationFrame(poll)
+              }
+              poll()
+            })""")
+            assert connected
+            assert not page.locator('.all-seen:visible').count()
+            delay = page.evaluate('()=>performance.now()-window.tapped')
+            assert delay < 1000, delay
+            results.append(round(delay))
+            if capture:
+                page.wait_for_timeout(315)
+                capture('pour-'+str(index))
+        page.locator('#currentTrace').wait_for(state='detached', timeout=2500)
+        assert not page.locator('.profile').evaluate_all("els=>els.some(el=>el.style.transform)")
+    page.locator('#together').wait_for()
+    assert page.locator('.mind.visited .mind-result:visible').count() == 4
+    page.wait_for_timeout(740)
+    for selector in ('.mind .profile', '.mind .mind-n', '.mind .mind-result'):
+        heights = page.locator(selector).evaluate_all("els=>els.map(e=>e.getBoundingClientRect().top)")
+        assert max(heights)-min(heights)<2, (selector, heights)
+    if capture:
+        capture('all-four')
+    return results
+
+
+def reveal_sequence(page, capture=None):
+    """Time visible beats, including the CSS landing. The visitor has answered three questions."""
+    page.evaluate("""()=>{
+      const marks=window.observedBeats=[]
+      const note=(name)=>marks.push([name,Math.round(performance.now())])
+      const stage=document.querySelector('#stage')
+      const watch=new MutationObserver(()=>{
+        const next=stage.dataset.beat||stage.dataset.page
+        if(next!==marks.at(-1)?.[0])note(next)
+        if(next==='operatorsGuess'){
+          const rect = q=>document.querySelector(q).getBoundingClientRect()
+          const colour = q=>getComputedStyle(document.querySelector(q)).color
+          window.legend={
+            operator:colour('#peopleLine .human'), guess:colour('#moreLine .ai'),
+            before:rect('#peopleLine').top-rect('#previewLines .rulers').bottom,
+            next:rect('[data-act=finish]').top-rect('#peopleLine').bottom
+          }
+        }
+        if(next==='result')watch.disconnect()
+      })
+      watch.observe(stage,{attributes:true,attributeFilter:['data-beat','data-page']})
+      stage.addEventListener('animationend',function landed(e){
+        if(e.target.id==='aiLanding'&&e.animationName==='fall'){
+          note('landed')
+          stage.removeEventListener('animationend',landed)
+        }
+      })
+    }""")
+    page.locator('[data-act=decide]').click()
+    if capture:
+        for name, interval in [('visitor', 70), ('sealed', 440), ('guess', 45),
+                               ('operators', 115), ('operatorsGuess', 110)]:
+            page.locator(f'#stage[data-beat="{name}"]').wait_for(timeout=5800)
+            page.wait_for_timeout(interval)
+            capture(name)
+            if name == 'guess':
+                page.wait_for_timeout(790)
+                capture('landed')
+    page.locator('#stage[data-page=result]').wait_for(timeout=16000)
+    sequence = page.evaluate('window.observedBeats')
+    print('Observed reveal events', sequence)
+    assert [key for key, ms in sequence] == [
+        'visitor', 'sealed', 'guess', 'landed', 'operators', 'operatorsGuess', 'result'
+    ], sequence
+    events = dict(sequence)
+    layout = page.evaluate("window.legend")
+    print('Operator comparison', layout)
+    assert layout['operator'] == 'rgb(128, 216, 255)', layout
+    assert layout['guess'] == 'rgb(226, 196, 255)', layout
+    assert min(layout['before'],layout['next']) >= 0, layout
+    assert events['operators'] - events['landed'] >= 1450, events
+    assert page.locator('.bars b').count() == 4
+    return events

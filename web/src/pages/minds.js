@@ -62,6 +62,7 @@ function minds(){
    </div>
    <div class="console mind-controls">
      <div class="heads" role="group" aria-label="選一種想法">
+       <span id="moreMinds" class="all-seen" hidden></span>
        <span id="together" class="all-seen" hidden>七天沒進水，各剩多少？滿格是起點</span>
        ${buttons}</div>
      <div class="mind-reference"><p>頭裡的水是每天放的量（萬 m³）</p>
@@ -70,7 +71,7 @@ function minds(){
        <small>${comparison?'平均每天的放水量':esc(week.rule_note)}</small>
        <button class="text" data-act="theory">為什麼這樣想 ↗</button>
      </div>
-   </div>`,`<div class="next">${pill('讓 AI 猜你 '+arrow,'go-choose',true)}${pill('看它怎麼判斷','go-log')}${pill('看那一年怎麼走過來','go-drought')}</div>
+   </div><svg id="cascade" width="100%" height="100%" aria-hidden="true"></svg>`,`<div class="next">${pill('讓 AI 猜你 '+arrow,'go-choose',true)}${pill('看它怎麼判斷','go-log')}${pill('看那一年怎麼走過來','go-drought')}</div>
     <p>這是 AI 演的，不是當年的人心裡的話。只有一個早上，說不出哪一種想法比較對。</p>
     ${catalog('看數字',sameWeekFacts()+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
       const n=lookup[i].amount,suffix=sample?' 樣本':''
@@ -106,60 +107,100 @@ function minds(){
     const button=controls[index], icon=button.querySelector('svg')
     const old=before.fill[0]
     const setBlend=k=>stage.set({shot:'minds',A:{role:'ai',out:mix(before.out,after.out,k),fill:[mix(old,after.fill[0],k)],supply:mix(before.supply,after.supply,k)}})
-    const finish=()=>{
-      icon.style.transform=''
-      icon.querySelector('.waterInHead').style.translate=''
+    const resetTilt=()=>{
+      for(const item of controls){
+        item.querySelector('svg').style.transform=''
+        item.querySelector('.waterInHead').style.translate=''
+      }
+      $('cascade').replaceChildren()
       stage.overlay=null
+    }
+    const finish=()=>{
+      resetTilt()
       setBlend(1)
+      $('moreMinds').hidden=all
       if(all) {
         $('stage').classList.add('compared')
         $('together').hidden=false
       }
     }
     stage.running=null
-    for(const ctrl of controls){
-      ctrl.querySelector('svg').style.transform=''
-      ctrl.querySelector('.waterInHead').style.translate=''
-    }
+    resetTilt()
+    $('moreMinds').hidden=true
+    $('together').hidden=true
+    $('moreMinds').textContent=`再點 ${list.length-app.seen.size} 顆頭，並排看剩下多少水。`
     if(!live||!valid||stopMotion.matches){finish();return}
-    const land=$('land').getBoundingClientRect(),box=icon.getBoundingClientRect()
-    const start=[box.left+box.width*.80-land.x,box.top+box.height*.55-land.y]
-    stage.play(.85,(p)=>{
-      const turn=Math.sin(Math.PI*clamp(p/.85))
-      icon.style.transform=`translateY(${-turn*11}px) rotate(${turn*37}deg)`
-      icon.querySelector('.waterInHead').style.translate=`0 ${turn*15}px`
-      setBlend(ease(p/.82))
-      stage.overlay=(ctx,w,h,t,s,projection)=>{
-        const dam=projection?stage.scene.project(projection,[-2.38,.45,-.36]):[.25,.69]
-        if(!dam)return
-        pour(ctx,start,[dam[0]*w,dam[1]*h],p)
-      }
+    // Both positions live in the same screen space, even on phones where
+    // the controls extend below the WebGL canvas.
+    const stream=amount>0?mindStream(icon,after.out):null
+    if(stream)stage.overlay=stream
+    stage.play(.88,p=>{
+      setBlend(ease(p/.80))
+      if(stream)stream.advance(p)
     },finish)
   }
   actions.mind=el=>change(Number(el.dataset.index),true)
   if(app.hot!==null)change(app.hot,false)
 }
-function pour(ctx,from,to,p){
-  ctx.save()
-  const tx=to[0]-from[0],ty=to[1]-from[1]
-  const height=Math.min(75,Math.abs(ty)*.12+28)
-  const head=clamp(p/.62),tail=clamp((p-.4)/.6)
-  const px=v=>from[0]+tx*v,py=v=>from[1]+ty*v-4*height*v*(1-v)
-  ctx.globalCompositeOperation='lighter'
-  ctx.lineCap='round'
-  ctx.beginPath()
-  ctx.moveTo(px(tail),py(tail))
-  for(let i=1;i<=28;i++){
-    const v=mix(tail,head,i/28)
-    ctx.lineTo(px(v),py(v))
+
+function mindStream(icon,flow){
+  const svg=$('cascade')
+  svg.innerHTML=`<defs><path id="currentTrace" fill="none" pathLength="1"/></defs>
+    <g stroke-linecap="round">
+      <use href="#currentTrace" stroke="#30286d" stroke-opacity=".55" stroke-width="${12+6*flow}"/>
+      <use href="#currentTrace" stroke="#9074ef" stroke-width="${6+5*flow}"/>
+      <use href="#currentTrace" stroke="#c3ceff" stroke-width="${2+4*flow}"/>
+      <use href="#currentTrace" stroke="white" stroke-width="2.3" stroke-dasharray=".073 .12"/>
+    </g>
+    <g fill="#ded8ff" class="beads">${'<circle r="0"/>'.repeat(8)}</g>
+    <g fill="#e4fdff" class="splash">${'<circle r="2"/>'.repeat(12)}</g>
+    <ellipse fill="none" stroke="#d4feff" stroke-width="2.6"/>`
+  const run=$('currentTrace'),shine=svg.querySelector('use:last-child')
+  const beads=svg.querySelectorAll('.beads circle')
+  const spray=svg.querySelectorAll('.splash circle'),ring=svg.querySelector('ellipse')
+  const liquid=icon.querySelector('.waterInHead')
+  let p=0,direction=0
+  function paint(ctx,w,h,t,state,projection){
+    const box=svg.getBoundingClientRect()
+    const dest=projection?stage.scene.project(projection,projection.outlet):[.26,.72]
+    if(!dest||!box.width)return
+    const x=dest[0]*w,y=dest[1]*h
+    if(!direction)direction=x<icon.getBoundingClientRect().left-box.left+icon.clientWidth/2?-1:1
+    const tilt=Math.sin(Math.PI*clamp(p/.91))
+    icon.style.transform=`translateY(${-tilt*17}px) rotate(${direction*tilt*43}deg)`
+    liquid.style.translate=`0 ${tilt*20}px`
+    const matrix=icon.getScreenCTM()
+    if(!matrix)return
+    const source=new DOMPoint(49,10).matrixTransform(matrix)
+    const x0=source.x-box.left,y0=source.y-box.top
+    const rise=clamp(Math.hypot(x0-x,y0-y)*.29,42,103)
+    // The ribbon runs from the open top of the tilted glass to the same
+    // outlet as the white water. A curved approach keeps the banks visible.
+    const at=u=>[mix(x0,x,u)+direction*31*u*(1-u),mix(y0,y,u)-4*rise*u*(1-u)]
+    const head=ease(p/.52),tail=ease((p-.54)/.40)
+    const start=at(tail),end=at(head),mid=at((tail+head)/2)
+    const cp=mid.map((v,i)=>2*v-.5*(start[i]+end[i]))
+    run.setAttribute('d',`M${start} Q${cp} ${end}`)
+    shine.setAttribute('stroke-dashoffset',String(-p*1.64))
+    beads.forEach((bead,i)=>{
+      const u=(p*2+i*.137)%1
+      const [cx,cy]=at(mix(tail,head,u))
+      const arc=Math.sin(u*Math.PI)
+      bead.setAttribute('cx',cx+arc*8*Math.cos(i*1.6))
+      bead.setAttribute('cy',cy+arc*(i%2?-1:1)*(8+i*1.2))
+      bead.setAttribute('r',arc*(1+i%3*.6)*Math.min(1,(head-tail)*3))
+    })
+    const impact=clamp((p-.46)/.54)
+    ring.setAttribute('cx',x);ring.setAttribute('cy',y)
+    ring.setAttribute('rx',impact*66);ring.setAttribute('ry',impact*21)
+    ring.setAttribute('opacity',String(1-impact))
+    spray.forEach((bead,i)=>{
+      const v=clamp(impact*1.35-i%4*.10)
+      bead.setAttribute('cx',x+v*54*Math.cos(i*2.4))
+      bead.setAttribute('cy',y-4*v*(1-v)*(13+i%5*7)+v*v*7)
+      bead.setAttribute('r',Math.sin(v*Math.PI)*(1.7+i%3*.78))
+    })
   }
-  for(const [size,color] of [[10,'#907cf142'],[4,'#84c8ff8c'],[1.4,'#ead9fff3']]){
-    ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke()
-  }
-  if(p>.56){
-    ctx.strokeStyle=`rgba(210,205,255,${1-p})`
-    ctx.lineWidth=3;ctx.beginPath()
-    ctx.ellipse(...to,(p-.56)*140,(p-.56)*48,.1,0,Math.PI*2); ctx.stroke()
-  }
-  ctx.restore()
+  paint.advance=value=>{p=value}
+  return paint
 }
