@@ -1,0 +1,32 @@
+{
+ "_note": "The game 'AI 猜你'. Three questions, eight combinations, one guess each, all asked beforehand. It guesses a choice, it does not describe a personality. The answers of a visitor stay in the memory of the tab.",
+ "questions": [
+  {
+   "ask_zh": "水不夠的時候，你先顧哪一個？",
+   "answers_zh": [
+    "今天要用水的人",
+    "下個月要用水的人"
+   ]
+  },
+  {
+   "ask_zh": "你覺得這個星期會下雨嗎？",
+   "answers_zh": [
+    "會，快了",
+    "不會，還要等"
+   ]
+  },
+  {
+   "ask_zh": "拿不定主意的時候，你通常？",
+   "answers_zh": [
+    "照平常的做",
+    "換一個很不一樣的做法"
+   ]
+  }
+ ],
+ "verdict_zh": {
+  "up_to_15": "AI 猜中你了，只差 {n}",
+  "more": "AI 多猜了 {n}",
+  "less": "AI 少猜了 {n}"
+ },
+ "verdict_note": "unit 10k m3 a day, on the slider from 0 to 400. Up to 15 counts as a hit. That number is a choice of this project"
+}

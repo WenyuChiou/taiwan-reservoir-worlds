@@ -1,0 +1,25 @@
+{
+ "_note": "Hard limits for real AI calls. starter/ask_ai.py stops at whichever is reached first. Only the owner of the project raises a number. Every attempt counts, also a failed one.",
+ "model": "@cf/openai/gpt-oss-120b",
+ "host": "cloudflare_workers_ai",
+ "free_neurons_per_day": 10000,
+ "stop_at_neurons_per_day": 5000,
+ "day_resets": "00:00 UTC, 08:00 in Taipei",
+ "neurons_per_million_tokens": {
+  "input": 31818,
+  "output": 68182
+ },
+ "max_output_tokens": 2000,
+ "reasoning_effort": "low",
+ "seconds_between_calls": 3,
+ "calls_max": {
+  "r1": 60,
+  "r2_per_month": 12,
+  "r3": 20,
+  "r4": 0
+ },
+ "key_checks_per_day": 5,
+ "attempts_per_question": 2,
+ "gate_rejections_per_decision": 1,
+ "when_the_limit_is_reached": "Daily stop or host down: end the run, start it again later. Calls used up: the arm with the gate goes on by code, the other lines end there. Never switch the model, never use a paid call."
+}

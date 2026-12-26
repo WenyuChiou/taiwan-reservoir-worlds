@@ -1,0 +1,18 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "decision_output_v2",
+ "description": "What the model returns. Tested on 2026-12-26 with @cf/openai/gpt-oss-120b, four answers, all valid. The host does not pass descriptions to the model, so the meaning of each field stands in the prompt. No minItems, no ranges: our code checks those.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["less", "full", "own", "chosen", "reason_zh", "not_known_zh", "would_change_zh", "inputs_used"],
+ "properties": {
+  "less": {"type": "object", "additionalProperties": false, "required": ["release_per_day", "downside_zh"], "properties": {"release_per_day": {"type": "number"}, "downside_zh": {"type": "string"}}},
+  "full": {"type": "object", "additionalProperties": false, "required": ["downside_zh"], "properties": {"downside_zh": {"type": "string"}}},
+  "own": {"type": "object", "additionalProperties": false, "required": ["release_per_day", "downside_zh"], "properties": {"release_per_day": {"type": "number"}, "downside_zh": {"type": "string"}}},
+  "chosen": {"type": "string", "enum": ["less", "full", "own"]},
+  "reason_zh": {"type": "string"},
+  "not_known_zh": {"type": "string"},
+  "would_change_zh": {"type": "string"},
+  "inputs_used": {"type": "array", "items": {"type": "string", "enum": ["storage_now", "capacity", "planned_demand_per_day", "inflow_per_day_last_4_weeks", "rain_mm_last_4_weeks", "expected_inflow_per_day", "month", "forecast", "other"]}}
+ }
+}

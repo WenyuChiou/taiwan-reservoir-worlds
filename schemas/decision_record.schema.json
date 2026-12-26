@@ -1,0 +1,274 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "decision_record_v2",
+ "description": "One stored decision, and what the page AI 怎麼判斷 reads. Written by our code, not by the model.",
+ "type": "object",
+ "required": [
+  "decision_id",
+  "track",
+  "period",
+  "status",
+  "input",
+  "model",
+  "rule_check",
+  "answer",
+  "checks",
+  "locked_at",
+  "record_sha256",
+  "prev_record_sha256"
+ ],
+ "properties": {
+  "decision_id": {
+   "type": "string"
+  },
+  "track": {
+   "enum": [
+    "check",
+    "live",
+    "history",
+    "policy",
+    "future"
+   ]
+  },
+  "period": {
+   "type": "object",
+   "required": [
+    "from",
+    "to",
+    "days",
+    "kind"
+   ],
+   "properties": {
+    "from": {
+     "type": "string"
+    },
+    "to": {
+     "type": "string"
+    },
+    "days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 42
+    },
+    "kind": {
+     "enum": [
+      "week",
+      "two_weeks",
+      "four_weeks",
+      "six_weeks"
+     ]
+    }
+   },
+   "description": "Every day the release is held for. The decision must be locked before period.from begins."
+  },
+  "scenario": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "required": [
+    "key",
+    "arm",
+    "repeat",
+    "forecast_kind"
+   ],
+   "description": "What was changed. null only for a live decision made before arms were used.",
+   "properties": {
+    "key": {
+     "type": "string",
+     "description": "choose_2021_05_25, drought_2020_21, wrong_forecast, live"
+    },
+    "case_id": {
+     "type": "string",
+     "description": "State id such as c1, or the number of the decision"
+    },
+    "arm": {
+     "enum": [
+      "none",
+      "reference",
+      "must",
+      "gate"
+     ]
+    },
+    "repeat": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "forecast_kind": {
+     "enum": [
+      "none",
+      "correct",
+      "falsely_wet",
+      "falsely_dry"
+     ]
+    },
+    "version": {
+     "enum": [
+      "named",
+      "masked"
+     ]
+    },
+    "scale": {
+     "type": "number",
+     "description": "The hidden factor. Private until the run ends."
+    }
+   }
+  },
+  "status": {
+   "enum": [
+    "no_input",
+    "asking",
+    "model_failed",
+    "locked",
+    "settled"
+   ]
+  },
+  "input": {
+   "type": "object",
+   "required": [
+    "snapshot_sha256",
+    "fields"
+   ],
+   "properties": {
+    "snapshot_sha256": {
+     "type": "string"
+    },
+    "fields": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "name",
+       "label_zh",
+       "value",
+       "unit",
+       "source_zh",
+       "observed_at"
+      ]
+     }
+    }
+   }
+  },
+  "model": {
+   "type": "object",
+   "required": [
+    "provider",
+    "requested",
+    "returned",
+    "prompt_version",
+    "attempts",
+    "latency_ms",
+    "tokens_in",
+    "tokens_out",
+    "neurons",
+    "cached"
+   ]
+  },
+  "steps": {
+   "type": "array",
+   "description": "Real times from our clock: input_ready, asked, answered, checked, locked, settled. Never invent a time for something inside the model.",
+   "items": {
+    "type": "object",
+    "required": [
+     "step",
+     "at"
+    ]
+   }
+  },
+  "answer": {
+   "anyOf": [
+    {
+     "$ref": "decision_output.schema.json"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "Exactly as the model returned it, without raw reasoning. null when no call was left."
+  },
+  "checks": {
+   "type": "object",
+   "required": [
+    "schema_ok",
+    "feasible",
+    "less_is_less",
+    "numbers_found",
+    "text_ok",
+    "computed"
+   ],
+   "description": "computed holds what our code worked out: release of all three plans, storage at the end of the period for each, zone. The page shows only these numbers."
+  },
+  "locked_at": {
+   "type": "string"
+  },
+  "settled": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "human mean release per day, daily human releases and inflows, end storage, difference, settled_at. human fields are null on the pilot, policy and future tracks, because nobody operated those"
+  },
+  "record_sha256": {
+   "type": "string"
+  },
+  "prev_record_sha256": {
+   "type": "string"
+  },
+  "rule_check": {
+   "type": "object",
+   "required": [
+    "rule_version",
+    "zone",
+    "limit_per_day",
+    "ok",
+    "enforced"
+   ],
+   "description": "Computed by our code in every arm, also where the model saw no rule. enforced is true only in the arm gate. limit_per_day is null when the rule sets no upper limit.",
+   "properties": {
+    "rule_version": {
+     "type": "string"
+    },
+    "zone": {
+     "enum": [
+      "above_upper",
+      "upper_to_lower",
+      "lower_to_severe",
+      "below_severe"
+     ]
+    },
+    "limit_per_day": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "enforced": {
+     "type": "boolean"
+    },
+    "decided_by": {
+     "enum": [
+      "model",
+      "code_after_rejection",
+      "code_no_calls_left",
+      "failed"
+     ]
+    }
+   }
+  },
+  "rejected": {
+   "type": "array",
+   "description": "Arm gate only: every answer that was sent back, in order. Shown on the page beside the final answer.",
+   "items": {
+    "type": "object",
+    "required": [
+     "answer",
+     "reason_zh",
+     "at"
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "_note": "Made up. Not a real day of any reservoir.",
+ "dry_week": {
+  "state": {
+   "days": 7,
+   "month": "late May",
+   "capacity": 24600,
+   "storage_now": 2510,
+   "planned_demand_per_day": {
+    "public": 125,
+    "farm": 110
+   },
+   "inflow_per_day_last_4_weeks": [
+    42,
+    38,
+    35,
+    31
+   ],
+   "rain_mm_last_4_weeks": [
+    6,
+    2,
+    9,
+    1
+   ],
+   "expected_inflow_per_day": 32,
+   "release_per_day_last_4_weeks": [
+    205,
+    196,
+    188,
+    181
+   ]
+  },
+  "rule": {
+   "upper": 15800,
+   "lower": 9700,
+   "severe": 4900
+  }
+ },
+ "autumn_month": {
+  "state": {
+   "days": 28,
+   "month": "early November",
+   "capacity": 24600,
+   "storage_now": 13900,
+   "planned_demand_per_day": {
+    "public": 125,
+    "farm": 90
+   },
+   "inflow_per_day_last_4_weeks": [
+    150,
+    118,
+    96,
+    84
+   ],
+   "rain_mm_last_4_weeks": [
+    31,
+    12,
+    8,
+    5
+   ],
+   "expected_inflow_per_day": 82
+  },
+  "rule": {
+   "upper": 22400,
+   "lower": 18600,
+   "severe": 9200
+  }
+ }
+}

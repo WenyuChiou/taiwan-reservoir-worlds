@@ -1,0 +1,11 @@
+{
+ "id": "plain",
+ "order": 1,
+ "name_zh": "單純問它",
+ "line_zh": "什麼都不多說，就問它要放多少。",
+ "theory": "none",
+ "theory_zh": "沒有套用理論。拿來跟其他的比。",
+ "sources": [],
+ "prompt": "You are an ordinary person in this job. Nothing more is known about you.",
+ "careful_zh": "AI 照著這種想法演出來的，不是真人當時心裡的話，也不能說哪一種比較對。"
+}
