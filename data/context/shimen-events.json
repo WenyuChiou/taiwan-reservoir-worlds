@@ -1,0 +1,242 @@
+[
+  {
+    "date": "2002-03-01",
+    "kind": "farm",
+    "title": "石門大圳與頭前溪停灌",
+    "fact": "一期作停灌休耕。石門大圳約 10,439 公頃，頭前溪約 4,339 公頃。",
+    "sources": [
+      [
+        "農業部",
+        "https://www.moa.gov.tw/ws.php?id=4123"
+      ],
+      [
+        "水利署",
+        "https://www.wra.gov.tw/epaper/Article_Detail.aspx?n=30173&s=979"
+      ]
+    ]
+  },
+  {
+    "date": "2002-05-13",
+    "kind": "city",
+    "title": "一週有一天半沒水",
+    "fact": "5 月 3 日宣布，13 日起石門水庫供水區每週供水五天半。水利署記錄 7 月 5 日旱象解除。",
+    "sources": [
+      [
+        "水利署",
+        "https://www.wra.gov.tw/epaper/Article_Detail.aspx?n=30173&s=979"
+      ]
+    ],
+    "announced": "2002-05-03"
+  },
+  {
+    "date": "2004-01-07",
+    "kind": "farm",
+    "title": "一期稻作停灌公告",
+    "fact": "1 月 7 日公告桃園、石門、新竹與嘉南的一期稻作停灌，涉及 60,639 公頃。加入苗栗並於 2 月 16 日修正後，合計 65,385 公頃。",
+    "sources": [
+      [
+        "農業部",
+        "https://www.moa.gov.tw/ws.php?id=6427"
+      ]
+    ],
+    "milestone": "公告"
+  },
+  {
+    "date": "2006-03-03",
+    "kind": "farm",
+    "title": "停灌擴至桃園與苗栗",
+    "fact": "新竹 2 月 24 日先公告。3 月 3 日再加上桃園水利會和苗栗明德水庫灌區，合計約 30,828 公頃。",
+    "sources": [
+      [
+        "農業部",
+        "https://www.moa.gov.tw/ws.php?id=10767"
+      ]
+    ],
+    "milestone": "公告"
+  },
+  {
+    "date": "2013-07-12",
+    "end": "2013-07-18",
+    "kind": "storm",
+    "title": "蘇力颱風",
+    "rain": 449,
+    "peakIn": 5458,
+    "peakOut": 4949,
+    "sources": [
+      [
+        "石門水庫・颱洪紀錄",
+        "https://web.wra.gov.tw/shihmen/CustomShihmenNewsContent.aspx?n=7732&s=7304"
+      ]
+    ]
+  },
+  {
+    "date": "2014-12",
+    "kind": "farm",
+    "title": "隔年春耕的決定",
+    "fact": "12 月開會決定 2015 年一期稻作停灌，範圍包括桃園、新竹、苗栗、臺中和嘉南部分灌區，共 41,576 公頃。來源僅列月份。",
+    "sources": [
+      [
+        "農業部",
+        "https://www.moa.gov.tw/ws.php?id=2502565"
+      ]
+    ],
+    "milestone": "決議月份"
+  },
+  {
+    "date": "2015-02-26",
+    "kind": "city",
+    "title": "第二階段限水",
+    "fact": "桃園、新竹、新北的板新和林口等地開始減量供水。",
+    "sources": [
+      [
+        "行政院",
+        "https://www.ey.gov.tw/Page/9277F759E41CCD91/8a586bd3-4673-4435-88c8-03874fae889e"
+      ]
+    ]
+  },
+  {
+    "date": "2015-04-08",
+    "kind": "city",
+    "title": "供五天，停兩天",
+    "fact": "石門供水區的桃園、板新、林口、湖口與新豐分區限水。5 月 5 日暫停，5 月 12 日解除。",
+    "sources": [
+      [
+        "水利署・實施",
+        "https://www.wra.gov.tw/NewsAll_Content.aspx?n=6272&s=60193"
+      ],
+      [
+        "中央社・暫停",
+        "https://www.cna.com.tw/news/firstnews/201505055015.aspx"
+      ],
+      [
+        "水利署・解除",
+        "https://www.wra.gov.tw/News_Content_Table.aspx?n=5036&s=11399"
+      ]
+    ],
+    "pause": "2015-05-05",
+    "end": "2015-05-12"
+  },
+  {
+    "date": "2015-08-06",
+    "end": "2015-08-11",
+    "kind": "storm",
+    "title": "蘇迪勒颱風",
+    "rain": 474,
+    "peakIn": 5634,
+    "peakOut": 5026,
+    "sources": [
+      [
+        "石門水庫・颱洪紀錄",
+        "https://web.wra.gov.tw/shihmen/CustomShihmenNewsContent.aspx?n=7732&s=7309"
+      ]
+    ]
+  },
+  {
+    "date": "2016-09-26",
+    "end": "2016-10-04",
+    "kind": "storm",
+    "title": "梅姬颱風",
+    "rain": 431,
+    "peakIn": 4268,
+    "peakOut": 4000,
+    "sources": [
+      [
+        "石門水庫・颱洪紀錄",
+        "https://web.wra.gov.tw/shihmen/CustomShihmenNewsContent.aspx?n=7732&s=7311"
+      ]
+    ]
+  },
+  {
+    "date": "2017-03-01",
+    "kind": "city",
+    "title": "入夜後，水壓變小了",
+    "fact": "桃園、新竹、板新和林口實施第一階段限水，夜間與離峰時段降低水壓。4 月 28 日解除。",
+    "sources": [
+      [
+        "公視・實施",
+        "https://news.pts.org.tw/article/350228"
+      ],
+      [
+        "公視・解除",
+        "https://news.pts.org.tw/article/356985"
+      ]
+    ],
+    "end": "2017-04-28"
+  },
+  {
+    "date": "2020-10-14",
+    "kind": "city",
+    "title": "四縣市夜間減壓",
+    "fact": "10 月 7 日宣布，14 日起桃園、新竹、苗栗和臺中改為黃燈，夜間降低供水壓力。",
+    "sources": [
+      [
+        "公視",
+        "https://news.pts.org.tw/article/496459"
+      ]
+    ],
+    "announced": "2020-10-07"
+  },
+  {
+    "date": "2020-10-16",
+    "kind": "farm",
+    "title": "二期作停灌",
+    "fact": "10 月 14 日宣布，16 日起桃園、新竹和苗栗約 1.9 萬公頃農田停灌，約 1.3 萬公頃種的是稻米。",
+    "sources": [
+      [
+        "公視・宣布",
+        "https://news.pts.org.tw/article/497148"
+      ],
+      [
+        "公視・實施",
+        "https://news.pts.org.tw/article/497329"
+      ]
+    ],
+    "announced": "2020-10-14"
+  },
+  {
+    "date": "2021-01-05",
+    "kind": "farm",
+    "title": "五個分區，四區停灌",
+    "fact": "桃園、石門一期稻作有四區停灌，共約 2.7 萬公頃。桃園第三分區採節水灌溉。",
+    "sources": [
+      [
+        "公視",
+        "https://news.pts.org.tw/article/507534"
+      ]
+    ],
+    "milestone": "宣布"
+  },
+  {
+    "date": "2021-05-21",
+    "kind": "city",
+    "title": "桃園、林口亮橙燈",
+    "fact": "5 月 19 日宣布，21 日起桃園與林口減量供水。6 月 22 日桃園改為黃燈。",
+    "sources": [
+      [
+        "公視・減量",
+        "https://news.pts.org.tw/article/526928"
+      ],
+      [
+        "自由財經・轉黃",
+        "https://ec.ltn.com.tw/article/breakingnews/3578320"
+      ]
+    ],
+    "announced": "2021-05-19",
+    "end": "2021-06-22"
+  },
+  {
+    "date": "2024-10-30",
+    "end": "2024-11-06",
+    "kind": "storm",
+    "title": "康芮颱風",
+    "rain": 344,
+    "peakIn": 2588,
+    "peakOut": 2579,
+    "sources": [
+      [
+        "石門水庫・颱洪紀錄",
+        "https://web.wra.gov.tw/shihmen/CustomShihmenNewsContent.aspx?n=7732&s=73884"
+      ]
+    ]
+  }
+]

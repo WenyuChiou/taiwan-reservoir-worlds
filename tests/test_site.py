@@ -70,8 +70,8 @@ class Replay(unittest.TestCase):
         from pipeline.simulate.rules import CURVES
         bundle = replay(self.work / "site")
         self.assertEqual(bundle["history"]["curve"], CURVES["shihmen_2022"]["rows"])
-        self.assertEqual(len(bundle["history"]["monthly"]), 108)
-        self.assertEqual(bundle["history"]["monthly"][-1][2], 25)
+        self.assertEqual(len(bundle["history"]["strip"]["rows"]), 9490)
+        self.assertEqual(bundle["history"]["strip"]["last"], "2026-12-25")
         self.assertEqual(bundle["history"]["season"][271], ["2021-05-30", 360.4, 95])
         policy = bundle["policy"]
         self.assertEqual(len(policy["baselines"]["rule"]), 308)

@@ -28,6 +28,14 @@
 
 若有原始檔，另用 `python scripts/import_history.py 原始資料夾 --output 新目錄` 重新整理。本程式只讀本機檔案。可從上述營運統計逐年選擇全年檢視，儲存該頁 HTML 及該頁提供的 ODS。依序命名為 `2021-inflow.ods`、`2021-outflow.ods`、`2021-rain.ods` 和同名的 HTML，其他年份同理。每檔旁邊加上 `.meta`，以 JSON 記錄原網址 `url`、UTC 取得時間 `when`、HTTP `status` 和原檔雜湊 `sha256`。不要上傳帶有表單狀態的原始網頁。網站若更正過資料，重抓未必能得到相同雜湊。
 
+### 缺水與颱洪
+
+[石門事件](../data/context/shimen-events.json) 彙整 12 件抗旱措施與 4 場颱洪。每筆都有原始連結。只列事實與自行整理的敘述。公告、實施、暫停和解除依來源分列。僅知月份的會議保留到月，不能從圖上讀出確切日。新聞來源未授權本文或影像再利用，這裡沒有附上它們。
+
+日放水是三個運轉欄位合計的推估，包含發電和洪水調節。月與週顯示期間加總，蓄水用當期最後一日重建量。任一日缺那個欄位就不算該欄合計。颱洪最大流量的單位是 m³/s，是整場事件中的瞬時峰值。入流與放流的峰值不一定同時出現。
+
+事件的來源列以 fact 開頭，日期是網頁查閱日。沒有下載或散布新聞檔，source_sha256 僅校驗連結識別，內容為 [事件日期,來源標籤,網址] 的無空白 UTF-8 JSON。sha256 核對整理後的整份事件檔，last_day 和 missing_days 不適用。下列說明適用於逐日及逐月資料。
+
 [PROVENANCE.csv](../data/PROVENANCE.csv) 每個輸出分列六筆來源。input 是實際用的來源，audit 是獨立核對或空白匯出的紀錄。sha256 針對輸出，source_sha256 針對下載檔。rows 為輸出列數，missing_days 記錄該來源涵蓋的缺日，last_day 記錄截止日。授權及署名見 [DATA_LICENSES.md](../DATA_LICENSES.md)。
 
 ## English

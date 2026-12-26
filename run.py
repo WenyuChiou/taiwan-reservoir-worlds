@@ -22,7 +22,8 @@ def setup():
     provenance = ROOT / "data/PROVENANCE.csv"
     required = {f"data/history/shimen-{year}-{interval}.csv" for year in range(2001, 2027)
                 for interval in ("daily", "monthly")}
-    required.update(("data/annual/shimen.csv", "data/annual/sources.csv", "data/annual/weeks.json"))
+    required.update(("data/annual/shimen.csv", "data/annual/sources.csv", "data/annual/weeks.json",
+                     "data/context/shimen-events.json"))
     verified = set()
     with provenance.open(encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle):

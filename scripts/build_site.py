@@ -13,6 +13,7 @@ from pipeline.llm.site import PATHS, review, scan_text
 from pipeline.llm.rounds import people
 from pipeline.simulate.history import read_days
 from pipeline.simulate.rules import CURVES
+from scripts.history_data import strip
 
 WEB = ROOT / "web"
 JS = ("world/scene", "world/flat", "world/stage", "state", "graphs", "pages/choose",
@@ -83,17 +84,7 @@ def context(policy, week, production):
                     raise ValueError(f"Broken daily balance in {name}")
     if production and CURVES.get("verified") is not True:
         raise ValueError("The local rule table has not been verified")
-    # A separate strip of recorded inflows only. No AI or reconstructed storage here.
-    months = {}
-    for obs in read_days(date(2018, 1, 1), date(2026, 12, 25)):
-        month = obs.day.strftime("%Y-%m")
-        if month not in months:
-            months[month] = [0, 0]
-        if obs.inflow is not None:
-            months[month][0] += obs.inflow
-            months[month][1] += 1
-    return dict(season=season, curve=CURVES["shihmen_2022"]["rows"],
-                monthly=[[k, round(v, 1), n] for k, (v, n) in months.items()])
+    return dict(season=season, curve=CURVES["shihmen_2022"]["rows"], strip=strip())
 
 
 def replay(folder, production=False):
