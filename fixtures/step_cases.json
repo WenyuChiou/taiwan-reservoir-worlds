@@ -1,0 +1,58 @@
+[
+  {
+    "name": "normal",
+    "start": 1000,
+    "inflow": 100,
+    "requested": 80,
+    "residual": 0,
+    "capacity": 5000,
+    "expected": {
+      "rel": 80,
+      "spill": 0,
+      "out": 80,
+      "end": 1020
+    }
+  },
+  {
+    "name": "asks_for_more_than_there_is",
+    "start": 100,
+    "inflow": 20,
+    "requested": 500,
+    "residual": 0,
+    "capacity": 5000,
+    "expected": {
+      "rel": 120,
+      "spill": 0,
+      "out": 120,
+      "end": 0
+    }
+  },
+  {
+    "name": "fills_and_spills",
+    "start": 4900,
+    "inflow": 400,
+    "requested": 50,
+    "residual": 0,
+    "capacity": 5000,
+    "expected": {
+      "rel": 50,
+      "spill": 250,
+      "out": 300,
+      "end": 5000
+    }
+  },
+  {
+    "name": "negative_residual",
+    "start": 1000,
+    "inflow": 100,
+    "requested": 80,
+    "residual": -15,
+    "capacity": 5000,
+    "expected": {
+      "rel": 80,
+      "spill": 0,
+      "out": 80,
+      "end": 1005
+    }
+  }
+]

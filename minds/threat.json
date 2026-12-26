@@ -2,15 +2,15 @@
  "id": "threat",
  "order": 4,
  "name_zh": "先想危險",
- "line_zh": "夠危險，又真的有用，才會動手。",
+ "line_zh": "風險有多大？我能做什麼？",
  "theory": "protection motivation theory",
- "theory_zh": "保護動機理論：先想事情有多嚴重、會不會輪到我，再想這樣做有沒有用、做不做得到、要付出什麼。",
+ "theory_zh": "保護動機理論。衡量風險的嚴重性與機率，也考量因應是否有效、做不做得到、代價多大。",
  "sources": [
   {
    "cite": "Grothmann, T. and Reusswig, F. (2006). People at Risk of Flooding: Why Some Residents Take Precautionary Action While Others Do Not. Natural Hazards, 38, 101-120.",
    "url": "https://doi.org/10.1007/s11069-005-8604-6"
   }
  ],
- "prompt": "Before you act, you weigh two things. First the threat: how bad could it get, and how likely is it to happen to us. Then the coping: would an action really help, can we carry it out, and what does it cost us. A serious threat together with an action that you believe in makes you act. A serious threat without one makes you put the problem out of your mind.",
+ "prompt": "You consider how likely and serious a threat seems. You weigh how effective each response seems, your ability to carry it out and its cost.",
  "careful_zh": "AI 照著這種想法演出來的，不是真人當時心裡的話，也不能說哪一種比較對。"
 }

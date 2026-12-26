@@ -1,0 +1,48 @@
+{
+  "unit": "10k_m3 per day",
+  "note": "Synthetic. Daily transfer limit 484, rounded from 56 cubic metres per second.",
+  "cases": [
+    {
+      "name": "same_release_changes_nothing",
+      "recorded_inflow": 60.3,
+      "human_up": 20,
+      "line_up": 20,
+      "expected_inflow": 60.3
+    },
+    {
+      "name": "model_releases_less",
+      "recorded_inflow": 300,
+      "human_up": 200,
+      "line_up": 100,
+      "expected_inflow": 200
+    },
+    {
+      "name": "model_releases_more_but_tunnel_is_full",
+      "recorded_inflow": 500,
+      "human_up": 900,
+      "line_up": 2000,
+      "expected_inflow": 500
+    },
+    {
+      "name": "human_over_tunnel_limit_model_under",
+      "recorded_inflow": 500,
+      "human_up": 900,
+      "line_up": 300,
+      "expected_inflow": 316
+    },
+    {
+      "name": "intake_closed_in_flood",
+      "recorded_inflow": 10,
+      "human_up": 900,
+      "line_up": 100,
+      "expected_inflow": 10
+    },
+    {
+      "name": "never_below_zero",
+      "recorded_inflow": 120,
+      "human_up": 200,
+      "line_up": 0,
+      "expected_inflow": 0
+    }
+  ]
+}

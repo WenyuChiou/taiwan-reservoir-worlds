@@ -1,0 +1,29 @@
+{
+  "name": "石門水庫",
+  "id": "shihmen",
+  "reservoir_id": null,
+  "effective_capacity": null,
+  "rule_curve": "shihmen_2022",
+  "drain_days": 7,
+  "demand_method": "The annual public and industrial volumes form public demand. Allocate annual public and farm volumes by calendar days in each month, then equally across days. Estimates require an earlier published demand plan.",
+  "transfer": {
+    "transfer_capacity": 484,
+    "closure_threshold": 50,
+    "closure_share": 0.2
+  },
+  "example": {
+    "sample": true,
+    "note": "樣本設定，沒有當年人員的真實蓄水、放水或需求。日入流及雨量取自已標明出處的公開檔案。",
+    "capacity": {
+      "2020": 20526,
+      "2021": 20526
+    },
+    "start": 15200,
+    "week_start": 2053,
+    "demand": {
+      "public": 100,
+      "farm": 85
+    },
+    "daily_adjustment": 0
+  }
+}

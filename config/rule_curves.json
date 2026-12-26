@@ -1,0 +1,414 @@
+{
+  "unit": "10k_m3 effective storage",
+  "verified": false,
+  "notice": "規線還沒有人工核對",
+  "history_source": "https://www.wra.gov.tw/wralaw/Law_Content.aspx?n=9302&s=11169&sms=9191",
+  "shihmen_2022": {
+    "title": "石門水庫運用要點 附表 運用規線",
+    "anchor": "end_of_month",
+    "applies_to": "shihmen storage",
+    "source": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg028106/ch04/type2/gov31/num11/Eg.pdf",
+    "issued": "2022-06-09",
+    "rows": [
+      {
+        "month": 1,
+        "upper": 19500,
+        "lower": 17500,
+        "severe": 9000
+      },
+      {
+        "month": 2,
+        "upper": 19375,
+        "lower": 15000,
+        "severe": 7500
+      },
+      {
+        "month": 3,
+        "upper": 19250,
+        "lower": 12500,
+        "severe": 6000
+      },
+      {
+        "month": 4,
+        "upper": 19125,
+        "lower": 10000,
+        "severe": 5000
+      },
+      {
+        "month": 5,
+        "upper": 19000,
+        "lower": 8000,
+        "severe": 4000
+      },
+      {
+        "month": 6,
+        "upper": 19000,
+        "lower": 8000,
+        "severe": 4000
+      },
+      {
+        "month": 7,
+        "upper": 19000,
+        "lower": 8000,
+        "severe": 4000
+      },
+      {
+        "month": 8,
+        "upper": 19125,
+        "lower": 10000,
+        "severe": 5000
+      },
+      {
+        "month": 9,
+        "upper": 19250,
+        "lower": 12500,
+        "severe": 6000
+      },
+      {
+        "month": 10,
+        "upper": 19375,
+        "lower": 15000,
+        "severe": 7500
+      },
+      {
+        "month": 11,
+        "upper": 19500,
+        "lower": 17500,
+        "severe": 9000
+      },
+      {
+        "month": 12,
+        "upper": 19500,
+        "lower": 17500,
+        "severe": 9000
+      }
+    ],
+    "supply": {
+      "irrigation": {
+        "above_upper": ">=1.00 of plan",
+        "upper_to_lower": 1.0,
+        "lower_to_severe": 0.75,
+        "below_severe": 0.5
+      },
+      "public_supply": "no fixed cut in point 8; drought measures apply",
+      "source_point": "第八點"
+    }
+  },
+  "shihmen_2017": {
+    "issued": "2017-08-07",
+    "unit": "m",
+    "rows": [],
+    "source": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg023147/ch04/type2/gov31/num4/Eg.htm",
+    "warning": "No stage-storage conversion available. Do not use as a storage curve."
+  },
+  "shihmen_2018": {
+    "issued": "2018-04-17",
+    "unit": null,
+    "rows": [],
+    "warning": "The amendment includes a table. The numeric historical series is unavailable."
+  },
+  "tsengwen_2024": {
+    "title": "曾文水庫運用要點 附表一 曾文—烏山頭水庫串聯運用規線",
+    "anchor": "start_of_ten_day_period",
+    "upper_applies_to": "tsengwen storage only",
+    "lower_and_severe_apply_to": "tsengwen + wushantou storage",
+    "source": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg030067/ch04/type2/gov31/num4/Eg.pdf",
+    "issued": "2024-04-12",
+    "rows": [
+      {
+        "month": 6,
+        "from_day": 1,
+        "upper": 26644,
+        "lower": 4000,
+        "severe": 3000
+      },
+      {
+        "month": 6,
+        "from_day": 11,
+        "upper": 28538,
+        "lower": 5000,
+        "severe": 3000
+      },
+      {
+        "month": 6,
+        "from_day": 21,
+        "upper": 30431,
+        "lower": 7000,
+        "severe": 4000
+      },
+      {
+        "month": 7,
+        "from_day": 1,
+        "upper": 32324,
+        "lower": 9000,
+        "severe": 6000
+      },
+      {
+        "month": 7,
+        "from_day": 11,
+        "upper": 34217,
+        "lower": 12000,
+        "severe": 8000
+      },
+      {
+        "month": 7,
+        "from_day": 21,
+        "upper": 36111,
+        "lower": 15000,
+        "severe": 10500
+      },
+      {
+        "month": 8,
+        "from_day": 1,
+        "upper": 38004,
+        "lower": 18000,
+        "severe": 13000
+      },
+      {
+        "month": 8,
+        "from_day": 11,
+        "upper": 40984,
+        "lower": 21000,
+        "severe": 15500
+      },
+      {
+        "month": 8,
+        "from_day": 21,
+        "upper": 43964,
+        "lower": 24000,
+        "severe": 18000
+      },
+      {
+        "month": 9,
+        "from_day": 1,
+        "upper": 46943,
+        "lower": 27000,
+        "severe": 20000
+      },
+      {
+        "month": 9,
+        "from_day": 11,
+        "upper": 48965,
+        "lower": 30000,
+        "severe": 24000
+      },
+      {
+        "month": 9,
+        "from_day": 21,
+        "upper": 48965,
+        "lower": 33000,
+        "severe": 28000
+      },
+      {
+        "month": 10,
+        "from_day": 1,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 28000
+      },
+      {
+        "month": 10,
+        "from_day": 11,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 28000
+      },
+      {
+        "month": 10,
+        "from_day": 21,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 28000
+      },
+      {
+        "month": 11,
+        "from_day": 1,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 28000
+      },
+      {
+        "month": 11,
+        "from_day": 11,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 28000
+      },
+      {
+        "month": 11,
+        "from_day": 21,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 28000
+      },
+      {
+        "month": 12,
+        "from_day": 1,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 28000
+      },
+      {
+        "month": 12,
+        "from_day": 11,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 26000
+      },
+      {
+        "month": 12,
+        "from_day": 21,
+        "upper": 50849,
+        "lower": 36000,
+        "severe": 25000
+      },
+      {
+        "month": 1,
+        "from_day": 1,
+        "upper": 49382,
+        "lower": 36000,
+        "severe": 24000
+      },
+      {
+        "month": 1,
+        "from_day": 11,
+        "upper": 47330,
+        "lower": 35000,
+        "severe": 23000
+      },
+      {
+        "month": 1,
+        "from_day": 21,
+        "upper": 45277,
+        "lower": 33000,
+        "severe": 22000
+      },
+      {
+        "month": 2,
+        "from_day": 1,
+        "upper": 43224,
+        "lower": 31000,
+        "severe": 21000
+      },
+      {
+        "month": 2,
+        "from_day": 11,
+        "upper": 41172,
+        "lower": 28000,
+        "severe": 20000
+      },
+      {
+        "month": 2,
+        "from_day": 21,
+        "upper": 39119,
+        "lower": 25000,
+        "severe": 19000
+      },
+      {
+        "month": 3,
+        "from_day": 1,
+        "upper": 37067,
+        "lower": 22000,
+        "severe": 17000
+      },
+      {
+        "month": 3,
+        "from_day": 11,
+        "upper": 35014,
+        "lower": 19000,
+        "severe": 16000
+      },
+      {
+        "month": 3,
+        "from_day": 21,
+        "upper": 32962,
+        "lower": 17500,
+        "severe": 15000
+      },
+      {
+        "month": 4,
+        "from_day": 1,
+        "upper": 30909,
+        "lower": 14500,
+        "severe": 12000
+      },
+      {
+        "month": 4,
+        "from_day": 11,
+        "upper": 28856,
+        "lower": 11500,
+        "severe": 9000
+      },
+      {
+        "month": 4,
+        "from_day": 21,
+        "upper": 26804,
+        "lower": 10000,
+        "severe": 8000
+      },
+      {
+        "month": 5,
+        "from_day": 1,
+        "upper": 24751,
+        "lower": 8000,
+        "severe": 5500
+      },
+      {
+        "month": 5,
+        "from_day": 11,
+        "upper": 24751,
+        "lower": 6500,
+        "severe": 4000
+      },
+      {
+        "month": 5,
+        "from_day": 21,
+        "upper": 24751,
+        "lower": 5000,
+        "severe": 3000
+      }
+    ],
+    "supply": {
+      "public_supply": {
+        "above_upper": ">=1.00",
+        "upper_to_lower": 1.0,
+        "lower_to_severe": 1.0,
+        "below_severe": 0.8
+      },
+      "irrigation_and_industry": {
+        "above_upper": ">=1.00",
+        "upper_to_lower": 1.0,
+        "lower_to_severe": 0.75,
+        "below_severe": 0.5
+      },
+      "source_point": "第十點"
+    },
+    "later_amendment": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg032162/ch04/type2/gov31/num5/images/Eg01.pdf"
+  },
+  "which_curve_when": {
+    "shihmen": [
+      {
+        "from": "2017-08-07",
+        "to": "2018-04-16",
+        "use": "shihmen_2017"
+      },
+      {
+        "from": "2018-04-17",
+        "to": "2022-06-08",
+        "use": "shihmen_2018"
+      },
+      {
+        "from": "2022-06-09",
+        "to": null,
+        "use": "shihmen_2022"
+      }
+    ],
+    "tsengwen": [
+      {
+        "from": "2024-04-12",
+        "to": null,
+        "use": "tsengwen_2024"
+      }
+    ]
+  }
+}

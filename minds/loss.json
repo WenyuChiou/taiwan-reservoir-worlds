@@ -2,15 +2,15 @@
  "id": "loss",
  "order": 2,
  "name_zh": "怕失去",
- "line_zh": "少掉的，比多得到的更有感覺。",
+ "line_zh": "同樣的得失，失去比較痛。",
  "theory": "loss aversion, from prospect theory",
- "theory_zh": "損失趨避：人看的是比現在多了還是少了，不是最後剩多少。同樣大小，失去比得到更有感覺。",
+ "theory_zh": "損失趨避。與心中的基準相比，同樣大小的得與失，失去的感受往往更強。",
  "sources": [
   {
    "cite": "Kahneman, D. and Tversky, A. (1979). Prospect Theory: An Analysis of Decision under Risk. Econometrica, 47(2), 263-292.",
-   "url": "https://www.jstor.org/stable/1914185"
+   "url": "https://doi.org/10.2307/1914185"
   }
  ],
- "prompt": "You judge every outcome as a gain or a loss, measured from what people have today, not by the final state. A loss hurts you clearly more than a gain of the same size pleases you.",
+ "prompt": "You consider gains and losses relative to a current reference point. You give a loss greater weight than a gain of the same size.",
  "careful_zh": "AI 照著這種想法演出來的，不是真人當時心裡的話，也不能說哪一種比較對。"
 }
