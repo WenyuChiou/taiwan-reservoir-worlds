@@ -65,6 +65,54 @@ class Replay(unittest.TestCase):
         with patch.object(people, "minds", return_value=minds), self.assertRaisesRegex(ValueError, "Saved quiz"):
             replay(self.work / "site")
 
+    def test_history_context_joins_match_both_calendars(self):
+        from scripts.build_site import replay
+        from pipeline.simulate.rules import CURVES
+        bundle = replay(self.work / "site")
+        self.assertEqual(bundle["history"]["curve"], CURVES["shihmen_2022"]["rows"])
+        self.assertEqual(len(bundle["history"]["monthly"]), 108)
+        self.assertEqual(bundle["history"]["monthly"][-1][2], 25)
+        self.assertEqual(bundle["history"]["season"][271], ["2021-05-30", 360.4, 95])
+        policy = bundle["policy"]
+        self.assertEqual(len(policy["baselines"]["rule"]), 308)
+        self.assertEqual(policy["capacity"], [d["capacity"] for d in policy["arms"]["gate"]["days"]])
+        self.assertEqual(policy["demand"], [d["demand"] for d in policy["arms"]["gate"]["days"]])
+        self.assertNotEqual(policy["baselines"]["rule"][266]["start"], bundle["week"]["start"])
+
+    def test_calendar_rejects_corrupt_baselines_and_invented_stop_dates(self):
+        from copy import deepcopy
+        from scripts.build_site import context
+        week = self.pages["choose/2021-05-25.json"]
+        for problem in ("stopped", "shortage", "capacity", "end"):
+            policy = deepcopy(self.pages["policy/drought_2020_21.json"])
+            if problem == "stopped":
+                arm = policy["arms"]["gate"]
+                arm["stopped"] = arm["days"][-2]["date"]
+                arm["days"].pop()
+            elif problem == "capacity":
+                policy["capacity"][-1] += 1
+            else:
+                policy["baselines"]["rule"][22][problem] += 1
+            with self.subTest(problem=problem), self.assertRaises(ValueError):
+                context(policy, week, False)
+
+    def test_day_mismatch_and_unlabelled_truncation_fail_closed(self):
+        from copy import deepcopy
+        from scripts.build_site import context
+        week = self.pages["choose/2021-05-25.json"]
+        policy = self.pages["policy/drought_2020_21.json"]
+        for problem in ("missing", "date", "rain", "end"):
+            changed = deepcopy(policy)
+            rows = changed["arms"]["reference"]["days"]
+            if problem == "missing":
+                rows.pop()
+            elif problem == "date":
+                rows[3]["date"] = rows[2]["date"]
+            else:
+                rows[4][problem] += 1
+            with self.subTest(problem=problem), self.assertRaises(ValueError):
+                context(changed, week, False)
+
     def test_31_38_release_cannot_emit_a_demo(self):
         target = self.work / "release"
         with self.assertRaisesRegex(ValueError, r"index\.json"):

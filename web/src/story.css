@@ -1,0 +1,63 @@
+/* One continuous movement from the coast to the valley. */
+[data-page=home] .shade,[data-page=island] .shade{
+  background:linear-gradient(90deg,#041a22d4 0%,#041a2222 59%,transparent),
+   linear-gradient(180deg,#04151bda,transparent 35%,transparent 58%,#031b21a0 84%,var(--page))
+}
+.front{max-width:58%;padding-top:clamp(26px,5.8vh,92px)}
+.front h1{font-size:clamp(55px,6.3vw,111px);font-weight:900;line-height:1.11;letter-spacing:-.044em}
+.front .subtitle{font-size:clamp(17px,1.55vw,23px);font-weight:500;text-shadow:0 1px 14px #0b1f29}
+.front .eyebrow{margin-bottom:20px}
+.home-controls{justify-content:flex-start;gap:36px;align-items:center}
+.launch{display:flex;align-items:flex-start;gap:2px;flex-direction:column}
+.launch .primary{font-size:clamp(20px,1.7vw,28px);min-height:64px;padding:15px 35px}
+.launch .text{padding-left:6px}
+.story-link{display:flex;align-items:center;gap:11px;align-self:flex-start;margin-top:10px}
+.play-mark{display:grid;place-content:center;width:42px;height:42px;border-radius:50%;border:1px solid #b3ebe6b0;font-size:14px;padding-left:2px;color:var(--aqua)}
+.story-link:hover .play-mark{background:var(--aqua);color:var(--page)}
+.atlas-key{display:flex;align-items:center;gap:7px;position:absolute;bottom:11%;right:var(--pad);color:#ffdc9e;text-align:left;line-height:1.3;text-shadow:0 1px 8px #041619}
+.atlas-key small{color:var(--cream);padding-top:4px}
+.island-key{width:54px;overflow:visible;filter:drop-shadow(0 2px 6px #02171d)}
+.locate{animation:pulse 2.1s ease-in-out infinite}
+@keyframes pulse{50%{stroke-width:6}}
+.skip-flight{position:absolute;right:var(--pad);bottom:39px}
+[data-beat=sea] .front,[data-beat=sea] .atlas-key,[data-beat=taiwan] .atlas-key{visibility:hidden}
+[data-beat=taiwan] .front{animation:rise .72s both}
+@keyframes rise{from{opacity:0;transform:translateY(17px)}}
+[data-page=island] .question{max-width:55%}
+.map-explain{max-width:45%;font-size:18px;text-shadow:0 1px 4px #00161d}
+.map-explain span{color:var(--lilac)}
+.map-explain small{color:#deeeeb}
+@media(max-width:900px){
+  .front{max-width:78%;padding-top:2vh}
+  .front h1{font-size:clamp(49px,7vw,70px)}
+  .front .subtitle{font-size:17px}
+  .home-controls{gap:20px}
+  .atlas-key{bottom:23%}
+}
+@media(max-width:640px){
+  [data-page=home] .land,[data-page=island] .land{bottom:106px}
+  [data-page=home] .shade,[data-page=island] .shade{
+    background:linear-gradient(180deg,#041619f2 2%,#04191fb0 30%,transparent 56%,transparent 82%,var(--page))
+  }
+  .front{max-width:none;padding-top:12px}
+  .front .eyebrow{margin-bottom:12px}
+  .front h1{font-size:clamp(38px,11vw,56px);line-height:1.13}
+  .front .subtitle{font-size:15px;margin-top:12px}
+  [data-page=home] .terrain-note{font-size:13px}
+  [data-page=home] .land{bottom:98px}
+  .home-controls{display:block;position:relative;padding-bottom:54px}
+  .launch .primary{width:100%;font-size:19px;min-height:56px}
+  .launch .text{font-size:14px;padding-left:0}
+  .story-link{position:absolute;bottom:54px;right:0;gap:5px;font-size:14px}
+  .play-mark{font-size:10px;width:23px;height:23px}
+  .atlas-key{bottom:23%;font-size:14px}
+  .island-key{width:36px}
+  .skip-flight{bottom:32%;font-size:13px}
+  [data-page=island] .question{max-width:100%}
+  [data-page=island] .console{display:grid;gap:12px}
+  .map-explain{max-width:none;font-size:15px}
+}
+@media(max-width:345px){
+  .home-controls{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .story-link{position:static;margin-top:0}
+}

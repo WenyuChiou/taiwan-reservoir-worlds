@@ -51,6 +51,8 @@ def files_for(inputs, result):
                            inputs.corrections, name) for name in ("rule", "full")}
     policy = document("policy/drought_2020_21.json", "四種管法與兩條程式對照線",
                       arms=result[DRY], baselines=base, levels=[curve(d) for d in period],
+                      capacity=[inputs.capacity[d.year] for d in period],
+                      demand=[inputs.plan[d].total for d in period],
                       comparison=[inputs.operators[d] for d in period] if inputs.operators else None)
     return {
         "people/2021-05-25.json": people_page, "choose/2021-05-25.json": choose,

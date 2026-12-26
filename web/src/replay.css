@@ -1,0 +1,116 @@
+.chart{min-width:0;padding:24px 0 16px;border-top:1px solid var(--border)}
+.chart figcaption,.legend,.legend span,.inspect,.time-tools,.strip,.daily,.date-stamp,.time-jump{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap
+}
+.chart figcaption{font-size:22px;font-weight:800;justify-content:space-between}
+.chart figcaption span{font-weight:550;font-size:16px}
+.legend{margin-top:.6em}
+.legend span{gap:6px}
+.legend svg{width:32px;height:12px}
+.plot{display:block;width:100%;margin:.72em auto;max-height:56vh;overflow:visible;cursor:crosshair}
+.plot text{font:17px "Noto Sans TC",sans-serif;fill:#e2f5f1}
+.inspect{display:grid;grid-template-columns:minmax(13em,1fr) 2fr;gap:22px;margin:4px 6px}
+.inspect output{font-size:16px;color:#d9f3f8}
+.chart .actions{margin:4px 0}
+#modal:has(.chart){width:min(1300px,97vw)}
+#nav nav{min-width:0;overflow-x:auto;scrollbar-width:none}
+#nav nav a{flex:none;min-width:44px;justify-content:center;padding:0 2px}
+#nav nav a:focus-visible{outline-offset:-4px}
+#stage[data-page=drought]{background:#2a2419}
+[data-page=drought] .shade{
+  background:linear-gradient(180deg,#201c13e6,transparent 41%,transparent 53%,#181811cf 78%,#161813),
+   linear-gradient(110deg,#1917068c,transparent 55%)
+}
+.season-title .date-stamp{margin-top:1em}
+.date-stamp{gap:13px;text-shadow:0 2px 7px #061c1c}
+.date-stamp time{font:bold clamp(21px,2.35vw,40px)/1.3 system-ui;letter-spacing:.03em}
+.date-stamp span{font-weight:700;font-size:16px;color:#caebed}
+.date-stamp small{margin-left:auto}
+.console.timeline{display:grid;gap:6px;grid-template-columns:1fr;align-items:end}
+.daily{justify-content:space-between;font-weight:600;font-size:clamp(16px,1.64vw,26px);text-shadow:0 1px 6px #172723}
+.level-now b{font-size:clamp(30px,3.8vw,60px);line-height:1.15}
+.level-now small{font-size:15px;color:#f1f0e6}
+.weather-now{font-size:18px;line-height:1.75}
+.weather-now strong{color:#fff;font-variant-numeric:tabular-nums}
+.strip{flex-wrap:nowrap;gap:32px}
+.track{flex:1;min-width:0}
+.months{display:flex;justify-content:space-between;color:#dceeea;font-size:14px}
+.time-tools{flex-wrap:nowrap;gap:6px}
+.time-tools button{background:#021922a6;border:1px solid #fbf3e579;border-radius:99px;font-size:26px;line-height:1}
+.time-tools #playCalendar{background:var(--aqua);border:none;color:#07252c;padding:0 20px;font-size:17px;min-width:95px}
+.time-tools button:hover,.time-jump button:hover{border-color:var(--cream)}
+.time-jump{gap:10px}
+.time-jump button{padding:6px 18px;min-height:44px;font-size:15px}
+[data-page=four] .land{top:clamp(175px,20svh,236px);bottom:175px}
+[data-page=four] .shade{background:none}
+.four-title{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.four-title h1{font-size:clamp(32px,3.6vw,56px)}
+.four-title p{color:#bcdde1}
+[data-page=four] #content{padding-top:clamp(80px,11svh,142px)}
+.quartet{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.quarter{border:1px solid #0b2129;position:relative;padding:12px var(--pad);text-shadow:0 2px 8px #091b21;
+ background:linear-gradient(180deg,#02151fd4,transparent 45%,transparent 67%,#02151faf),
+ linear-gradient(100deg,#031a22a3,transparent 49%);line-height:1.33}
+.quarter b{font-size:clamp(16px,1.55vw,26px)}
+.quarter b span{color:var(--lilac);font-size:16px;letter-spacing:.09em}
+.quarter small{margin-top:3px;font-size:14px;color:#e6f9fa}
+.arm-reading{position:absolute;bottom:12px;left:var(--pad)}
+.arm-reading strong{font-size:20px}
+.shaft{position:absolute;right:5%;bottom:10%;width:12px;height:75%;border:1px solid #fff9daba;
+ background:repeating-linear-gradient(180deg,#fffae785,#fffae785 1px,transparent 1px,transparent 10%) #06202b70}
+.shaft i{position:absolute;bottom:0;width:100%;background:#b6f5fbda}
+.shaft em{position:absolute;right:-7px;left:-7px;border-top:3px dashed #fff;filter:drop-shadow(0 1px 3px #072431)}
+.paused{background:#08202bce}
+#peek{font-size:21px;font-weight:700;color:var(--lilac)}
+.process{display:flex;gap:27px;list-style:none;padding:24px 0;counter-reset:list}
+.process>li{flex:1;border-top:1px solid var(--border);padding:10px 0;counter-increment:list}
+.process>li:before{display:block;content:'0' counter(list);font-weight:800;color:var(--aqua);font-size:24px}
+@media(max-width:950px){
+  .four-title{gap:5px;display:grid}
+  .four-title p{font-size:15px}
+  .strip{gap:20px}
+  .quarter{padding:9px 18px}
+  .arm-reading{left:18px}
+  .season-title h1{font-size:40px}
+}
+@media(max-width:640px){
+  .season-title h1{font-size:clamp(26px,7.2vw,38px)}
+  .season-title .date-stamp{margin-top:8px}
+  .daily{display:grid;gap:0}
+  .level-now small{font-size:13px;display:inline;margin-left:6px}
+  .weather-now{display:flex;gap:0 14px;font-size:14px;line-height:1.9;flex-wrap:wrap}
+  .strip{display:grid;gap:6px}
+  .months{font-size:13px;line-height:1}
+  .time-tools{justify-content:center}
+  .time-tools #playCalendar{width:41%;max-width:224px}
+  .time-jump{justify-content:center;gap:5px}
+  .time-jump button{padding:0 11px;font-size:14px}
+  .timeline{padding-top:0}
+  [data-page=drought] .land{bottom:195px}
+  [data-page=drought] .shade{
+   background:linear-gradient(180deg,#151a14ef,#1e1c15b4 26%,transparent 48%,transparent 70%,#2a2419)}
+  [data-page=four] #content{padding-top:102px}
+  [data-page=four] .land{top:190px;bottom:210px}
+  [data-page=four] .date-stamp{gap:9px}
+  .date-stamp time{font-size:19px}
+  .date-stamp span{font-size:14px}
+  .four-title h1{font-size:clamp(24px,7vw,35px)}
+  .four-title p{font-size:14px;line-height:1.45}
+  .quarter{padding:8px 10px}
+  .quarter b span,.quarter small{font-size:13px}
+  .shaft{width:8px;right:10%}
+  .arm-reading{left:10px;right:14%;bottom:6px}
+  .arm-reading strong{font-size:16px}
+  .process{display:block}
+  .process>li:before{display:inline;font-size:17px;margin-right:13px}
+  .inspect{grid-template-columns:1fr;gap:0}
+  .plot{width:max(100%,680px);max-height:none}
+  .scroll-graph{overflow:auto;margin:0 -10px}
+  .plot text{font-size:19px}
+  .chart .ghost{padding:.52em 1em;font-size:14px;min-height:44px}
+}
+@media(max-width:365px){
+  [data-page=four] .land{top:205px;bottom:225px}
+  [data-page=four] .date-stamp small{font-size:13px;margin-left:0}
+  .quarter b span{display:none}
+}

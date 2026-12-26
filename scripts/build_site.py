@@ -1,5 +1,7 @@
 """Compile one self-contained replay. No CDN, API or browser storage."""
 import argparse
+from datetime import date, timedelta
+from math import fsum, isclose
 import gzip
 import json
 from pathlib import Path
@@ -9,11 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from pipeline.llm.site import PATHS, review, scan_text
 from pipeline.llm.rounds import people
+from pipeline.simulate.history import read_days
+from pipeline.simulate.rules import CURVES
 
 WEB = ROOT / "web"
-JS = ("world/scene", "world/flat", "world/stage", "state", "pages/choose",
-      "pages/minds", "picture", "main")
-CSS = ("common", "game")
+JS = ("world/scene", "world/flat", "world/stage", "state", "graphs", "pages/choose",
+      "pages/minds", "pages/home", "pages/drought", "pages/four", "picture", "main")
+CSS = ("common", "game", "story", "replay")
 
 
 def read(path):
@@ -24,6 +28,72 @@ def encode(data):
     """The HTML parser sees no end tag, even in a quoted model answer."""
     return (json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
             .replace("&", r"\u0026").replace("<", r"\u003c").replace(">", r"\u003e"))
+
+
+def context(policy, week, production):
+    """Keep observation dates and the two independent simulation origins explicit."""
+    mapping = {}
+    season = []
+    first = date(2020, 9, 1)
+    for row in read_days(first, date(2021, 7, 5)):
+        mapping[row.day.isoformat()] = (row.inflow, row.rain_mm)
+        season.append([row.day.isoformat(), row.inflow, row.rain_mm])
+    days = list(mapping)
+    if len(days) != 308 or [d["date"] for d in policy["baselines"]["rule"]] != days:
+        raise ValueError("The drought calendar and rule replay differ")
+    if [d["date"] for d in policy["baselines"]["full"]] != days or len(policy["levels"]) != len(days):
+        raise ValueError("Incomplete baseline")
+    playable = [str(date(2021, 5, 25) + timedelta(days=i)) for i in range(7)]
+    for i, key in enumerate(playable):
+        if mapping[key] != (week["inflows"][i], week["rain"][i]):
+            raise ValueError(f"Replay observations disagree on {key}")
+    if any(len(policy[k]) != len(days) for k in ("demand", "capacity")):
+        raise ValueError("Incomplete capacity or demand series")
+    for name in ("rule", "full"):
+        base = policy["baselines"][name]
+        for i, row in enumerate(base):
+            cap, demand = policy["capacity"][i], policy["demand"][i]
+            total = fsum((row["start"], season[i][1], row["adjustment"], row["underflow"]))
+            out = fsum(row[k] for k in ("applied", "end", "spill"))
+            if (cap <= 0 or demand < 0 or not 0 <= row["end"] <= cap
+                    or not isclose(total, out, abs_tol=1e-6)
+                    or not isclose(row["shortage"], max(demand - row["applied"], 0), abs_tol=1e-6)
+                    or i and row["start"] != base[i - 1]["end"]):
+                raise ValueError(f"Broken baseline: {name} on {days[i]}")
+    for page, dates in ((policy, days), (week, playable)):
+        if set(page["arms"]) != {"none", "reference", "must", "gate"}:
+            raise ValueError("The four independent branches are required")
+        for name, arm in page["arms"].items():
+            line = arm["days"]
+            if (len(line) > len(dates) or (len(line) != len(dates) and not arm["stopped"])
+                    or [r["date"] for r in line] != dates[:len(line)]):
+                raise ValueError(f"Missing dates in {name} without a stop record")
+            if arm["stopped"] and (len(line) == len(dates) or arm["stopped"] != dates[len(line)]):
+                raise ValueError(f"Stop date mismatch in {name}")
+            for i, item in enumerate(line):
+                if page is policy and (item["capacity"] != policy["capacity"][i]
+                                       or item["demand"] != policy["demand"][i]):
+                    raise ValueError(f"Inconsistent capacity or plan in {name}")
+                if mapping[item["date"]] != (item["inflow"], item["rain"]):
+                    raise ValueError(f"Wrong observation in {name}")
+                total = fsum(item[k] for k in ("start", "inflow", "adjustment", "underflow"))
+                out = fsum(item[k] for k in ("applied", "end", "spill"))
+                if (not isclose(total, out, abs_tol=1e-6) or item["capacity"] <= 0
+                        or i and not isclose(item["start"], line[i-1]["end"], abs_tol=1e-6)):
+                    raise ValueError(f"Broken daily balance in {name}")
+    if production and CURVES.get("verified") is not True:
+        raise ValueError("The local rule table has not been verified")
+    # A separate strip of recorded inflows only. No AI or reconstructed storage here.
+    months = {}
+    for obs in read_days(date(2018, 1, 1), date(2026, 12, 25)):
+        month = obs.day.strftime("%Y-%m")
+        if month not in months:
+            months[month] = [0, 0]
+        if obs.inflow is not None:
+            months[month][0] += obs.inflow
+            months[month][1] += 1
+    return dict(season=season, curve=CURVES["shihmen_2022"]["rows"],
+                monthly=[[k, round(v, 1), n] for k, (v, n) in months.items()])
 
 
 def replay(folder, production=False):
@@ -45,7 +115,8 @@ def replay(folder, production=False):
     for m in minds:
         if any(not s["url"].startswith("https://") for s in m["sources"]):
             raise ValueError("Only HTTPS literature links are supported")
-    return {"info": docs["index.json"], "week": docs["choose/2021-05-25.json"],
+    history = context(docs["policy/drought_2020_21.json"], docs["choose/2021-05-25.json"], production)
+    return {"info": docs["index.json"], "history": history, "week": docs["choose/2021-05-25.json"],
             "people": batch, "minds": minds, "game": people.GAME,
             "policy": docs["policy/drought_2020_21.json"], "reservoirs": docs["reservoirs.json"]}
 

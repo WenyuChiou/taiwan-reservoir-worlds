@@ -45,7 +45,7 @@ function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHAD
 const TVS=`attribute vec4 a0,a1,a2;uniform mat4 uM;uniform float uEx,uRise;varying vec3 vP,vN;varying vec4 vA,vR;varying float vH;
 void main(){vH=a0.y;vP=vec3(a0.x,a0.y*uEx*uRise,a0.z);vN=vec3(a1.x,sqrt(max(0.,1.-dot(a1.xy,a1.xy))),a1.y);vA=vec4(a0.w,a1.z,a1.w,0.);vR=a2;gl_Position=uM*vec4(vP,1.);}`;
 const terrain=prog(TVS,LIB+`varying vec3 vP,vN;varying vec4 vA,vR;varying float vH;
-uniform vec4 uLv,uFull;uniform vec3 uFlow,uTint,uChanT;uniform float uIsl;
+uniform vec4 uLv,uFull;uniform float uPast;uniform vec3 uFlow,uTint,uChanT;uniform float uIsl;
 void main(){
   if(uIsl>.5) {
  vec3 n=normalize(vN);float sl=1.-n.y;
@@ -92,6 +92,8 @@ void main(){
     clay*=.84+.23*grain+.11*crown-.29*line+.085*bands;
     clay*=.65+.35*smoothstep(.3,3.2,vH-uLv.x);
     c=mix(c,clay*(lit*.74+vec3(.31,.23,.16)),smoothstep(-1.8,1.,h));
+    float marker=1.-smoothstep(.55,1.6,abs(vH-uPast));
+    c=mix(c,vec3(1.06,.94,.72),marker*.84);
   }
   if(vR.x>.001 && uFlow.y>0.){
     float a=1.-vR.x, w=.12+.83*uFlow.y;
@@ -241,7 +243,8 @@ function world(g,C,s,w){ // 畫一個世界。w = 這一邊的水位和流量
  const tint=HUM;
  off(1,2);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);use(skyP,g,C,s);gl.uniform3fv(skyP.u.uF,C.F.map((v,i)=>v+C.R[i]*C.ox*C.tan[0]*-1+C.U[i]*C.oy*C.tan[1]*-1));gl.uniform3fv(skyP.u.uR,C.R);gl.uniform3fv(skyP.u.uU,C.U);gl.uniform2fv(skyP.u.uTan,C.tan);gl.depthMask(false);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.depthMask(true);
  bindGrid(g);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);use(terrain,g,C,s);let u=terrain.u;
- const lv=g.lakes.map((l,i)=>lvl(l,w.fill[i]));gl.uniform4f(u.uLv,lv[0]||0,lv[1]||0,0,0);gl.uniform4f(u.uFull,g.lakes[0]?g.lakes[0].full:0,g.lakes[1]?g.lakes[1].full:0,0,0);
+ const lv=g.lakes.map((l,i)=>lvl(l,w.fill[i]));gl.uniform1f(u.uPast,w.reference!=null&&!g.isl?lvl(g.lakes[0],w.reference):-5000);
+ gl.uniform4f(u.uLv,lv[0]||0,lv[1]||0,0,0);gl.uniform4f(u.uFull,g.lakes[0]?g.lakes[0].full:0,g.lakes[1]?g.lakes[1].full:0,0,0);
  gl.uniform3f(u.uFlow,w.in||0,w.out||0,w.chan||0);gl.uniform3fv(u.uTint??null,tint);gl.uniform3fv(u.uChanT??null,(w.example?EM:EH).map(v=>v*.45));gl.uniform1f(u.uIsl??null,g.isl?1:0);gl.uniform1f(u.uRise,s.rise??1);
  gl.drawElements(gl.TRIANGLES,g.n,gl.UNSIGNED_INT,0);
  use(water,g,C,s);u=water.u;gl.uniform1f(u.uFoam??null,.75);

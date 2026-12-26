@@ -1,5 +1,7 @@
 // A single camera, motion clock and context survive page transitions.
 function viewFor(shot,aspect) {
+  if(shot==='home')return homeCamera(aspect)
+  if(shot==='island')return cameraOfIsland(aspect<1)
   const narrow=aspect<.94, small=aspect<.5
   const base={t:narrow?[-.70,.42,-.04]:[-.42,.42,-.12],yaw:small?-1.51:narrow?-1.38:-1.035,
     d:small?8.2:narrow?7.3:6.65,pitch:narrow?.66:.54,fov:narrow?.74:.64,oy:narrow?.035:.055,ox:0}
