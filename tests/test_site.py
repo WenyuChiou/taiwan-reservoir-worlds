@@ -53,6 +53,22 @@ def page_parts(html):
     return html[:start] + html[stop:], encode(normalize(replay))
 
 
+class BrowserChecks(unittest.TestCase):
+    def test_browser_helpers_resolve_without_installing_a_browser(self):
+        """Check the shared helpers even when only the offline suite runs."""
+        import ast
+        from tests import browser_edges
+
+        for name in ("browser_play.py", "browser_replay.py"):
+            path = Path(__file__).with_name(name)
+            module = ast.parse(path.read_text("utf8"), filename=name)
+            helpers = {node.attr for node in ast.walk(module) if isinstance(node, ast.Attribute)
+                       and isinstance(node.value, ast.Name) and node.value.id == "edge"}
+            with self.subTest(module=name):
+                self.assertTrue(helpers)
+                self.assertEqual([], sorted(k for k in helpers if not hasattr(browser_edges, k)))
+
+
 class Replay(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

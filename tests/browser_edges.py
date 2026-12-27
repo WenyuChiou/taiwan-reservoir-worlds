@@ -562,6 +562,443 @@ def offline_failure(page):
 
 
 def record_failure(page):
+    """Follow a failed sample receipt and see the same exclusion in the timeline."""
+    page.locator('[data-act=choose-record]').first.click()
+    page.locator('[data-filter=failed]').click()
+    page.locator('[data-act=inspect-record]').first.click()
+    page.locator('[data-act=cue]').nth(2).click()
+    assert '模型拒答' in page.locator('#logFrame').inner_text()
+    page.locator('nav [href="#rules"]').click()
+    page.locator('#calendar').press('Home')
+    gate = page.locator('[data-arm=gate]')
+    assert '模型失敗' in gate.inner_text(), gate.inner_text()
+    detail = page.locator('details', has_text='哪些決定缺了').last
+    detail.locator('summary').click()
+    assert '模型拒答' in detail.inner_text()
+
+
+def cut_arm(page):
+    page.locator('#calendar').press('End')
+    gate = page.locator('[data-arm=gate]')
+    assert 'AI 跑到這裡' in gate.inner_text()
+    assert 'paused' in gate.get_attribute('class')
+    page.locator('#calendar').press('ArrowLeft')
+    assert 'AI 跑到這裡' not in gate.inner_text()
+
+
+def budget_rules(page):
+    page.locator('#stage[data-page=four]').wait_for()
+    detail = page.locator('details', has_text='哪些決定缺了').last
+    detail.locator('summary').click()
+    note = detail.inner_text()
+    assert '程式採用計畫量' in note and '程式採用規線上限' in note, note
+
+
+def inspect_answer(page):
+    """Measure the result as seen by a visitor and read the labels sent to the PNG."""
+    page.locator('#stage[data-page=result]').wait_for()
+    lines = page.locator('.bars li>span').evaluate_all("""labels=>labels.filter(el=>{
+      return el.getBoundingClientRect().height>parseFloat(getComputedStyle(el).lineHeight)+1
+    }).map(el=>el.textContent)""")
+    gap = page.evaluate("""()=>{
+      const bottom=selector=>document.querySelector(selector).getBoundingClientRect().bottom
+      return document.querySelector('.bars').getBoundingClientRect().top-bottom('.result-view .rulers')
+    }""")
+    inset = page.evaluate("""()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect()
+      return [rect('.twin-names').top-rect('.recap').bottom,
+              rect('.rulers').top-rect('.twin-names').bottom]
+    }""")
+    assert min(inset) >= 4, inset
+    bar = page.locator('nav[aria-label=主要頁面]')
+    partial = bar.evaluate("""nav=>{
+      const box=nav.getBoundingClientRect()
+      return [...nav.children].filter(el=>{
+        const {left,right}=el.getBoundingClientRect()
+        return left<box.right-1&&right>box.left+1&&(left<box.left-1||right>box.right+1)
+      }).map(el=>el.textContent)
+    }""")
+    page.evaluate("""()=>{
+      const brush=CanvasRenderingContext2D.prototype, normal=brush.fillText
+      window.cardLabels=[]
+      window.restoreCardBrush=()=>{brush.fillText=normal}
+      brush.fillText=function(text,...args){
+        if(this.canvas.width===1200 && this.canvas.height===630)window.cardLabels.push(text)
+        return normal.call(this,text,...args)
+      }
+    }""")
+    try:
+        page.locator('button[data-act=card]').first.click()
+        labels = page.evaluate('()=>window.cardLabels')
+    finally:
+        page.evaluate('()=>window.restoreCardBrush()')
+    page.locator('dialog[open] [data-act=close]').click()
+    print('Answer geometry', lines, gap, partial, labels)
+    assert not lines and gap >= 6 and not partial, (lines, gap, partial)
+    assert '真的紀錄 · 推估' in labels and '樣本' in labels
+    assert any('當週進水' in t and '模擬' in t for t in labels)
+    return labels
+
+
+def one_change(page, capture=None):
+    """A counterfactual changes just one answer. It never changes the result or its PNG."""
+    page.locator('#stage[data-page=result]').wait_for()
+    doc = json.loads(page.locator('#replay').text_content())
+    answers = "101"
+    before = page.locator(".bars").inner_text()
+    original_card = inspect_answer(page)
+    assert page.locator('[data-act=rethink]').count() == 3
+    for i, pick in enumerate(answers):
+        btn = page.locator('[data-act=rethink]').nth(i)
+        assert doc['game']['questions'][i]['answers_zh'][int(pick)] in btn.get_attribute('aria-label')
+        btn.press('Enter')
+        assert page.locator('[data-act=flip]').nth(i).get_attribute('aria-pressed') == 'true'
+        page.locator('[data-act=keep]').press('Enter')
+        focused = page.evaluate("""()=>{
+          const btn=document.activeElement, {top,bottom}=btn.getBoundingClientRect()
+          return [btn.dataset.act, Math.round(top), Math.round(innerHeight-bottom)]
+        }""")
+        assert focused[0] == 'film' and min(focused[1:]) >= 0, focused
+    page.locator('[data-act=counter]').click()
+    page.locator('#stage[data-page=counter]').wait_for()
+    items = doc['people']['items']
+    for step, index in enumerate([0, 2, 1, 0]):
+        pick = page.locator('[data-act=flip]').nth(index)
+        pick.press("Enter")
+        assert pick.get_attribute("aria-pressed") == "true"
+        altered = list(answers)
+        altered[index] = str(1 - int(altered[index]))
+        other = "".join(altered)
+        row = items["you" + other]
+        if row["amount"] is None:
+            assert '沒有' in page.locator('#changeTitle').inner_text()
+            assert page.locator('#secondGuess').count() == 0
+            continue
+        for old, name in [(False, '#secondGuess'), (True, '#firstGuess')]:
+            n = items["you" + (answers if old else other)]["amount"]
+            result = page.locator(name).inner_text()
+            assert f"{n:.1f}".removesuffix(".0") in result, result
+            assert '樣本' in result
+        assert row['answer']['because_zh'] in page.locator('#whyOther').inner_text()
+        assert page.locator('.trial-labels em').count() == 2
+        assert page.url.endswith('#choose')
+        spaces = page.evaluate("""()=>{
+          const rect=q=>document.querySelector(q).getBoundingClientRect()
+          return [rect('#firstGuess').top-rect('#whyOther').bottom,
+                  rect('#trade').top-rect('.trial-water').bottom,
+                  rect('.trial-water').top-rect('#firstGuess').bottom]
+        }""")
+        assert min(spaces) > 3, spaces
+        if capture:
+            page.wait_for_timeout(580)
+            capture(f'if-{step}-{index}')
+        page.locator('[data-act=reasons]').press("Enter")
+        quotes = page.locator('dialog[open] .guess-pair blockquote')
+        assert quotes.all_text_contents() == ['「'+items['you'+key]['answer']['because_zh']+'」'
+                                               for key in (answers, other)]
+        if capture and step == 0:
+            capture("if-reasons")
+        page.keyboard.press('Escape')
+        page.locator("dialog").wait_for(state="hidden")
+    page.locator('[data-act=keep]').press('Enter')
+    assert page.locator('.bars').inner_text() == before
+    final_card = inspect_answer(page)
+    assert original_card == final_card
+    return final_card
+
+
+def counter_fixture(document):
+    """Check a tie and a failed answer in a disposable offline demo only."""
+    match = re.search(r'id="replay">(.+?)</script>', document)
+    data = json.loads(match[1])
+    assert data["info"]["sample"] is True
+    items = data["people"]["items"]
+    items["you001"]["amount"] = items["you101"]["amount"]
+    items["you100"].update(amount=None, answer=None)
+    payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    return document[:match.start(1)] + payload + document[match.end(1):]
+
+
+def counter_edges(page):
+    for k in (1, 0, 1):
+        page.locator('[data-act=answer]').nth(k).click()
+    page.locator('[data-act=decide]').click()
+    page.locator('[data-act=counter]').click()
+    assert '一樣多' in page.locator('#changeTitle').inner_text()
+    controls = page.locator('[data-act=flip]')
+    controls.nth(2).hover()
+    colors = controls.evaluate_all("els=>els.map(e=>getComputedStyle(e).backgroundColor)")
+    assert colors[0] != colors[2], ("Hover looks selected", colors)
+    page.locator('[data-act=reasons]').click()
+    pair = page.locator('.guess-pair section b').all_text_contents()
+    assert len(pair) == 2 and pair[0] == pair[1]
+    page.locator('dialog[open] [data-act=close]').click()
+    page.locator('[data-act=flip]').nth(2).click()
+    assert '沒有有效的猜測' in page.locator('#changeTitle').inner_text()
+    assert page.locator('#secondGuess').count() == 0
+    assert not page.locator('[data-act=reasons]').is_visible()
+    assert page.locator('#noPair').is_visible()
+    page.locator('[data-act=flip]').nth(1).click()
+    assert page.locator('[data-act=reasons]').is_visible()
+    page.locator('#secondGuess').wait_for()
+    page.locator('[data-act=keep]').click()
+    page.locator('[data-act=again]').click()
+    page.locator('[data-act=skip]').click()
+    page.locator('[data-act=decide]').click()
+    page.locator('#stage[data-page=result]').wait_for()
+    assert not page.locator('[data-act=counter]').count()
+
+
+def head_sequence(page, capture=None):
+    """Check the moving connector, response time, interruption and natural end."""
+    page.locator("#stage[data-page=minds]").wait_for()
+    entries = json.loads(page.locator('#replay').text_content())
+    buttons = page.locator('[data-act=mind]')
+    assert buttons.count() == 4
+    assert all('AI 演的' in label for label in buttons.all_inner_texts())
+    results = []
+    for index, item in enumerate(entries["minds"]):
+        button = buttons.nth(index)
+        page.evaluate("""()=>window.tapped=0""")
+        button.evaluate("""el=>el.addEventListener('click',()=>window.tapped=performance.now(),
+                          {once:true,capture:true})""")
+        button.click()
+        assert page.locator('#mindTitle').inner_text() == item['name_zh']
+        row = entries["people"]["items"]["mind_" + item['id']]
+        if row["answer"]:
+            assert row["answer"]["thought_zh"] in page.locator('#mindVoice').inner_text()
+        assert page.locator('[aria-pressed=true].mind').count() == 1
+        if index == 1:
+            page.wait_for_timeout(85)  # interrupt this one by picking the next
+            continue
+        if (row['amount'] and not page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")):
+            path = page.locator('#currentTrace')
+            path.wait_for(state='attached', timeout=1600)
+            connected = path.evaluate("""el=>new Promise(resolve=>{
+              function poll(){
+                if(!el.isConnected || performance.now()-window.tapped>1500)return resolve(false)
+                if(el.getAttribute('d')&&el.getTotalLength()>18)return resolve(true)
+                requestAnimationFrame(poll)
+              }
+              poll()
+            })""")
+            assert connected
+            assert not page.locator('.all-seen:visible').count()
+            delay = page.evaluate('()=>performance.now()-window.tapped')
+            assert delay < 1000, delay
+            results.append(round(delay))
+            if capture:
+                page.wait_for_timeout(315)
+                capture('pour-'+str(index))
+        page.locator('#currentTrace').wait_for(state='detached', timeout=2500)
+        assert not page.locator('.profile').evaluate_all("els=>els.some(el=>el.style.transform)")
+    page.locator('#together').wait_for()
+    assert page.locator('.mind.visited .mind-result:visible').count() == 4
+    page.wait_for_timeout(740)
+    for selector in ('.mind .profile', '.mind .mind-n', '.mind .mind-result'):
+        heights = page.locator(selector).evaluate_all("els=>els.map(e=>e.getBoundingClientRect().top)")
+        assert max(heights)-min(heights)<2, (selector, heights)
+    if capture:
+        capture('all-four')
+    return results
+
+
+def reveal_sequence(page, capture=None):
+    """Time visible beats, including the CSS landing. The visitor has answered three questions."""
+    page.evaluate("""()=>{
+      const marks=window.observedBeats=[]
+      window.sealText={}
+      const note=(name)=>marks.push([name,Math.round(performance.now())])
+      const stage=document.querySelector('#stage')
+      const watch=new MutationObserver(()=>{
+        const next=stage.dataset.beat||stage.dataset.page
+        if(next!==marks.at(-1)?.[0])note(next)
+        if(next==='guess'||next==='operators'){
+          window.sealText[next]=document.querySelector('#revealTitle').innerText
+        }
+        if(next==='operatorsGuess'){
+          const rect = q=>document.querySelector(q).getBoundingClientRect()
+          const colour = q=>getComputedStyle(document.querySelector(q)).color
+          window.legend={
+            operator:colour('#peopleLine .human'), guess:colour('#moreLine .ai'),
+            range:document.querySelector('#stage .question .eyebrow').innerText,
+            statistic:document.querySelector('#peopleLine .human').innerText,
+            before:rect('#peopleLine').top-rect('#previewLines .rulers').bottom,
+            next:rect('[data-act=finish]').top-rect('#peopleLine').bottom
+          }
+        }
+        if(next==='result')watch.disconnect()
+      })
+      watch.observe(stage,{attributes:true,attributeFilter:['data-beat','data-page']})
+      stage.addEventListener('animationstart',function falling(e){
+        if(e.target.id==='aiLanding'&&e.animationName==='fall'){
+          window.sealText.falling=document.querySelector('#revealTitle').innerText
+          stage.removeEventListener('animationstart',falling)
+        }
+      })
+      stage.addEventListener('animationend',function landed(e){
+        if(e.target.id==='aiLanding'&&e.animationName==='fall'){
+          window.sealText.landed=document.querySelector('#revealTitle').innerText
+          note('landed')
+          stage.removeEventListener('animationend',landed)
+        }
+      })
+    }""")
+    page.locator('[data-act=decide]').click()
+    if capture:
+        for name, interval in [('visitor', 70), ('sealed', 440), ('guess', 45),
+                               ('operators', 115), ('operatorsGuess', 110)]:
+            page.locator(f'#stage[data-beat="{name}"]').wait_for(timeout=5800)
+            page.wait_for_timeout(interval)
+            capture(name)
+            if name == 'guess':
+                page.wait_for_timeout(790)
+                capture('landed')
+    page.locator('#stage[data-page=result]').wait_for(timeout=16000)
+    sequence = page.evaluate('window.observedBeats')
+    print('Observed reveal events', sequence)
+    assert [key for key, ms in sequence] == [
+        'visitor', 'sealed', 'guess', 'landed', 'operators', 'operatorsGuess', 'result'
+    ], sequence
+    events = dict(sequence)
+    labels = page.evaluate('window.sealText')
+    print('Sealed until landing', labels)
+    for beat in ('guess', 'falling'):
+        assert labels[beat] == 'AI 猜你會放多少？', labels
+    assert labels['landed'] == labels['operators'] == page.locator('#stage h1').inner_text(), labels
+    assert 'AI 猜水庫人員' in page.locator('.bars').inner_text()
+    layout = page.evaluate("window.legend")
+    print('Operator comparison', layout)
+    assert '5/25–31' in layout['range'], layout
+    assert all(t in layout['statistic'] for t in ("170.5", "水庫人員七日平均", "推估")), layout
+    assert layout['operator'] == 'rgb(128, 216, 255)', layout
+    assert layout['guess'] == 'rgb(226, 196, 255)', layout
+    assert min(layout['before'],layout['next']) >= 0, layout
+    assert events['operators'] - events['landed'] >= 1500, events
+    assert page.locator('.bars b').count() == 4
+    return events
+
+
+def quiz_contrast(page):
+    """Check the first hovered frame too. A slow background with instant ink hid option B."""
+    choices = page.locator('[data-act=answer]')
+    choices.last.hover()
+    page.evaluate("""()=>document.querySelector('.answers button:last-child')
+      .getAnimations().forEach(a=>{a.pause();a.currentTime=0})""")
+    readings = choices.evaluate_all("""buttons=>buttons.map(btn=>{
+      const css=getComputedStyle(btn)
+      const channels=s=>s.match(/[.\\d]+/g).map(Number)
+      const [r,g,b,a=1]=channels(css.backgroundColor)
+      const fill=channels(css.color).slice(0,3)
+      const lum=rgb=>rgb.reduce((sum,v,i)=>{
+        const x=v/255
+        return sum+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+      },0)
+      const dark=lum(fill)<.4
+      const paper=lum([r,g,b].map(v=>v*a+(dark?0:255)*(1-a)))
+      return (Math.max(paper,lum(fill))+.05)/(Math.min(paper,lum(fill))+.05)
+    })""")
+    print('Minimum label contrast on black/white terrain', readings)
+    assert len(readings) == 2 and min(readings) >= 4.5, readings
+    return readings
+
+def continue_by_keyboard(page):
+    """The return action must make the next keyboard step visible even on short screens."""
+    page.locator('[data-act=counter]').press('Enter')
+    page.locator('[data-act=keep]').press('Enter')
+    focus = page.evaluate("""()=>{
+      const b=document.activeElement
+      const box=b.getBoundingClientRect()
+      return [b.dataset.act,box.top,box.bottom,innerHeight]
+    }""")
+    assert focus[0] == 'film' and 0 <= focus[1] < focus[2] <= focus[3], focus
+    page.keyboard.press('Enter')
+    page.locator('#stage[data-page=weekfilm]').wait_for()
+    page.locator('[data-act=back-result]').click()
+    page.locator('#stage[data-page=result]').wait_for()
+    return focus
+
+
+def compare_voices(page):
+    """After the fourth head, show the last two distinct choices, not curated opposites."""
+    doc = json.loads(page.locator('#replay').text_content())
+    source = [doc['people']['items']['mind_'+m['id']] for m in doc['minds']]
+    heads = page.locator('.mind')
+    toggle = page.locator('#hearBoth')
+    toggle.press('Enter')
+    for i, j in ((2, 3), (3, 0), (0, 2), (2, 1)):
+        if j != 3:
+            heads.nth(j).press('Enter')
+        assert toggle.get_attribute('aria-pressed') == 'true'
+        spoken = page.locator('#twoVoices blockquote')
+        assert spoken.count() == 2 and spoken.first.is_visible()
+        names = page.locator('.mind-shore').all_inner_texts()
+        for side, k in enumerate((i, j)):
+            assert source[k]['answer']['thought_zh'] in spoken.nth(side).inner_text()
+            assert doc['minds'][k]['name_zh'] in names[side]
+        delta = abs(source[i]['amount'] - source[j]['amount'])
+        heading = page.locator('#mindTitle').inner_text()
+        if delta == 0:
+            assert '放得一樣多' in heading
+        else:
+            assert abs(float(re.search(r'[0-9.]+', heading)[0])-delta) <= .050001, heading
+        assert '七天沒進水' in page.locator('.question .eyebrow').inner_text()
+        assert 'AI 演的' in page.locator('.question').inner_text()
+        assert '試算' in page.locator('#reservoirPair small').inner_text()
+        gap = page.evaluate("""()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          return [box('.mind-shores').top-box('#twoVoices').bottom,
+                  box('.mind-controls').top-box('#hearBoth').bottom,
+                  innerWidth-document.documentElement.scrollWidth]
+        }""")
+        assert min(gap) >= -1, gap
+    toggle.press('Enter')
+    assert not page.locator('#twoVoices').is_visible()
+    assert toggle.get_attribute('aria-pressed') == 'false'
+    assert '你' in page.locator('.mind-shore').first.inner_text()
+
+
+def check_shores(page, player=None):
+    """Independently compute each bank after seven days with no new water."""
+    doc = json.loads(page.locator('#replay').text_content())
+    start, capacity = doc['week']['start'], doc['week']['capacity']
+    presented = []
+    prior = last = None
+    for index in (2, 3, 0, 1, 1):
+        page.locator('[data-act=mind]').nth(index).click()
+        entry = doc['minds'][index]
+        n = doc['people']['items']['mind_' + entry['id']]['amount']
+        names = page.locator('.mind-shore').all_inner_texts()
+        if n is None:
+            assert not names
+            prior = last = None
+            continue
+        choice = [entry['name_zh'], n]
+        if choice != last:
+            prior, last = last, choice
+        presented.append(choice)
+        anchor = ['你', player] if player is not None else prior
+        sides = ([anchor] if anchor else []) + [choice]
+        assert len(names) == len(sides), (names, sides)
+        for label, (name, amount) in zip(names, sides, strict=True):
+            level = 100 * max(0, start-7*amount) / capacity
+            number = re.search(r'庫裡剩\s*([\d.]+)%', label)
+            displayed = re.search(r'放\s*([\d,.]+)', label)
+            assert name in label and displayed and abs(float(displayed[1].replace(',', ''))-amount) <= .050001, label
+            assert number and abs(float(number[1])-level) <= .050001, label
+            if doc["info"]["sample"] and name != "你":
+                assert '樣本' in label
+        note = page.locator('#reservoirPair small').inner_text()
+        assert all(t in note for t in ('試算', '七天沒進水', 'AI 演的')), note
+        page.locator('#currentTrace').wait_for(state='detached', timeout=2400)
+        gap = page.evaluate("""()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          const above=box('#mindEffect').bottom
+          const below=box('.mind-controls').top
+          return [box('.mind-shores').top-above,below-box('#reservoirPair small').bottom]
+        }""")
+        assert min(gap) >= 0, gap
+    print('Seven-day shores', player, presented)
     return presented
 
 
