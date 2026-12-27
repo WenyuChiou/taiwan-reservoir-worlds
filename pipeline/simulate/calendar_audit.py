@@ -7,12 +7,12 @@ import csv
 import json
 from pathlib import Path
 
+from pipeline.period import BULLETINS, LAST, YEARS
 from pipeline.simulate import checkpoints
 from pipeline.simulate.retrospective import DAY, select_week, WINDOWS
 from pipeline.simulate.segments import audit
 from pipeline.simulate.rules import ROOT, MissingSource
 
-LAST = date(2026, 12, 25)
 FIXED = date(2021, 5, 25)
 PICKS = ROOT / "data/annual/weeks.json"
 
@@ -43,9 +43,10 @@ def input_hashes():
                 item["sources"][role] = row["source_sha256"]
             else:
                 item["sources"][row["source_sha256"]] = row["role"]
-    if len(inputs) != LAST.year - 2001 + 3 or any(
-            len(x["sources"]) != (6 if key.startswith("data/history/") else 50)
-            for key, x in inputs.items()):
+    expected = {f"data/history/shimen-{year}-daily.csv": 6 for year in YEARS}
+    expected.update({f"data/annual/{name}.csv": 2 * len(BULLETINS) for name in ("shimen", "sources")})
+    if inputs.keys() != expected.keys() or any(
+            len(x["sources"]) != expected[key] for key, x in inputs.items()):
         raise MissingSource("Daily or annual data omitted")
     refs = checkpoints.read()
     inputs["data/annual/checkpoints.csv"] = dict(
@@ -84,7 +85,7 @@ def inspect():
     picks.append(dict(year=FIXED.year, date=str(FIXED) if eligible else None, fixed=True,
                       reason=[] if eligible else (fixed.report["failures"] or ["missing_fixed_week"])))
     # Eligibility only. No inference about the availability of a decision-time input.
-    selected = dict(version="shimen-weeks-v2", through=str(LAST), input_hash=digest(inputs),
+    selected = dict(version="shimen-weeks-v3", through=str(LAST), input_hash=digest(inputs),
                     support_hash=digest([r.report for r in results.values()]),
                     policy="lowest-opening-earliest-monday", weeks=picks)
     return results, inputs, selected

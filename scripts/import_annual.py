@@ -1,4 +1,4 @@
-"""Reproduce the published Shimen extract from the 50 local WRA workbooks."""
+"""Reproduce the published Shimen extract from the local WRA operations and capacity workbooks."""
 import argparse
 from pathlib import Path
 import sys

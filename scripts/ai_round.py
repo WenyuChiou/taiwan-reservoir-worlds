@@ -20,6 +20,7 @@ def input_signature(inputs):
         str(f.relative_to(ROOT).as_posix()): digest(f.read_text("utf-8"))
         for pattern in ("starter/*.py", "config/*.json", "minds/*.json", "prompts/*.txt",
                         "schemas/*.json", "pipeline/llm/*.py", "pipeline/simulate/*.py", "pipeline/balance.py",
+                        "pipeline/period.py",
                         "scripts/ai_round.py")
         for f in sorted(ROOT.glob(pattern)) if not f.name.startswith("test_")}})
 

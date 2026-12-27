@@ -1,8 +1,6 @@
 """Reconstruct only supported stretches of one operational volume curve.
 
-Scalar estimates require verified same-curve published boundaries and
-independent checks. See effective.py for ranges from dated observations
-without a safe year boundary. They cannot stand in for a scalar opening.
+Each segment needs published boundaries and independent same-curve checks.
 """
 from __future__ import annotations
 
@@ -11,6 +9,7 @@ from datetime import date
 from fractions import Fraction as F
 import json
 
+from pipeline.period import FIRST
 from . import checkpoints
 from .flows import compare
 from .history import read_days
@@ -100,10 +99,6 @@ def reconstruct(span, obs, account):
 
 
 def exclusions(year):
-    if 2002 <= year <= 2004:
-        return "uncertain_early_curve"
-    if 2007 <= year <= 2014:
-        return "unconfirmed_operating_pool"
     if year == 2018:
         return "curve_change_without_boundary"
     return "unverified_curve"
@@ -207,7 +202,7 @@ def calculate(year, obs, annual, points):
 
 def audit(through):
     annual, points = accounts(), checkpoints.read()
-    for year in range(2001, through.year + 1):
+    for year in range(FIRST.year, through.year + 1):
         stop = min(through, date(year, 12, 31))
         yield calculate(year, tuple(read_days(date(year, 1, 1), stop)), annual, points)
 

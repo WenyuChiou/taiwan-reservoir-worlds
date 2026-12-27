@@ -110,10 +110,7 @@ def isolated(browser, document, width, *, phone=False, video=None, reduced=False
                 if page.locator('#stage.no-level[data-page=river]').count():
                     assert not page.locator("#view").is_visible()
                     assert page.locator("#highland").is_visible()
-                    if page.locator("#stage.has-bounds").count():
-                        edge.may_range(page)
-                    else:
-                        assert "蓄水留白" in page.locator("#stock").inner_text()
+                    assert "蓄水留白" in page.locator("#stock").inner_text()
                 else:
                     assert page.locator(".flatText").is_visible()
         if not file:
@@ -532,8 +529,8 @@ def gallery_run(browser, document, dest, width):
                 act(page, "reveal-arms")
                 snap("first-dry", False)
         visit(page, "history")
-        for date in ("2001-01-01", "2002-05-13", "2004-02-02", "2015-04-08",
-                     "2021-04-15", "2021-05-25", "2024-11-01"):
+        for date in ("2015-01-01", "2015-03-23", "2015-04-08", "2018-06-01",
+                     "2021-04-15", "2021-05-25", "2026-12-26", "2024-11-01"):
             page.locator("#historyDate").fill(date)
             snap("history-" + date)
         for unit in ("week", "month"):
@@ -653,7 +650,7 @@ def fixtures(browser, document):
     with TemporaryDirectory() as tmp:
         file = (Path(tmp) / "incomplete.html").resolve()
         for name in ("terrain", "missing-day", "missing-coverage", "mixed", "no-rejections",
-                     "past-stop", "extra-day", "bad-view", "bad-bounds", "extended-bounds"):
+                     "past-stop", "extra-day", "bad-view", "early-event", "invented-stock", "wrong-week"):
             print("Damaged copy", name, flush=True)
             file.write_text(edge.damage_page(document, name), encoding="utf-8")
             with isolated(browser, "", 390, file=file, route="history", fault=True) as page:
@@ -821,7 +818,7 @@ def preview_links(browser, source, width, *, example=True):
             if name.startswith("tour-"):
                 assert page.locator("#stage").get_attribute("data-tour") == name[5:]
             if name == "tour-6":
-                edge.may_range(page)
+                edge.rationing_day(page)
             assert page.title() == page.locator('[property="og:title"]').get_attribute("content")
             image = page.locator('[property="og:image"]').get_attribute("content")
             assert image == f"cards/{name}.jpg"

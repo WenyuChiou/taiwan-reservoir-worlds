@@ -13,6 +13,7 @@ import re
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from pipeline.period import BULLETINS
 from .shimen import sha256, write
 
 OPS = "https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396"
@@ -168,20 +169,15 @@ def collect(folder: Path, manifest: Path):
         if kind in group:
             raise ValueError("Duplicate report")
         group[kind] = (name, extract(path, year, kind))
-    if set(yearly) != set(range(2001, 2026)):
+    if set(yearly) != set(BULLETINS) or any(set(r) != {"ops", "cap"} for r in yearly.values()):
         raise ValueError("Incomplete calendar")
-    previous_end = None
     output = []
     for year, pair in sorted(yearly.items()):
         op_name, ops = pair["ops"]
         cap_name, cap = pair["cap"]
         origin = "reported" if ops["start"] is not None else "missing"
-        if year < 2015 and ops["start"] is None and previous_end is not None:
-            ops["start"] = previous_end
-            origin = "previous_december_31"
         output.append(dict(year=year, opening_source=origin, **ops, **cap,
                            ops_workbook=op_name, capacity_workbook=cap_name))
-        previous_end = ops["end"]
     return output
 
 

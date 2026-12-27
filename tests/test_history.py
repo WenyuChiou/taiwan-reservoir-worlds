@@ -39,16 +39,16 @@ class History(unittest.TestCase):
                          [1636, 710, 551, 379, 435, 3604, 9831, 7555, 6812, 3840, 5853])
 
     def test_contiguous_calendar_without_filling(self):
-        rows = [r for year in range(2001, 2027)
+        rows = [r for year in range(2015, 2027)
                 for r in read(SNAPSHOT / f"shimen-{year}-daily.csv")]
-        cursor = date(2001, 1, 1)
+        cursor = date(2015, 1, 1)
         for row in rows:
             self.assertEqual(row["day"], cursor.isoformat())
             self.assertEqual(tuple(row)[1:], FIELDS)
             cursor += timedelta(days=1)
-        self.assertEqual(cursor, date(2026, 12, 26))
+        self.assertEqual(cursor, date(2026, 12, 27))
         self.assertEqual([r["day"] for r in rows if r["rain_mm"] == ""],
-                         [f"{year}-02-29" for year in range(2004, 2025, 4)])
+                         [f"{year}-02-29" for year in range(2016, 2025, 4)])
         self.assertEqual([r["day"] for r in rows if r["inflow_kt"] == ""],
                          ["2026-05-20", "2026-06-25", "2026-07-11"])
         self.assertEqual(integer("0"), 0)
@@ -75,11 +75,11 @@ class History(unittest.TestCase):
             self.assertEqual(r["license"], LICENSE)
             self.assertEqual(len(read(path)), int(r["rows"]))
             paths.add(path)
-        self.assertEqual(len(paths), 52)
+        self.assertEqual(len(paths), 24)
         self.assertEqual(paths, set(SNAPSHOT.glob("*.csv")))
 
     def test_months_keep_every_reported_day(self):
-        for year in range(2001, 2027):
+        for year in range(2015, 2027):
             rows = read(SNAPSHOT / f"shimen-{year}-daily.csv")
             monthly = read(SNAPSHOT / f"shimen-{year}-monthly.csv")
             self.assertEqual(len(monthly), 12)

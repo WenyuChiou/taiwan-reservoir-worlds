@@ -17,14 +17,15 @@ def setup():
     if sys.version_info < (3, 11):
         raise SystemExit("Python 3.11 or later is required")
     import sqlite3
+    from pipeline.period import YEARS
     from pipeline.llm.rounds import people
 
     provenance = ROOT / "data/PROVENANCE.csv"
-    required = {f"data/history/shimen-{year}-{interval}.csv" for year in range(2001, 2027)
+    required = {f"data/history/shimen-{year}-{interval}.csv" for year in YEARS
                 for interval in ("daily", "monthly")}
     required.update(("data/annual/shimen.csv", "data/annual/sources.csv", "data/annual/weeks.json",
                      "data/annual/checkpoints.csv", "data/context/shimen-events.json",
-                     "data/context/shimen-stock.csv"))
+                     "data/context/shimen-stock.csv", "data/annual/demand.csv"))
     verified = set()
     with provenance.open(encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle):

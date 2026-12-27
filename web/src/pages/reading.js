@@ -63,13 +63,12 @@ function experimentTrail(){
 function waterNotes(){
   const strip=data.history.strip,days=strip.rows.length
   const backed=strip.rows.filter(r=>Number.isFinite(r[3])).length
-  const ranged=Object.keys(strip.bounds).length
-  return `<p>讀取 ${dateSource()} 的逐日進水、運轉水量及雨量。從 ${dated(strip.first)} 到 ${dated(strip.last)} 共 ${fmt(days,0)} 天。${fmt(backed,0)} 天可重建日末蓄水量，${fmt(ranged,0)} 天只能算上下界，其餘 ${fmt(days-backed-ranged,0)} 天留白。用後來更新過的資料，無法復原每份當日初報。</p>
+  return `<p>讀取 ${dateSource()} 的逐日進水、運轉水量及雨量。從 ${dated(strip.first)} 到 ${dated(strip.last)} 共 ${fmt(days,0)} 天。${fmt(backed,0)} 天可重建日末蓄水量，另有 ${fmt(days-backed,0)} 天留白。2018 年換表日期不明，年末差額占容量 6.153%，整年留白。資料含事後修訂，無法復原每份當日初報。</p>
     <p>真人放水採排洪排砂、發電和庫區直接供水的合計（推估）。它包含發電及洪水調節，不能當成全數供給家庭或農田。真人還知道天氣預報、調度命令和其他水源。只比較差多少。</p>
     <p>用水利署的 ${link('營運概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396')} 和 ${link('水庫概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7395')} 核對進水與發電放水，兩項年差各不得超過 0.5%。年末落差不超過容量 5%，只在兩端可比時均分。每一段都要再和當時的水情核對。換表日期不清楚就中斷。超過滿庫照樣顯示，若超過 105% 或低於零，就不畫該段。</p>
     ${week.comparison?`<p>2020 年 9 月 1 日大旱試算從 9,413.52 萬 m³ 開始。${link('8 月 26 日中午','https://news.housefun.com.tw/news/article/372204269080.html')} 的 9,380.42 萬 m³，加上後面五個完整日的淨進水。缺半天沒補。報導的百分比和年表容量換算差約 0.06 個百分點，沒有採用。</p>
     <p>單週從 2021 年 5 月 25 日開始試算。前日 17 時的讀值在 25 日上午 7 時 44 分刊出，早於 5 月 25 日上午 10 時 15 分的出題截止時間。5 月三份週報顯示滿庫約 20,300 萬 m³，後來才取得的 20,266 只用來重建。週報上網時間未列，刊期過五個完整日才採用。${link('分段、精度與查核點','https://github.com/WenyuChiou/taiwan-reservoir-worlds/blob/main/docs/stock.md')}</p>
-    <p>用 2014 年分項用水除以模擬當年的天數，當作每天的計畫。這是試算假設，與水庫人員當時手上的計畫有別。後來修訂的年表無法證明當時已知多少，模擬不加每日修正量。</p>`:'<p>這份樣本使用示範起點、容量、修正量與計畫。</p>'}
+    <p>遊戲的固定參數取自水利署${link('2014 年分項用水','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396')}，除以模擬當年的天數，當作每天的計畫。這是試算假設，與水庫人員當時手上的計畫有別。後來修訂的年表無法證明當時已知多少，模擬不加每日修正量。</p>`:'<p>這份樣本使用示範起點、容量、修正量與計畫。</p>'}
     <p>逐日試算先加進水和修正，再放出可用的水，超過容量的水算溢流。燈火與河寬只作示意，無法推算誰家停水。</p>
     <p>這是逐日示範。沒有推算每小時洩洪、泥砂、下游水位或閘門能力。</p>`
 }

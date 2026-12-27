@@ -28,8 +28,8 @@ class DailyComponents(unittest.TestCase):
 
 class DirectComparisons(unittest.TestCase):
     def setUp(self):
-        self.report = replace(accounts()[2003], inflow=F(200), power=F(200))
-        self.series = [Observation(date(2003, 1, 1) + timedelta(days=i), 0, 0, 0, 0)
+        self.report = replace(accounts()[2015], inflow=F(200), power=F(200))
+        self.series = [Observation(date(2015, 1, 1) + timedelta(days=i), 0, 0, 0, 0)
                        for i in range(365)]
 
     def test_tolerance_independent_and_inclusive(self):
@@ -37,54 +37,54 @@ class DirectComparisons(unittest.TestCase):
                                                 (199, 198.9, ["annual_power"])]:
             self.series[0] = replace(self.series[0], inflow=incoming, power_release=generation,
                                      candidate_release=300, rain_mm=None)
-            report = compare(2003, self.series, self.report)
+            report = compare(2015, self.series, self.report)
             self.assertEqual(report["failures"], expected)
             self.assertEqual(report["outflow"], 300)
-            self.assertEqual(report["missing_rain_dates"], ["2003-01-01"])
+            self.assertEqual(report["missing_rain_dates"], ["2015-01-01"])
 
     def test_explicit_zero_is_different_from_unavailable(self):
         ref = replace(self.report, inflow=0, power=0)
-        self.assertTrue(compare(2003, self.series, ref)["flows_ok"])
+        self.assertTrue(compare(2015, self.series, ref)["flows_ok"])
         self.assertIn("missing_annual_power",
-                      compare(2003, self.series, replace(ref, power=None))["failures"])
+                      compare(2015, self.series, replace(ref, power=None))["failures"])
         self.series[3] = replace(self.series[3], power_release=0.1, candidate_release=0.1)
-        mismatch = compare(2003, self.series, ref)
+        mismatch = compare(2015, self.series, ref)
         self.assertFalse(mismatch["flows_ok"])
         self.assertIsNone(mismatch["power_gap_pct"])
 
     def test_comparison_never_uses_a_storage_difference(self):
         self.series[0] = replace(self.series[0], inflow=200, candidate_release=212, power_release=200)
-        a = compare(2003, self.series, self.report)
-        b = compare(2003, self.series, replace(self.report, start=None, end=F(20000)))
+        a = compare(2015, self.series, self.report)
+        b = compare(2015, self.series, replace(self.report, start=None, end=F(20000)))
         self.assertTrue(a["flows_ok"])
         self.assertEqual(a, b)
 
     def test_partial_data_and_unmatched_bulletins(self):
-        leap = replace(self.report, year=2004, inflow=0, power=0)
-        obs = [replace(o, day=date(2004, 1, 1)+timedelta(days=i))
+        leap = replace(self.report, year=2016, inflow=0, power=0)
+        obs = [replace(o, day=date(2016, 1, 1)+timedelta(days=i))
                for i, o in enumerate(self.series)]
-        self.assertEqual(compare(2004, obs, leap)["failures"], ["partial"])
+        self.assertEqual(compare(2016, obs, leap)["failures"], ["partial"])
         with self.assertRaises(MissingSource):
-            compare(2004, obs[1:], leap)
+            compare(2016, obs[1:], leap)
         with self.assertRaises(MissingSource):
-            compare(2004, obs, self.report)
+            compare(2016, obs, self.report)
         self.series[2] = replace(self.series[2], power_release=None, candidate_release=None)
-        missing = compare(2003, self.series, self.report)
+        missing = compare(2015, self.series, self.report)
         self.assertIsNone(missing["power"])
         self.assertIsNone(missing["outflow"])
-        self.assertEqual(missing["missing_flow_dates"], ["2003-01-03"])
+        self.assertEqual(missing["missing_flow_dates"], ["2015-01-03"])
         self.assertIn("missing_flow", missing["failures"])
 
     def test_rounding_and_actual_bulletins(self):
         from pipeline.simulate.calendar_audit import LAST
         by_year = {row["year"]: row for row in audit_flows(LAST)}
-        self.assertEqual(sum(row["days"] for row in by_year.values()), 9490)
-        self.assertEqual([y for y, row in by_year.items() if not row["flows_ok"]],
-                         [2001, 2005, 2009, 2013, 2014, 2026])
-        self.assertEqual(by_year[2002]["power"], 54494.1)
-        self.assertIn("worksheet_conflict", by_year[2005]["failures"])
-        self.assertEqual(by_year[2013]["failures"], ["annual_power"])
-        self.assertIn("missing_annual_power", by_year[2014]["failures"])
+        self.assertEqual(sum(row["days"] for row in by_year.values()), 4378)
+        self.assertEqual([y for y, row in by_year.items() if not row["flows_ok"]], [2026])
+        self.assertEqual(by_year[2018]["failures"], [])
+        for y, row in by_year.items():
+            if y != 2026:
+                self.assertLessEqual(abs(row["inflow_gap_pct"]), 0.5)
+                self.assertLessEqual(abs(row["power_gap_pct"]), 0.5)
         self.assertAlmostEqual(by_year[2015]["inflow_gap_pct"], -0.464, places=3)
         self.assertEqual(by_year[2025]["outflow"], 108933.5)
         self.assertIsNone(by_year[2026]["inflow_gap_pct"])

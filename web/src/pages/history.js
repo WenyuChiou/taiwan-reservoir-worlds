@@ -28,13 +28,9 @@ function periodData(i,scale){
     inflow:sumMeasured(records,1),release:sumMeasured(records,2)}
 }
 function gapWhy(year) {
-  const y=Number(year)
-  if(y===2002)return '2 月 23 日到 5 月 19 日只能重建範圍，其餘日期缺日界'
-  if(y===2003)return '只有後來的同期比較，缺當年公布的起點'
-  if(y===2004)return '缺有確切日期的有效蓄水，無法把年表和水情對到同一把尺'
+  if(year==='2015')return '1 月 28 日以前的水位換算表無法確認'
+  if(year==='2018')return '換表日期不明，年末差額占容量 6.153%，超過 5%'
   const faults={
-    uncertain_early_curve:'無法把年表存量和當時的水情對到同一把尺',
-    unconfirmed_operating_pool:'缺當時採用的滿庫量',
     missing_pool_reference:'缺可對照的滿庫紀錄',
     unverified_curve:'還不能確認當時的滿庫量',
     curve_change_without_boundary:'更換水位換算表的日期不清楚',
@@ -95,18 +91,18 @@ function historicWeeks(){
        <small>${year!==2021?'若有出題，只給月份時段與前四週水情。':'遊戲指定的那週，另有決定前已知的水量與用水計畫。'}</small></div>`}
   })
   const n=claims.filter(x=>x.number).length
-  return `<section class="human-weeks"><h2>那四次缺水，AI 猜了幾次？</h2>
+  return `<section class="human-weeks"><h2>這兩週，AI 猜得到水庫人員會放多少水嗎？</h2>
     <p>${sample?'目前只展示資料和選週，沒有使用真正的 AI 回答。':`送出 ${claims.filter(c=>c.real).length} 次，有 ${n} 次可比較。`}
     每日平均放水量以萬 m³ 計，含發電和洪水調節。次數太少，看不出預測能力。</p>
     <div class="week-notes">${claims.map(c=>c.text).join('')}</div>
-    <p>先固定週別再出題。2002 年看 3 到 7 月、2004 年看 1 到 6 月、2015 年看 2 到 6 月。只選星期一日初重建蓄水最少的那週，同量取較早。2021 年沿用遊戲指定日。年帳不合就不猜。</p></section>`
+    <p>先選週，再出題。2015 年 2 到 6 月有 22 個星期一，3 月 23 日日初的重建蓄水量最低。同量時選較早的一週。2021 年 5 月 25 日是你接手的那天。兩次都比較接下來七天的平均放水量。</p></section>`
 }
 // A day is smaller than one pixel in the long view. Keep each pixel's peaks,
 // use the last reconstructed stock, and never join across audit gaps.
 function drawBand() {
   const canvas=$('band')
   if(!canvas)return
-  const {rows,events,bounds}=data.history.strip
+  const {rows,events,first,last}=data.history.strip
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(w<20||h<20)return
   const ratio=Math.min(2,devicePixelRatio||1),cx=canvas.getContext('2d')
@@ -127,12 +123,6 @@ function drawBand() {
       cx.fillStyle=grad;cx.fillRect(x,high-dy,wid,dy)
       cx.fillStyle='#cbf2df';cx.fillRect(x,high-dy,wid,1.2)
     }
-    // A thin stroke for the interval only. No invented shoreline or midpoint.
-    if(segment.every(r=>r[3]===null)&&segment.every((_,j)=>bounds[dayISO(i+j)])){
-      const [lo,hi,cap]=bounds[dayISO(i+segment.length-1)]
-      cx.fillStyle='#91ebd4'
-      cx.fillRect(x,high-h*.47*hi/cap,wid,Math.max(1,h*.47*(hi-lo)/cap))
-    }
     for(let k=0;k<3;k++) {
       const vals=segment.map(r=>r[k]).filter(Number.isFinite)
       v[k]=vals.length?Math.max(...vals):null
@@ -145,7 +135,7 @@ function drawBand() {
   }
   cx.fillStyle='#a9dfd944'
   for(const y of [high,.86*h])cx.fillRect(0,y,w,1)
-  for(let y=2001;y<=2026;y++) {
+  for(let y=+first.slice(0,4);y<=+last.slice(0,4);y++) {
     const x=X(dayNumber(y+'-01-01'))
     cx.fillStyle='#e4f8ef28';cx.fillRect(x,0,1,h)
   }
@@ -162,15 +152,18 @@ function drawBand() {
   }
 }
 function bandLabels(){
-  return [2001,2005,2010,2015,2020,2026].map(year=>{
-    const pos=(year===2026?1:dayNumber(year+'-01-01')/(data.history.strip.rows.length-1))*100
+  const {first,last,rows}=data.history.strip
+  const start=+first.slice(0,4),end=+last.slice(0,4),labels=[start]
+  for(let year=start+3;year<end-1;year+=3)labels.push(year)
+  return [...labels,end].map(year=>{
+    const pos=(year===end?1:dayNumber(year+'-01-01')/(rows.length-1))*100
     return `<span style="left:${pos}%">${year}</span>`
   }).join('')
 }
 function stripControls(){
   return `<div class="river-options">
     <button data-act="old-event" aria-label="上個事件">←</button>
-    <button data-act="open-events">16 件事 ▾</button>
+    <button data-act="open-events">${data.history.strip.events.length} 件事 ▾</button>
     <button data-act="new-event" aria-label="下個事件">→</button>
     <span></span>
     ${[['day','日'],['week','週'],['month','月']].map(([key,label])=>
@@ -185,7 +178,7 @@ function stripControls(){
 }
 function stripDetail(strip){
   return `<p>日曆從 ${dated(strip.first)} 至 ${dated(strip.last)}。週一至週日算一週，月依曆月。期間加總有一天缺值就留白。期末水量取最後一晚。按箭頭或鍵盤可逐日看。</p>
-   <p>資料對不上的日子只畫地形輪廓。長圖從上往下畫雨量、重建蓄水率、進水和放水。放大細小變化時，雨量和流量採平方根比例，窄螢幕每一欄保留最高值。蓄水率取每欄末日，2002 年春天的淺色帶畫上下界，日期旁的小圖放大這一段。相鄰缺口不連線，長圖中的短橫記號代表只知道月份，所有事件日期和來源可在下方查閱。</p>
+   <p>長圖從上往下依序是雨量、重建蓄水率、進水和放水。雨量和流量採平方根比例，每欄保留最高值。蓄水率取每欄末日，遇到缺口就斷開。查不到蓄水時只畫山谷輪廓。下方可查事件日期和出處。</p>
    <div id="viewDays"></div>
    <p>${link('石門水庫營運統計','https://web.wra.gov.tw/shihmen/cl.aspx?n=7471')} 的排洪排砂、發電、庫區直接供水相加推估真人放水。這個合計包含發電和洪水調節，無法推論每戶拿到多少水。</p>
    <p>用 ${link('營運概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396')} 及 ${link('水庫概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7395')} 與公開水情核對。進水、發電放水年差各須在 0.5% 內，年底差額不超過容量 5%。先核對當時公布的有效蓄水，兩個日界都在同一張庫容表才均分小差額。只有一端時從那端按日進出水推算，遇到換算表不明的日子就停。高於滿庫仍保留，超過 105% 或低於零就撤下該段。年表用後來的修正版。詳見 ${link('逐年查核與原件','https://github.com/WenyuChiou/taiwan-reservoir-worlds/blob/main/docs/stock.md')}。</p>
@@ -213,7 +206,7 @@ function currentEvent(n){
 }
 actions['open-event']=el=>currentEvent(+el.dataset.n)
 actions['visit-week']=el=>openHistoric(dayNumber(el.dataset.date))
-actions['open-events']=()=>detail('16 件事，選一個日子',eventList())
+actions['open-events']=()=>detail(`${data.history.strip.events.length} 件事，選一個日子`,eventList())
 actions.interval=el=>{
   const c=app.historical
   c.scale=el.dataset.k;c.move(c.i)
@@ -238,29 +231,8 @@ actions['river-go']=el=>{
   const date=el.dataset.date
   openHistoric(dayNumber(date))
 }
-function boundedGraph(bounds,day) {
-  // Only draw observed coverage. Each vertex is a day boundary, with no midpoint line.
-  const keys=Object.keys(bounds).sort(),pos=keys.indexOf(day)
-  const ceiling=Math.max(...keys.map(k=>bounds[k][1]))
-  const x=i=>43+205*i/Math.max(1,keys.length-1)
-  const y=v=>60-56*v/ceiling
-  const side=n=>keys.map((k,i)=>x(i).toFixed(2)+','+y(bounds[k][n]).toFixed(2))
-  const path=side(1).concat(side(0).reverse()).join(' ')
-  return `<span class="range-zoom"><svg viewBox="0 0 252 64" aria-hidden="true">
-    <path d="M43 4V60H248" fill="none" stroke="#c6e9e54d"/>
-    <g fill="#c6e9e5" font-size="11" text-anchor="end">
-      <text x="39" y="11">${fmt(ceiling,0)}</text><text x="39" y="62">0</text>
-    </g>
-    <polygon points="${path}" fill="#83e1d3" stroke="#89e2dc" stroke-width=".8"/>
-    <path d="M${x(pos)} 3V61" stroke="#ffde94" stroke-width="1.25"/>
-    ${[0,1].map(k=>`<circle cx="${x(pos)}" cy="${y(bounds[day][k])}" r="1.8" fill="#fff2cc"/>`).join('')}
-  </svg><small>${keys[0].slice(5).replace('-','/')}　萬 m³　${keys.at(-1).slice(5).replace('-','/')}</small></span>`
-}
-
 function readingLabel(r) {
   if(r.kind==='difference')return '事後同日差額換算'
-  if(r.kind==='dated'&&r.method==='unresolved'&&
-     data.history.strip.readings.filter(x=>x.day.slice(0,4)===r.day.slice(0,4)).length===1)return '僅核一點，無鐘點'
   if(r.kind==='weekly')return '週報截止日'
   return r.time||'原件未列鐘點'
 }
@@ -270,16 +242,13 @@ function listedVolume(r) {
 function stockNotes(day) {
   const strip=data.history.strip
   const readings=strip.readings.filter(r=>r.day===day)
-  const range=strip.bounds[day]
   const references=readings.map(r=>link(readingLabel(r)+'　'+listedVolume(r),r.source))
-  if(range)references.push('<button data-act="check-levels">三筆原件與算法 ↗</button>')
   return references.length?`<span class="stock-references">${references.join('')}</span>`:''
 }
 function stockSources() {
-  const {readings,bounds}=data.history.strip
-  return `<p>點日期回到當天。原件記下的是某一刻的水量，和重建的日末不同。週報只知道統計截止日。差額換算只供比對。</p>
-   ${Object.keys(bounds).length?`<p>2002 年春天，水利署的${link('當年報表','https://www.wra.gov.tw/News_Content_Table.aspx?n=5037&s=12952')}列出滿庫有效容量 23,574 萬 m³。2 月 23 日、5 月 18 日及 20 日都有蓄水紀錄，但沒有鐘點。用當天讀值減去全日進水得到日初下界，另用讀值加上全日放水得到上界。兩端之間再用每日進出水重建上下界，淺色帶只畫這個範圍。</p>`:''}
-   <p>逐次拿掉一整天的查核值，看它離其他資料推得的範圍有多遠。距離為零只表示相容。破折號表示缺少能比對的日界或同表資料。單位為萬 m³。</p>
+  const {readings}=data.history.strip
+  return `<p>點日期回到當天，點水量看原件。公告記錄某一刻的水量，週報可能只列統計截止日。2015 年 1 月 10 日的數字由後來公布的同日差額換算。這些讀值都和重建的日末水量分開。</p>
+   <p>日初水量扣掉全日放水是下界，加上全日進水是上界。最小差是原件讀值到這個範圍的距離。零只代表相容，無法確定逐時誤差。缺少同一張庫容表的日界時以破折號表示。水量單位為萬 m³。</p>
    <div class="source-rows">${readings.map(r=>`<div>
     <button data-act="read-stock" data-date="${r.day}">${dated(r.day)}</button>
     <span>${esc(readingLabel(r))}${r.published?`<small>刊出或更新　${esc(r.published.slice(0,16).replace('T',' '))}</small>`:''}</span>
@@ -293,9 +262,8 @@ actions['read-stock']=el=>openHistoric(dayNumber(el.dataset.date))
 function renderedDays(result) {
   const range=i=>dated(dayISO(result.a+i))
   const cells=result.records.map(([rain,inflow,release,stock,capacity],i)=>{
-    const bound=data.history.strip.bounds[dayISO(result.a+i)]
     const f=v=>Number.isFinite(v)?fmt(v,2):'—'
-    return [range(i),f(rain),f(inflow),f(release),bound?f(bound[0])+' 至 '+f(bound[1]):f(stock),f(bound?.[2]??capacity)]
+    return [range(i),f(rain),f(inflow),f(release),f(stock),f(capacity)]
   })
   return `<h3>本期逐日記錄</h3>
     <p>雨量為 mm，其餘為萬 m³。破折號表示該天缺資料或不能重建。</p>`+
@@ -358,13 +326,13 @@ function unfilledLandscape() {
 }
 function river(){
   const strip=data.history.strip,end=strip.rows.length-1
-  const links=[['2002','2002-05-13'],['2004','2004-01-07'],['2015','2015-04-08'],['2021','2021-05-21']]
+  const links=[['2015 限水','2015-04-08'],['2021 減量','2021-05-21'],['最新日',strip.last]]
   mount('river',`<canvas id="highland" aria-hidden="true"></canvas><div class="river-top">
     <div class="river-clock">
       <p class="eyebrow">石門 · 真人水帶 <span class="tag">歷史紀錄</span></p>
       <h1 id="spanDate"></h1>
       <p class="end-stock" id="stock"></p>
-      <div class="quick-years"><span>四次缺水</span>${links.map(([y,k])=>
+      <div class="quick-years"><span>跳到</span>${links.map(([y,k])=>
         `<button data-act="river-go" data-date="${k}">${y}</button>`).join('')}</div>
     </div>
     <section class="river-event" id="riverEvent"></section>
@@ -382,7 +350,7 @@ function river(){
        <button class="text" data-act="week-results">AI 猜水庫人員 ↓</button>
      </div>
    </div>`,
-   `<p>每天的蓄水是用官方進出水重建的。水帶上的細線標示 2002 年春天的可能範圍，資料對不上的日子留白。真人放水量包含發電與洪水調節。</p>
+   `<p>從 ${dated(strip.first)} 到 ${dated(strip.last)}，查看石門每天的雨量、進水與放水。日末蓄水按當時的庫容表分段重建。2018 年和其餘無法核對的日子留白。真人放水量包含發電與洪水調節。</p>
     <button class="text" data-act="check-levels">對照原件與核對誤差 ↗</button>
     ${catalog('看數字',stripDetail(strip))}
     ${catalog('每一件事的日期與出處',eventList())}
@@ -401,16 +369,12 @@ function river(){
     $('spanDate').textContent=span
     $('spanDate').classList.toggle('multi',a!==b)
     const intervals=strip.coverage[to.slice(0,4)]
-    const bound=strip.bounds[to]
     const support=intervals?.find(x=>x.first<=to&&to<=x.last)
     const one=support?.count===1?' · 僅核一點':''
-    const precise=stock===null?
-      `<b>${to.startsWith('2026')?'年表還沒公布':intervals||to.startsWith('2002')?'這段對不上':'這一年對不上'}</b><small>${gapWhy(to.slice(0,4))}。蓄水留白。</small>`:
+    const label=stock===null?
+      `<b>${strip.errors[to.slice(0,4)]?.includes('unpublished')?'年表還沒公布':intervals?'這段對不上':'這一年對不上'}</b><small>${gapWhy(to.slice(0,4))}。蓄水留白。</small>`:
       `<b>${percent(rate)}</b> ${a===b?'日末':'期末'}蓄水率（重建）<small>剩 ${number(stock)} 萬 m³ · ${rate>1?'超過參考容量，保留原值':'有效容量 '+number(capacity)+' 萬 m³'}${one}</small>`
-    const label=bound?`<b>${number(bound[0])} 至 ${number(bound[1])} 萬 m³</b>
-      <small>${a===b?'日末':'期末'}可能範圍</small>${boundedGraph(strip.bounds,to)}`:precise
     $('stock').innerHTML=label+stockNotes(to)
-    $('stage').classList.toggle('has-bounds',!!bound)
     $('riverEvent').innerHTML=eventAt(a,b,i)
     $('historicalNumbers').innerHTML=[
       ['雨量','mm',rain],['進水','萬 m³',inflow],['放水（推估）','萬 m³',release]

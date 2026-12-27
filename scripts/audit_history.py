@@ -17,13 +17,9 @@ def main():
     results, inputs, selected = inspect() if cfg.candidate else verified()
     reports = [row.report for row in results.values()]
     dated = review(results)
-    counts = {}
-    for key in dated["band"]["bounds"]:
-        year = int(key[:4])
-        counts[year] = counts.get(year, 0) + 1
-    print("year observed_days scalar_days interval_days scalar_status")
+    print("year observed_days storage_days status")
     for row in reports:
-        print(row["year"], row["days"], row["supported_days"], counts.get(row["year"], 0),
+        print(row["year"], row["days"], row["supported_days"],
               ("full" if row["full"] else "partial") if row["ok"] else ",".join(row["failures"]))
     print(json.dumps(selected["weeks"], ensure_ascii=False))
     if cfg.output:

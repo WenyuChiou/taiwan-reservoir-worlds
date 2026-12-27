@@ -65,6 +65,35 @@ class Replay(unittest.TestCase):
             cls.pages, _ = execute(cls.data, cls.ledger, cls.work, fixture=fake_round, verbose=False)
             cls.entry = build(cls.work / "site", cls.work / "offline")
 
+    def test_replay_only_removes_exact_empty_historical_slots(self):
+        from shutil import copytree
+        from scripts.build_site import replay
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = copytree(self.work / "site", Path(tmp) / "site")
+            path = folder / "people/2021-05-25.json"
+            doc = json.loads(path.read_text("utf8"))
+            empty = [dict(year=y, date=None, status="unavailable",
+                          reason=["uncertain_early_curve"]) for y in (2002, 2004)]
+            kept = dict(year=2015, date="2015-03-23", status="budget", reason=["core_reserved"])
+
+            def save(rows):
+                path.write_text(json.dumps(dict(doc, earlier_weeks=rows)), encoding="utf8")
+                return path.read_bytes()
+
+            original = save([*empty, kept])
+            result = replay(folder)["people"]
+            self.assertEqual(result["earlier_weeks"], [kept])
+            self.assertEqual(result["items"], doc["items"])
+            self.assertEqual(path.read_bytes(), original)
+            for bad in ([*empty], [empty[0], kept], [*empty, dict(kept, date="2015-03-24")],
+                        [dict(empty[0], receipt={}), empty[1], kept],
+                        [empty[0], dict(empty[1], answer=42), kept],
+                        [dict(empty[0], date="2002-03-04")]):
+                with self.subTest(rows=bad), self.assertRaises(ValueError):
+                    save(bad)
+                    replay(folder)
+
     def test_08_32_all_guesses_in_initial_document(self):
         html = self.entry.read_text("utf8")
         scan_text(html, "index.html")
@@ -176,8 +205,8 @@ class Replay(unittest.TestCase):
             self.assertEqual(sum(a["storage"] is None for a in data["policy"]["comparison"]), 20)
             self.assertTrue(all(a["release"] is not None for a in data["policy"]["comparison"]))
             older = data["people"]["earlier_weeks"]
-            self.assertEqual([a["year"] for a in older], [2002, 2004, 2015])
-            self.assertEqual([a.get("date") for a in older], [None, None, "2015-03-23"])
+            self.assertEqual([a["year"] for a in older], [2015])
+            self.assertEqual([a.get("date") for a in older], ["2015-03-23"])
             count = len(list(Path(temp).rglob("decisions.sqlite")))
             self.assertEqual(count, 1)
             self.assertEqual(run.demo(show=False).read_text(encoding="utf8"), html)
@@ -216,8 +245,8 @@ class Replay(unittest.TestCase):
         from pipeline.simulate.rules import CURVES
         bundle = replay(self.work / "site")
         self.assertEqual(bundle["history"]["curve"], CURVES["shihmen_2022"]["rows"])
-        self.assertEqual(len(bundle["history"]["strip"]["rows"]), 9490)
-        self.assertEqual(bundle["history"]["strip"]["last"], "2026-12-25")
+        self.assertEqual(len(bundle["history"]["strip"]["rows"]), 4378)
+        self.assertEqual(bundle["history"]["strip"]["last"], "2026-12-26")
         self.assertEqual(bundle["history"]["season"][271], ["2021-05-30", 360.4, 95])
         policy = bundle["policy"]
         self.assertEqual(len(policy["baselines"]["rule"]), 308)

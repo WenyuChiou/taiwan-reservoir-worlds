@@ -159,7 +159,8 @@ def measured_inputs(scale=1.37):
             raise MissingSource("Missing operator release")
         operators[day] = dict(release=observed.candidate_release, storage=stocks.get(day))
     starts = {d: asof.origin(d) for d in (START, WEEK)}
-    origin = text_hash(ROOT / "data/annual/weeks.json") + text_hash(ANNOUNCEMENTS)
+    origin = (text_hash(ROOT / "data/annual/weeks.json") + text_hash(ANNOUNCEMENTS)
+              + text_hash(ROOT / "data/annual/demand.csv"))
     return Inputs(True, scale, observations, starts, capacity, demand, corrections, operators,
                   sha256(origin.encode()).hexdigest(), tuple(choice["weeks"]), sources)
 

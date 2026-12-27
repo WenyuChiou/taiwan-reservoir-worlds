@@ -89,11 +89,27 @@ def context(policy, week, production):
     return dict(season=season, curve=CURVES["shihmen_2022"]["rows"], strip=strip())
 
 
+def check_week_slots(batch):
+    """Accept a previous export's two empty slots without hiding any decision."""
+    rows = batch.get("earlier_weeks", [])
+    empty = [dict(year=y, date=None, status="unavailable",
+                  reason=["uncertain_early_curve"]) for y in (2002, 2004)]
+    if not isinstance(rows, list):
+        raise ValueError("Invalid historical comparisons")
+    if len(rows) == 3 and rows[:2] == empty:
+        rows = rows[2:]
+        batch["earlier_weeks"] = rows
+    if rows and (len(rows) != 1 or not isinstance(rows[0], dict)
+                 or rows[0].get("year") != 2015 or rows[0].get("date") != "2015-03-23"):
+        raise ValueError("Unexpected historical comparison")
+
+
 def replay(folder, production=False, *, preview=False):
     if preview and production:
         raise ValueError("Production and local preview are mutually exclusive")
     folder = Path(folder)
     docs = {key: json.loads(read(folder / key)) for key in PATHS}
+    check_week_slots(docs["people/2021-05-25.json"])
     review(docs, production=production, preview=preview)
     mode = docs["index.json"]["sample"]
     if type(mode) is not bool or any(row.get("sample") is not mode for row in docs.values()):

@@ -9,6 +9,7 @@ from datetime import date
 from fractions import Fraction
 import json
 
+from pipeline.period import FIRST
 from .history import read_days
 from .retrospective import DAY, accounts, number, relative, within
 from .rules import MissingSource
@@ -68,7 +69,7 @@ def compare(year, observations, bulletin):
 
 def audit_flows(through):
     annual = accounts()
-    for year in range(2001, through.year + 1):
+    for year in range(FIRST.year, through.year + 1):
         stop = min(through, date(year, 12, 31))
         yield compare(year, read_days(date(year, 1, 1), stop), annual.get(year))
 

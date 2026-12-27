@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from hashlib import sha256
 from math import fsum
 from fractions import Fraction
 
@@ -86,15 +87,26 @@ class AsOf:
         self.points = read_checkpoints()
         if self.config["cutoff"] != "10:15":
             raise MissingSource("Decision cutoff changed")
-        with ANNUAL.open(encoding="utf8", newline="") as src:
-            self.rows = {int(r["year"]): r for r in csv.DictReader(src)}
+        # Demand is one fixed, attributed parameter. It has no storage or daily history.
+        parameter = ANNUAL.with_name("demand.csv")
+        with (ROOT / "data/PROVENANCE.csv").open(encoding="utf8", newline="") as src:
+            hashes = [(row["sha256"], row["source_sha256"]) for row in csv.DictReader(src)
+                      if row["path"] == "data/annual/demand.csv"]
+        with parameter.open(encoding="utf8", newline="") as src:
+            demand = list(csv.DictReader(src))
+        ref = self.config["demand"]
+        if (hashes != [(sha256(parameter.read_bytes()).hexdigest(), ref["workbook_sha256"])]
+                or len(demand) != 1 or demand[0]["year"] != str(ref["year"])
+                or demand[0]["reported_unit"] != "10k_m3"
+                or demand[0]["workbook_sha256"] != ref["workbook_sha256"]):
+            raise MissingSource("Unverified demand parameter")
+        self.demand = demand[0]
         self.yearbook = accounts()
         with ANNUAL.with_name("sources.csv").open(encoding="utf8", newline="") as src:
             self.editions = {(int(r["year"]), r["kind"]): r["sha256"] for r in csv.DictReader(src)}
-        for name, kind in (("demand", "ops"), ("pool", "cap")):
-            ref = self.config[name]
-            if ref["workbook_sha256"] != self.editions.get((ref["year"], kind)):
-                raise MissingSource("Unverified workbook edition")
+        pool = self.config["pool"]
+        if pool["workbook_sha256"] != self.editions.get((pool["year"], "cap")):
+            raise MissingSource("Unverified workbook edition")
 
     def plan(self, day):
         ref = self.config["demand"]
@@ -102,7 +114,7 @@ class AsOf:
         issue = max(date.fromisoformat(ref["edition"]), date.fromisoformat(ref["announcement"]))
         if year >= day.year or issue >= day:
             raise MissingSource("No timely demand plan")
-        row = self.rows[year]
+        row = self.demand
         if not all(row.get(key) for key in ("domestic", "industry", "farm")):
             raise MissingSource("Missing demand category")
         return Demand.annual(float(row["domestic"]), float(row["industry"]), float(row["farm"]), day.year)

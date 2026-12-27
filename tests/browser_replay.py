@@ -211,20 +211,14 @@ def decision_index(page, data, capture=None):
 def historic_weeks(page, data):
     edge.read_history(page)
     choices = page.locator(".week-notes > div")
-    assert choices.count() == 4
+    assert choices.count() == 2
     submitted = compared = 0
     people = data["people"]
     for i, item in enumerate(data["history"]["strip"]["picks"]):
         year, date = item["year"], item["date"]
         choice = choices.nth(i)
         button = choice.locator("button")
-        if not date:
-            reasons = {2002: "只能重建範圍", 2004: "缺有確切日期的有效蓄水"}
-            assert not button.count() and choice.locator("b").inner_text() == f"{year} 年"
-            line = choice.locator("p").inner_text()
-            assert reasons[year] in line and "沒有足夠的日初水量來選週" in line, line
-            assert "AI 猜" not in line and "真人（推估）" not in line
-            continue
+        assert date == {2015: "2015-03-23", 2021: "2021-05-25"}[year]
         assert button.get_attribute("data-date") == date
         line = choice.locator("p").inner_text()
         assert "真人（推估）" in line
@@ -273,7 +267,7 @@ def chapters(page, data, capture=None):
     if capture:
         act(page, "week-results")
         capture("historical-guesses", False)
-        for day in ("2002-05-13", "2004-02-02", "2015-03-23", "2021-05-25"):
+        for day in ("2015-01-01", "2018-06-01", "2015-03-23", "2021-05-25"):
             page.locator("#historyDate").fill(day)
             capture("date-"+day)
     for route in ("island", "method", "about", "world"):

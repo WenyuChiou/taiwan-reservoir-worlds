@@ -12,10 +12,11 @@ from datetime import date, timedelta
 from fractions import Fraction
 from pathlib import Path
 
+from pipeline.period import FIRST
 from .history import Observation, read_days
 from .rules import ROOT, MissingSource
 
-WINDOWS = {2002: (3, 7), 2004: (1, 6), 2015: (2, 6)}
+WINDOWS = {2015: (2, 6)}
 LIMIT = Fraction(1, 200)
 MAX_RESIDUAL = Fraction(1, 20)
 DAY = timedelta(days=1)
@@ -81,9 +82,8 @@ def accounts(path: Path = ANNUAL):
             values = [number(raw[k]) for k in ("start", "inflow", "loss", "end")]
             if any(v is not None and v < 0 for v in values):
                 raise ValueError("Negative bulletin volume")
-            if raw["opening_source"] == "previous_december_31":
-                if year - 1 not in rows or values[0] is None or values[0] != rows[year - 1].end:
-                    raise ValueError("Unverified opening stock")
+            if year < FIRST.year or raw["opening_source"] != ("reported" if values[0] is not None else "missing"):
+                raise ValueError("Unverified opening stock or out-of-scope bulletin")
             power = number(raw["power"])
             if power is not None and power < 0:
                 raise ValueError("Negative generation release")
@@ -209,6 +209,6 @@ def select_week(result: Replay):
 
 def audit(through, folder=ROOT / "data/history", source=ANNUAL):
     yearbook = accounts(source)
-    for year in range(2001, through.year + 1):
+    for year in range(FIRST.year, through.year + 1):
         end = min(through, date(year, 12, 31))
         yield replay_year(year, read_days(date(year, 1, 1), end, folder), yearbook)

@@ -35,7 +35,7 @@
 
 **回顧歷史**用年表與逐日水量分段重建，另以當時公開的讀值核對。規則不通過的期間只留進出水，蓄水留白。[年表](annual.md)和[核對表](stock.md)列出差異與容許範圍。真人放水採營運表多個出水項目的合計推估，含發電與洪水調節。燈火和河寬無法表示哪些家庭真的停水。
 
-**選擇比較週**先在指定月份找出期初存量最低的星期一，相同時取最早，最初的 2021 年 5 月 25 日固定保留。[入選紀錄](../data/annual/weeks.json)列出 2015 年 3 月 23 日。該週只提供前四週的進水、雨量、放水與月份時段。2002 年只能算春季日末的上下界，2004 年缺有確切日期的起點，兩年都未選週。只看各次差距，不報命中率。
+**選擇比較週**先在指定月份找出期初存量最低的星期一，相同時取最早，最初的 2021 年 5 月 25 日固定保留。[入選紀錄](../data/annual/weeks.json)列出 2015 年 3 月 23 日。該週只提供前四週的進水、雨量、放水與月份時段。只選上述兩週。只看各次差距，不報命中率。
 
 ## 有人退回決定時
 
@@ -61,7 +61,7 @@ convention. The four roles are fictional, and tied results stay tied.
 
 A unit is 10,000 m³. Available water limits releases. Excess above capacity
 spills. The initial comparison assumes zero inflow. The seven-day replay
-then uses the actual inflow. The historical chart reconstructs storage in
+then uses the actual inflow. The historical chart covers 1 January 2015 through 26 December 2026. It reconstructs storage in
 separate intervals and leaves unsupported intervals blank. The operators’
 releases are estimated from several recorded outflows, including power
 generation and flood operations. The drought starts from a separate dated

@@ -50,7 +50,8 @@ flowchart LR
 
 ## 查資料或試做一版
 
-- [水利署石門營運統計](https://web.wra.gov.tw/shihmen/cl.aspx?n=7471)提供自 2001 年起整理的每日進水、運轉與雨量。[來源清單](data/PROVENANCE.csv)保留日期和檔案指紋。蓄水能重建才畫，對不上就留白。詳見[日表](docs/history.md)、[年表](docs/annual.md)、[蓄水核對](docs/stock.md)和[決定前的資料](docs/decisions.md)。
+- [水利署石門營運統計](https://web.wra.gov.tw/shihmen/cl.aspx?n=7471)的日表從 **2015-01-01 到 2026-12-26**，共 4,378 天。這是三項資料都有紀錄的最新完整日，離線版不會自動更新。[來源清單](data/PROVENANCE.csv)保留日期和檔案指紋。可重建日末蓄水的有 3,467 天，另有 911 天留白，包含 2018 全年。詳見[日表](docs/history.md)、[年表](docs/annual.md)、[蓄水核對](docs/stock.md)和[決定前的資料](docs/decisions.md)。
+- 「AI 猜水庫人員」只比較 **2015-03-23** 和 **2021-05-25** 起的兩週。遊戲的[固定用水量](data/annual/demand.csv)另取自水利署 2014 年營運表。
 - **規線還沒有人工核對。** [規線表](config/rule_curves.json)用 2022 年版試算大旱。地形取自 Copernicus DEM，湖底推估。這是模擬展示，無水利機關參與或背書。實際水情請查[經濟部水利署](https://www.wra.gov.tw/)，勿據此操作。
 - 試著[加一種想法](docs/add-a-mind.md)、[加一座虛構水庫](docs/add-a-reservoir.md)或[測試模型介面](docs/add-a-model.md)。提交前請讀[貢獻方式](CONTRIBUTING.md)與[安全問題回報](SECURITY.md)。
 

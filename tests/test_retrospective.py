@@ -16,7 +16,7 @@ from pipeline.ingest.shimen import sha256
 
 
 def example():
-    y = 2002
+    y = 2015
     book = Account(y, F(500), F(3650), F(0), F(500), "reported",
                    F(1000), date(y, 1, 1), "test", "reported")
     days = [Observation(date(y, 1, 1) + timedelta(i), 10, 0, 10) for i in range(365)]
@@ -26,11 +26,11 @@ def example():
 class Annual(unittest.TestCase):
     def test_conflicting_capacity_affects_only_that_interval(self):
         records, _ = example()
-        records[2003] = replace(records[2002], year=2003, capacity=F(999))
-        records[2004] = replace(records[2002], year=2004, effective_from=date(2004, 2, 1))
+        records[2016] = replace(records[2015], year=2016, capacity=F(999))
+        records[2017] = replace(records[2015], year=2017, effective_from=date(2017, 2, 1))
         dates = capacity_series(records)
-        self.assertIsNone(at(dates, date(2003, 12, 31)))
-        self.assertEqual(at(dates, date(2004, 2, 1)), 1000)
+        self.assertIsNone(at(dates, date(2016, 12, 31)))
+        self.assertEqual(at(dates, date(2017, 2, 1)), 1000)
 
     def test_inclusive_tolerance_and_zero(self):
         for d in (-1, 1):
@@ -41,17 +41,17 @@ class Annual(unittest.TestCase):
 
     def test_residual_loss_and_overflow_boundaries(self):
         records, days = example()
-        year = records[2002]
+        year = records[2015]
         for delta, expected in [(F(), True), (F(1, 1000), False)]:
             # Loss accounts for the annual discrepancy, while daily release
             # matches the implied comparison volume exactly.
             account = replace(year, end=F(450) - delta, loss=F(50) + delta)
-            result = replay_year(2002, days, {2002: account})
+            result = replay_year(2015, days, {2015: account})
             self.assertEqual(result.report["ok"], expected)
             self.assertEqual(result.report["outflow_gap_pct"], 0)
             self.assertEqual(bool(result.history), expected)
             account = replace(year, start=F(1050) + delta, end=F(1050) + delta)
-            result = replay_year(2002, days, {2002: account})
+            result = replay_year(2015, days, {2015: account})
             self.assertEqual(result.report["ok"], expected)
             self.assertEqual(len(result.report["over_capacity"]), 365)
             self.assertEqual(bool(result.history), expected)
@@ -89,30 +89,30 @@ class Annual(unittest.TestCase):
 
     def test_monday_tie_and_first_morning_before_release(self):
         records, obs = example()
-        r = replay_year(2002, obs, records)
-        self.assertEqual(select_week(r)["date"], "2002-03-04")
-        obs[68] = replace(obs[68], candidate_release=15)
-        obs[69] = replace(obs[69], candidate_release=5)
-        r = replay_year(2002, obs, records)
-        self.assertEqual(select_week(r)["date"], "2002-03-11")
-        self.assertEqual(r.history[69].opening, F(495))
+        r = replay_year(2015, obs, records)
+        self.assertEqual(select_week(r)["date"], "2015-02-02")
+        obs[66] = replace(obs[66], candidate_release=15)
+        obs[67] = replace(obs[67], candidate_release=5)
+        r = replay_year(2015, obs, records)
+        self.assertEqual(select_week(r)["date"], "2015-03-09")
+        self.assertEqual(r.history[67].opening, F(495))
 
     def test_bad_years_reveal_neither_storage_nor_a_week(self):
         records, obs = example()
-        for variant in (replace(records[2002], status="conflicting_sheets"),
-                        replace(records[2002], end=None), replace(records[2002], inflow=F(3000))):
-            out = replay_year(2002, obs, {2002: variant})
+        for variant in (replace(records[2015], status="conflicting_sheets"),
+                        replace(records[2015], end=None), replace(records[2015], inflow=F(3000))):
+            out = replay_year(2015, obs, {2015: variant})
             self.assertFalse(out.history)
             self.assertIsNone(select_week(out)["date"])
         obs[28] = replace(obs[28], inflow=None)
-        self.assertFalse(replay_year(2002, obs, records).history)
+        self.assertFalse(replay_year(2015, obs, records).history)
 
     def test_bounds_reject_impossible_intermediate_stock_even_if_annual_closes(self):
         records, obs = example()
         obs[0] = replace(obs[0], candidate_release=520)
         for i in range(1, 52):
             obs[i] = replace(obs[i], candidate_release=0)
-        result = replay_year(2002, obs, records)
+        result = replay_year(2015, obs, records)
         self.assertEqual(result.report["failures"], ["stock_bounds"])
         self.assertFalse(result.history)
 
@@ -120,10 +120,9 @@ class Annual(unittest.TestCase):
         from pipeline.simulate.calendar_audit import LAST
         from pipeline.simulate.retrospective import audit
         results = {r.report["year"]: r for r in audit(LAST)}
-        self.assertEqual(sum(r.report["days"] for r in results.values()), 9490)
+        self.assertEqual(sum(r.report["days"] for r in results.values()), 4378)
         self.assertEqual([k for k, r in results.items() if r.report["ok"]],
-                         [2003, 2004, 2007, 2008, 2016, 2017, 2019, 2020,
-                          2021, 2022, 2023, 2025])
+                         [2016, 2017, 2019, 2020, 2021, 2022, 2023, 2025])
         for year, outcome in results.items():
             report = outcome.report
             if report["ok"]:
@@ -133,8 +132,8 @@ class Annual(unittest.TestCase):
             else:
                 self.assertTrue(report["failures"])
                 self.assertFalse(outcome.history)
-        self.assertEqual(results[2002].report["first_bound_failure"], "2002-04-28")
-        self.assertEqual(results[2015].report["failures"], ["annual_outflow"])
+        # The obsolete full-year method would need a prior survey for January.
+        self.assertEqual(results[2015].report["failures"], ["missing_capacity"])
         self.assertEqual(results[2026].report["missing_flow_dates"],
                          ["2026-05-20", "2026-06-25", "2026-07-11"])
 
@@ -142,10 +141,10 @@ class Annual(unittest.TestCase):
         from dataclasses import replace
         from pipeline.simulate.calendar_audit import verified, choose
         results, sources, selected = verified()
-        self.assertEqual(len(sources), 29)
-        self.assertEqual(sum(r.report["days"] for r in results.values()), 9490)
+        self.assertEqual(len(sources), 15)
+        self.assertEqual(sum(r.report["days"] for r in results.values()), 4378)
         self.assertEqual([r["date"] for r in selected["weeks"]],
-                         [None, None, "2015-03-23", "2021-05-25"])
+                         ["2015-03-23", "2021-05-25"])
         self.assertEqual([y for y, r in results.items() if r.report["ok"]],
                          [2015, 2016, 2017, 2019, 2020, 2021, 2022, 2023, 2024, 2025])
         r = results[2015]
@@ -159,22 +158,21 @@ class Annual(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         with (root / "data/annual/sources.csv").open(encoding="utf-8") as src:
             files = list(csv.DictReader(src))
-        self.assertEqual(len(files), 50)
-        self.assertEqual(len({s["sha256"] for s in files}), 50)
+        self.assertEqual(len(files), 22)
+        self.assertEqual(len({s["sha256"] for s in files}), 22)
         self.assertEqual({(int(s["year"]), s["kind"]) for s in files},
-                         {(y, k) for y in range(2001, 2026) for k in ("ops", "cap")})
+                         {(y, k) for y in range(2015, 2026) for k in ("ops", "cap")})
         with (root / "data/PROVENANCE.csv").open(encoding="utf-8") as src:
             prov = [r for r in csv.DictReader(src) if r["path"].startswith("data/annual/")]
         for target in ("shimen.csv", "sources.csv"):
             part = [r for r in prov if r["path"] == "data/annual/" + target]
-            self.assertEqual(len(part), 50)
+            self.assertEqual(len(part), 22)
             self.assertEqual({r["source_sha256"] for r in part}, {r["sha256"] for r in files})
             self.assertEqual({r["sha256"] for r in part}, {sha256(root / "data/annual" / target)})
         annual = accounts()
-        self.assertEqual(annual[2002].start, 13296)
-        self.assertEqual(annual[2002].inflow, 82345)
-        self.assertIsNone(annual[2005].end)
-        self.assertIsNone(annual[2006].start)
+        self.assertEqual(set(annual), set(range(2015, 2026)))
+        self.assertEqual(annual[2015].start, F("11802.1"))
+        self.assertEqual(annual[2015].opening_source, "reported")
         self.assertEqual(annual[2020].end, F("13049.1"))
         self.assertEqual(annual[2021].end, F("19976.9"))
         caps = capacity_series(annual)

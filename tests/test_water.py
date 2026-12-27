@@ -119,7 +119,7 @@ class Policy(unittest.TestCase):
         measured = report(example=False)
         self.assertFalse(measured["sample"])
         self.assertEqual(measured["comparison"]["days"], 308)
-        self.assertEqual(len(measured["annual_audit"]), 26)
+        self.assertEqual(sorted(map(int, measured["annual_audit"])), list(range(2015, 2027)))
         self.assertTrue(all(r["replay_max_error"] == 0 for r in measured["annual_audit"].values() if r["ok"]))
         for row in measured["baselines"].values():
             self.assertLess(row["worst_balance_error"], 1e-7)

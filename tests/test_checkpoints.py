@@ -21,8 +21,8 @@ class CrossChecks(unittest.TestCase):
             cls.rows = list(csv.DictReader(f))
 
     def test_sources_and_independent_same_day_references(self):
-        self.assertEqual(len({p.digest for p in self.points}), 62)
-        self.assertEqual(sum(p.kind == "weekly" for p in self.points), 50)
+        self.assertEqual(len({p.digest for p in self.points}), 53)
+        self.assertEqual(sum(p.kind == "weekly" for p in self.points), 43)
         timed = [p for p in self.points if p.kind == "timed"]
         self.assertEqual([(p.observed.isoformat(), p.volume) for p in timed],
                          [("2021-05-24T14:00:00+08:00", 1722), ("2021-05-24T17:00:00+08:00", 1803),

@@ -35,26 +35,32 @@ function replayProblem(){
      [policy.capacity,policy.demand,policy.baselines.full,policy.baselines.rule].some(a=>a.length!==308))return '日表和決定的日期對不上。'
   if(history.strip.rows.length!==dayNumber(history.strip.last)+1||
      !history.strip.rows.every(row=>Array.isArray(row)&&row.length===5))return '日表和決定的日期對不上。'
-  const {bounds,readings}=history.strip
-  const supported=d=>Number.isInteger(dayNumber(d))&&history.strip.rows[dayNumber(d)]&&dayISO(dayNumber(d))===d
-  if(!bounds||Array.isArray(bounds)||!Array.isArray(readings)||!readings.length||
+  const {readings,first,last,events,picks,coverage,rows}=history.strip
+  const supported=d=>typeof d==='string'&&Number.isInteger(dayNumber(d))&&
+    rows[dayNumber(d)]&&dayISO(dayNumber(d))===d
+  if(first!=='2015-01-01'||!supported(last)||!coverage||'bounds' in history.strip||
+     !Array.isArray(events)||events.length!==10||events.some(e=>!supported(e.date)||
+       ['announced','pause','end'].some(key=>key in e&&!supported(e[key])))||
+     !Array.isArray(picks)||picks.length!==2||picks[0].date!=='2015-03-23'||
+     picks[1].date!=='2021-05-25'||picks.some(p=>p.year!==+p.date.slice(0,4)))return '歷史日期或選週不一致。'
+  if(!Array.isArray(readings)||!readings.length||
     readings.some(r=>!supported(r.day)||!Number.isFinite(r.volume)||r.volume<=0||
       (r.time!==null&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))||
       typeof r.source!=='string'||!r.source.startsWith('https://')))return '缺少蓄水查核紀錄。'
-  const dates=Object.keys(bounds).sort()
-  const anchors=readings.filter(r=>r.method==='dated_bounds').map(r=>r.day).sort()
-  // A reading on the last date constrains the preceding close, never a further full day.
-  if(dates.length||anchors.length){
-    if(anchors.length<2||dates[0]!==anchors[0]||
-       dayNumber(dates.at(-1))+1!==dayNumber(anchors.at(-1)))return '蓄水範圍與日表不一致。'
+  // A daily water level is admissible only within a checked segment.
+  const backed=new Set()
+  for(const [year,spans] of Object.entries(coverage)){
+    if(year==='2018'||!Array.isArray(spans))return '蓄水與可核對時段不一致。'
+    for(const span of spans){
+      if(!supported(span.first)||!supported(span.last)||span.first>span.last||
+         !span.first.startsWith(year+'-')||!span.last.startsWith(year+'-')||
+         !Number.isInteger(span.count)||span.count<1)return '蓄水與可核對時段不一致。'
+      for(let i=dayNumber(span.first);i<=dayNumber(span.last);i++)backed.add(i)
+    }
   }
-  if(dates.some((d,i)=>{
-    const pair=bounds[d]
-    return !supported(d)||!Array.isArray(pair)||pair.length!==3||!pair.every(Number.isFinite)||
-      pair[0]<0||pair[0]>pair[1]||pair[2]<=0||pair[1]>1.05*pair[2]||
-      history.strip.rows[dayNumber(d)][3]!==null||
-      (i>0&&dayNumber(dates[i-1])+1!==dayNumber(d))
-  }))return '蓄水範圍與日表不一致。'
+  if(rows.some((r,i)=>backed.has(i)?
+      !Number.isFinite(r[3])||!Number.isFinite(r[4])||r[4]<=0||r[3]<0||r[3]>1.05*r[4]:
+      r[3]!==null||r[4]!==null))return '蓄水與可核對時段不一致。'
   if(!Array.isArray(reservoirs.items))return '水庫清單不完整。'
   for(const branch of [week,policy]){
     for(const [key] of arms){

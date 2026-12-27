@@ -8,12 +8,12 @@ import json
 import math
 from urllib.parse import urlsplit
 
-from pipeline.simulate.calendar_audit import LAST, verified
+from pipeline.period import FIRST, LAST
+from pipeline.simulate.calendar_audit import verified
 from pipeline.simulate.effective import review
 from pipeline.simulate.history import read_days
 from pipeline.simulate.rules import ROOT
 
-FIRST = date(2001, 1, 1)
 FILE = "data/context/shimen-events.json"
 DOMAINS = {"www.moa.gov.tw", "www.wra.gov.tw", "www.ey.gov.tw", "web.wra.gov.tw",
            "ec.ltn.com.tw", "news.pts.org.tw", "www.cna.com.tw"}
@@ -35,8 +35,8 @@ def event_day(item):
         raise ValueError("Event end does not match its start")
     if "pause" in item and not day < date.fromisoformat(item["pause"]) < stop:
         raise ValueError("Invalid pause")
-    if "announced" in item and date.fromisoformat(item["announced"]) > day:
-        raise ValueError("Announcement follows effective date")
+    if "announced" in item and not FIRST <= date.fromisoformat(item["announced"]) <= day:
+        raise ValueError("Announcement outside history or after its effective date")
     if item["kind"] == "storm":
         if year_month or day == stop or any(not math.isfinite(item[k]) or item[k] <= 0
                                             for k in ["peakIn", "peakOut", "rain"]):
@@ -54,7 +54,7 @@ def events():
     expected = {(item["date"], url) for item in items for _, url in item["sources"]}
     with (ROOT / "data/PROVENANCE.csv").open(encoding="utf8", newline="") as f:
         refs = [r for r in csv.DictReader(f) if r["path"] == FILE]
-    if (len(days) != 16 or days != sorted(days) or len(set(days)) != len(days)
+    if (len(days) != 10 or days != sorted(days) or len(set(days)) != len(days)
             or len(refs) != len(expected) or any(r["sha256"] != digest or int(r["rows"]) != len(items)
                                                  for r in refs)
             or {(r["role"].split("/")[1], r["source"]) for r in refs} != expected):
@@ -88,7 +88,7 @@ def strip():
             row[3:] = [round(float(replay.closing), 5), float(replay.capacity)]
         rows.append(row)
     return dict(first=FIRST.isoformat(), last=LAST.isoformat(), events=events(),
-                rows=rows, errors=errors, coverage=details, bounds=effective["band"]["bounds"],
+                rows=rows, errors=errors, coverage=details,
                 readings=[{k: c[k] for k in ("day", "time", "volume", "kind", "source",
                                                "published", "min_error", "method")}
                           for c in effective["controls"]],

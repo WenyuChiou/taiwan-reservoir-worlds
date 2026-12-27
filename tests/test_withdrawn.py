@@ -22,15 +22,15 @@ class CalendarPlan(unittest.TestCase):
         from pipeline.llm.rounds import drought
         with patch("socket.socket.connect", side_effect=AssertionError("offline")):
             plan = drought.plan_text()
-        self.assertIn("Operator weeks: 2 of 4 (2015-03-23, 2021-05-25)", plan)
-        self.assertIn("Skipped for insufficient evidence: 2002, 2004", plan)
+        self.assertIn("Operator weeks: 2 of 2 (2015-03-23, 2021-05-25)", plan)
+        self.assertIn("Skipped for insufficient evidence: none", plan)
         self.assertIn("Base questions: 48.", plan)
         self.assertIn("Maximum attempts: 60.", plan)
         self.assertIn("Daily stop: 5000 neurons (UTC).", plan)
         self.assertNotIn("at most 3420", plan)
-        weeks = [{"year": y, "date": f"{y}-05-25"} for y in (2002, 2004, 2015, 2021)]
+        weeks = [{"year": 2015, "date": None}, {"year": 2021, "date": "2021-05-25"}]
         with patch("pipeline.simulate.published.calendar_data", return_value=(None, None, {"weeks": weeks})):
-            self.assertIn("Base questions: 50.", drought.plan_text())
+            self.assertIn("Base questions: 47.", drought.plan_text())
 
 
 class Reserved(unittest.TestCase):
@@ -133,7 +133,7 @@ class Reserved(unittest.TestCase):
             result, sizes = execute(inputs, self.ledger, self.work, fixture=fake_round, verbose=False)
             self.assertEqual(sizes[:3], [13, 1, 4])
             weeks = result["people/2021-05-25.json"]["earlier_weeks"]
-            self.assertEqual([w["status"] for w in weeks], ["unavailable", "unavailable", "ok"])
+            self.assertEqual([w["status"] for w in weeks], ["ok"])
             self.assertEqual(weeks[-1]["date"], "2015-03-23")
             self.assertGreaterEqual(self.ledger.calls("r1"), 48)
             self.assertLessEqual(self.ledger.calls("r1"), 60)

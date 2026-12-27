@@ -26,15 +26,15 @@ class HistoricalStrip(unittest.TestCase):
 
     def test_gaps_crossings_and_coverage(self):
         rows = self.series["rows"]
-        self.assertEqual(len(rows), 9490)
+        self.assertEqual(len(rows), 4378)
         self.assertEqual(sum(row[3] is not None for row in rows), 3467)
         self.assertEqual(sum(row[1] is None for row in rows), 3)
-        self.assertEqual(sum(row[0] is None for row in rows), 6)
+        self.assertEqual(sum(row[0] is None for row in rows), 3)
         self.assertTrue(all((r[3] is None) == (r[4] is None) for r in rows))
         self.assertEqual(self.at("2021-05-30")[:2], [95, 360.4])
         self.assertTrue(self.at("2025-12-31")[3])
         self.assertIsNone(self.at("2026-01-01")[3])
-        for day in ("2002-05-13", "2003-01-10", "2004-02-02", "2015-01-01", "2021-04-30", "2022-02-01"):
+        for day in ("2015-01-01", "2015-01-27", "2018-01-01", "2018-12-31", "2021-04-30", "2022-02-01"):
             self.assertIsNone(self.at(day)[3])
             self.assertTrue(all(x is not None for x in self.at(day)[:3]))
 
@@ -45,10 +45,10 @@ class HistoricalStrip(unittest.TestCase):
 
     def test_announcement_effective_date_pause_and_peak_units(self):
         events = {e["date"]: e for e in self.series["events"]}
-        self.assertIn("2014-12", events)
-        self.assertNotIn("2014-12-01", events)
+        self.assertEqual(min(events), "2015-02-26")
+        self.assertEqual(len(events), 10)
         self.assertEqual([e["date"] for e in events.values() if e["kind"] == "storm"],
-                         ["2013-07-12", "2015-08-06", "2016-09-26", "2024-10-30"])
+                         ["2015-08-06", "2016-09-26", "2024-10-30"])
         self.assertEqual(events["2020-10-16"]["announced"], "2020-10-14")
         self.assertEqual(events["2020-10-14"]["kind"], "city")
         self.assertEqual(events["2015-04-08"]["pause"], "2015-05-05")
@@ -56,7 +56,7 @@ class HistoricalStrip(unittest.TestCase):
         storm = events["2024-10-30"]
         self.assertEqual((storm["peakIn"], storm["peakOut"]), (2588, 2579))
         for edit in [dict(sources=[]), dict(sources=[["link", "file:///stale"]]),
-                     dict(end="2002-01-01"), dict(announced="2025-01-01"), dict(peakOut=-1)]:
+                     dict(end="2016-01-01"), dict(announced="2025-01-01"), dict(peakOut=-1)]:
             with self.subTest(edit=edit), self.assertRaises(ValueError):
                 event_day({**storm, **edit})
 
@@ -73,7 +73,7 @@ class HistoricalStrip(unittest.TestCase):
 
     def test_weeks_never_move_to_make_room_for_an_answer(self):
         selected = {r["year"]: r["date"] for r in self.series["picks"]}
-        self.assertEqual(selected, {2002: None, 2004: None, 2015: "2015-03-23", 2021: "2021-05-25"})
+        self.assertEqual(selected, {2015: "2015-03-23", 2021: "2021-05-25"})
 
     def test_documented_weeks_follow_the_same_lock_as_the_strip(self):
         guide = (ROOT / "docs/history.md").read_text(encoding="utf8")

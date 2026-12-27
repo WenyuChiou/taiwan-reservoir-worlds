@@ -20,7 +20,7 @@ class WaterAccounting(unittest.TestCase):
         cls.points = read()
 
     def test_boundaries_and_holes(self):
-        for year in (2002, 2003, 2004, 2018, 2026):
+        for year in (2018, 2026):
             r = self.series[year]
             self.assertFalse(r.report["ok"])
             self.assertFalse(r.history)
@@ -37,13 +37,12 @@ class WaterAccounting(unittest.TestCase):
             self.assertEqual(out.report["supported_days"], 365 - (last - first).days - 1)
             self.assertNotEqual(out.history[0].capacity, out.history[-1].capacity)
 
-    def test_old_opening_discrepancy_is_a_diagnostic_only(self):
-        for year in (2002, 2003):
-            rows = self.series[year].report["raw_checks"]
-            self.assertTrue(rows)
-            self.assertGreater(max(item["min_error"] for item in rows), 1000)
-            self.assertFalse(self.series[year].history)
-        self.assertEqual(self.series[2004].report["raw_checks"], [])
+    def test_rejected_2018_is_diagnostic_only(self):
+        result = self.series[2018]
+        self.assertTrue(result.report["flows_ok"])
+        self.assertAlmostEqual(result.report["residual_pct"], 6.153, places=3)
+        self.assertIn("curve_change_without_boundary", result.report["failures"])
+        self.assertFalse(result.history)
 
     def test_missing_pool_does_not_fabricate_support_or_remove_later_curves(self):
         partial = {y: a for y, a in self.annual.items() if y != 2018}
@@ -84,7 +83,6 @@ class WaterAccounting(unittest.TestCase):
         self.assertEqual(select_week(r)["date"], "2015-03-23")
         self.assertEqual(select_week(r)["candidates"], 22)
         self.assertEqual(len(r.report["spans"][0]["checks"]), 9)
-        self.assertIsNone(select_week(self.series[2004])["date"])
 
     def test_all_segments_and_replay(self):
         for year, entry in self.series.items():

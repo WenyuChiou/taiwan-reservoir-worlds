@@ -47,11 +47,24 @@ class Publication(unittest.TestCase):
         before = asof.origin(START)
         for y in (2016, 2017, 2019, 2020, 2021):
             asof.yearbook[y] = replace(asof.yearbook[y], end=1234)
-            asof.rows[y].update(farm="12345")
+        self.assertNotIn(2014, asof.yearbook)
+        self.assertEqual(asof.demand["year"], "2014")
         self.assertEqual(asof.origin(START), before)
         self.assertEqual(asof.origin(WEEK), 1803)
         self.assertEqual(asof.plan(WEEK), self.inputs.plan[WEEK])
         self.assertNotIn(2018, [r.report["year"] for r in results.values() if r.report["full"]])
+
+    def test_fixed_parameter_cannot_change_under_the_same_workbook_digest(self):
+        from pipeline.simulate import published
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "demand.csv"
+            sources = published.ANNUAL.with_name("sources.csv")
+            file.with_name(sources.name).write_bytes(sources.read_bytes())
+            original = published.ANNUAL.with_name(file.name).read_text(encoding="utf8")
+            file.write_text(original.replace("44476.9", "44477.9"), encoding="utf8", newline="")
+            with patch.object(published, "ANNUAL", file.with_name("shimen.csv")):
+                with self.assertRaisesRegex(MissingSource, "demand parameter"):
+                    published.AsOf()
 
     def test_24_time_cutoffs_and_no_partial_day_double_count(self):
         from pipeline.simulate.published import issued_stock, cutoff, precision_supported
@@ -92,17 +105,17 @@ class Publication(unittest.TestCase):
             asof.plan(START)
 
     def test_20_40_old_week_receives_only_past_observations(self):
-        day = date(2004, 2, 2)
+        day = date(2015, 3, 23)
         with patch("pipeline.llm.inputs.check_series", wraps=check_series) as spy:
             prompt = earlier_week(day, 1.37)
-        spy.assert_called_once_with(date(2004, 1, 5), date(2004, 2, 1))
+        spy.assert_called_once_with(date(2015, 2, 23), date(2015, 3, 22))
         self.assertEqual(set(prompt), {"month", "period_days", "inflow_per_day_last_4_weeks",
                                       "rain_mm_last_4_weeks", "release_per_day_last_4_weeks"})
-        self.assertEqual(prompt["release_per_day_last_4_weeks"], [221.314, 207.633, 172.463, 144.144])
-        self.assertEqual(prompt["inflow_per_day_last_4_weeks"], [89.07, 79.91, 110.794, 115.687])
-        self.assertEqual(prompt["rain_mm_last_4_weeks"], [2, 6, 51, 23])
+        self.assertEqual(prompt["release_per_day_last_4_weeks"], [243.077, 228.242, 176.436, 193.268])
+        self.assertEqual(prompt["inflow_per_day_last_4_weeks"], [89.011, 63.705, 143.282, 72.375])
+        self.assertEqual(prompt["rain_mm_last_4_weeks"], [12, 2, 27, 0])
         raw = people.text("guess_people_v1").lower() + json.dumps(prompt)
-        for word in ("2004", "02-02", "reservoir name", "shimen", "shihmen", "taiwan",
+        for word in ("2015", "03-23", "reservoir name", "shimen", "shihmen", "taiwan",
                      "規線", "rule", "curve", "石門", "桃園", "停水", "停灌"):
             self.assertNotIn(word, raw)
 
@@ -141,8 +154,8 @@ class Publication(unittest.TestCase):
                        choices=[dict(finish_reason="stop", message=dict(content="{}"))]), ledger)
             for _ in range(2):
                 rows = previous_operator_guesses(self.inputs, ledger)
-                self.assertEqual(rows[2]["status"], "failed")
-                self.assertIsNone(rows[2]["amount"])
+                self.assertEqual(rows[0]["status"], "failed")
+                self.assertIsNone(rows[0]["amount"])
                 self.assertEqual(ledger.calls("r1"), 14)
                 self.assertFalse(ledger.open())
             execute(self.inputs, ledger, folder, verbose=False)
@@ -157,7 +170,7 @@ class Publication(unittest.TestCase):
                 ledger.write(dict(id=str(i), key=f"{i:064x}", part="r1", at=api.now().isoformat(),
                                   status="failed", neurons=1))
             self.assertEqual([r["status"] for r in previous_operator_guesses(self.inputs, ledger)],
-                             ["unavailable", "unavailable", "budget"])
+                             ["budget"])
             self.assertEqual(ledger.open(), [])
 
     def test_13_first_then_one_then_core_in_restarted_offline_run(self):
@@ -186,8 +199,8 @@ class Publication(unittest.TestCase):
             self.assertLessEqual(ledger.calls("r1"), 60)
             self.assertLessEqual(ledger.neurons_today(), 5000)
             previous = result["people/2021-05-25.json"]["earlier_weeks"]
-            self.assertEqual([v["status"] for v in previous], ["unavailable", "unavailable", "ok"])
-            self.assertTrue(previous[2]["receipt"]["test_only"])
+            self.assertEqual([v["status"] for v in previous], ["ok"])
+            self.assertTrue(previous[0]["receipt"]["test_only"])
             self.assertTrue(all(page["sample"] for page in result.values()))
             comp = result["choose/2021-05-25.json"]["comparison"]
             self.assertAlmostEqual(comp["release"], 170.45714285714286)
