@@ -104,7 +104,7 @@ def river_edges(page):
     assert "蓄水留白" in stocks.inner_text() and "6.153%" in stocks.inner_text()
     assert not page.locator("#view").is_visible()
     assert page.locator("#highland").is_visible()
-    assert page.locator('.human-weeks button').count() == 2
+    assert page.locator('.human-weeks [data-act=visit-week]').count() == 2
     for when in ("2015-03-23", "2021-05-25"):
         page.locator(f'.human-weeks [data-date="{when}"]').click()
         assert date.input_value() == when

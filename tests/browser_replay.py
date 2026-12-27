@@ -101,10 +101,14 @@ def check_reason(container, row):
         assert raw in container.locator("blockquote").text_content()
 
 
-def original_receipt(page, row):
-    button = page.locator("#content [data-act=guess-record]")
-    if not button.count():
+def original_receipt(page, row, container=None):
+    container = container if container is not None else page.locator("#content")
+    button = container.locator("[data-act=guess-record]")
+    note = container.locator(".guess-note")
+    if not note.count():
+        assert button.count() == 0
         return
+    assert button.count() == 1 and note.locator("[data-act=guess-record]").count() == 1
     button.press("Enter")
     panel = page.locator("dialog[open] .guess-original")
     panel.wait_for()
@@ -293,10 +297,10 @@ def historic_weeks(page, data):
     for i, item in enumerate(data["history"]["strip"]["picks"]):
         year, date = item["year"], item["date"]
         choice = choices.nth(i)
-        button = choice.locator("button")
+        button = choice.locator("[data-act=visit-week]")
         assert date == {2015: "2015-03-23", 2021: "2021-05-25"}[year]
         assert button.get_attribute("data-date") == date
-        line = choice.locator("p").inner_text()
+        line = choice.locator(":scope > p:not(.guess-note)").inner_text()
         assert "真人（推估）" in line
         if data["info"]["sample"]:
             assert "不把樣本算成 AI 猜測" in line
@@ -307,6 +311,7 @@ def historic_weeks(page, data):
         if row.get("amount") is not None:
             compared += 1
             check_reason(choice, row)
+            original_receipt(page, row, choice)
             assert "AI 猜 " in line
             value(line.split("AI 猜 ")[1], row["amount"])
         else:
