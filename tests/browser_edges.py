@@ -725,6 +725,8 @@ def counter_fixture(document):
 def check_locked_paths(page, prefix):
     lights = page.locator('.vault i').evaluate_all("xs=>xs.map(x=>x.classList.contains('lit'))")
     assert len(lights) == 8
+    if not prefix:
+        assert '8 種組合' in page.locator('.vault').inner_text()
     assert lights == [f"{i:03b}".startswith(prefix) for i in range(8)]
     assert not page.locator("#variant, .bars, [data-act=parallel], [data-act=explore]").count()
 
@@ -801,11 +803,112 @@ def week_ending(page, week, amount, rain_pick):
     shown = re.findall(r'([\d.]+)%', title)
     for value, volume in zip(shown, [dry, actual], strict=True):
         assert abs(float(value)-100*volume/week['capacity']) <= .050001
+    if page.locator("#loupe").is_visible():
+        assert "第七天" in page.locator("#loupe small").inner_text()
     heading = page.locator('#filmDate').inner_text()
     if rain_pick is None:
         assert '你猜' not in heading
     else:
         assert ['你猜雨快來了', '你猜雨還要等'][rain_pick] in heading, heading
+
+
+def demand_mark(page, week):
+    """The cap is distinct from the amount that would cover a full day."""
+    mark = page.locator('.release-control .demand-line')
+    assert mark.count() == 1 and mark.is_visible(), "Missing full-demand scale mark"
+    assert "10 成" in mark.inner_text() and "上限 400" in page.locator('.release-control .ends').inner_text()
+    shown = float(re.findall(r'[\d.]+', mark.inner_text())[-1])
+    assert abs(shown-week["demand"]) <= .050001, shown
+    pos = mark.evaluate("""el=>{
+      const [zero, ,cap]=el.parentElement.children
+      const bar=el.parentElement.parentElement.querySelector('input').getBoundingClientRect()
+      const label=el.getBoundingClientRect()
+      return [(label.left+label.width/2-bar.left)/bar.width,
+              label.left-zero.getBoundingClientRect().right,cap.getBoundingClientRect().left-label.right]
+    }""")
+    assert abs(pos[0]-week['demand']/400) < .02 and min(pos[1:]) >= 0, pos
+
+
+def supply_edges(page, week):
+    """A near-empty valley still holds water. Full supply has its own threshold."""
+    slider = page.locator("#release")
+    original = slider.input_value()
+    effects = page.locator("#consequences")
+    try:
+        for n, expected in [(1, "不到 0.1"), (232, "近 10"), (233, "10")]:
+            slider.fill(str(n))
+            assert effects.locator("strong").first.inner_text() == expected+" 成"
+        for n in [257, 258]:
+            slider.fill(str(n))
+            left = max(0, week["start"]-7*n)
+            label = effects.locator("small").inner_text()
+            seen = float(re.search(r'([\d.]+)%', label)[1])
+            assert (seen == 0) == (left == 0), (n, label, left)
+            assert abs(seen-100*left/week["capacity"]) <= .005001
+    finally:
+        slider.fill(original)
+
+
+def try_release(page, week, original, capture=None):
+    """Recompute from the daily observations, keeping the saved guess out of the comparison."""
+    action = page.locator('[data-act=try-release]')
+    assert action.count() == 1, "Missing post-replay slider"
+    action.press("Enter")
+    page.locator('#stage[data-page=weektry]').wait_for()
+    slider = page.locator('#tryRelease')
+    demand_mark(page, week)
+    assert slider.input_value() == "400" and slider.evaluate("s=>s===document.activeElement")
+    assert not page.locator("#stage .bars, #levelA, #levelB, [data-act=card]").count()
+
+    def compare(amount):
+        assert int(slider.input_value()) == amount
+        assert str(amount) == page.locator("#tryAmount").inner_text()
+        assert str(amount) in slider.get_attribute("aria-valuetext")
+        for box, dry in (("#withoutWater", True), ("#withWater", False)):
+            available = week["start"]
+            series = []
+            for inflow, change in zip(week["inflows"], week["adjustments"], strict=True):
+                if not dry:
+                    available += inflow + change
+                available = max(0, min(week["capacity"], available-amount))
+                series.append(available)
+            result = page.locator(box).inner_text()
+            end = float(re.search(r'([\d.]+)%', result)[1])
+            assert (end == 0) == (series[-1] == 0), (amount, result)
+            assert abs(end-100*series[-1]/week["capacity"]) <= .050001, (amount, result, series)
+            if 0 in series:
+                assert f"第 {series.index(0)+1} 天見底" in result, result
+            else:
+                assert "見底" not in result, result
+                low = float(re.search(r'最低 ([\d.]+)%', result)[1])
+                assert abs(low-100*min(series)/week["capacity"]) <= .050001, result
+
+    compare(400)
+    if capture:
+        capture("try-400")
+    slider.press("Home")
+    compare(0)
+    for rate in (257, 258):
+        slider.fill(str(rate))
+        compare(rate)
+    page.locator('[data-act=try-original]').click()
+    compare(original)
+    if capture:
+        capture("try-original")
+    slider.press("End")
+    compare(400)
+    page.locator('[data-act=back-result]').press("Enter")
+    page.locator('#stage[data-page=result]').wait_for()
+    print("Post-replay trial checked at 400, 0, 257, 258 and original", original)
+
+
+def clear_pour_labels(page):
+    """The animated water must paint below both valley captions on narrow screens."""
+    layers = page.evaluate("""()=>['#cascade','#reservoirPair'].map(s=>{
+      const css=getComputedStyle(document.querySelector(s))
+      return css.position==='static'?0:Number(css.zIndex)||0
+    })""")
+    assert layers[1] > layers[0], ("Pour can cover the storage figures", layers)
 
 
 def stable_action(page):
@@ -929,6 +1032,7 @@ def reveal_sequence(page, capture=None):
       const watch=new MutationObserver(()=>{
         const next=stage.dataset.beat||stage.dataset.page
         if(next!==marks.at(-1)?.[0])note(next)
+        if(next==='sealed')window.sealText.source=stage.querySelector('.branch-caption small').textContent
         if(next==='guess'||next==='operators'){
           window.sealText[next]=document.querySelector('#revealTitle').innerText
         }
@@ -979,6 +1083,7 @@ def reveal_sequence(page, capture=None):
     events = dict(sequence)
     labels = page.evaluate('window.sealText')
     print('Sealed until landing', labels)
+    assert 'AI 猜你' in labels['source'] and not re.search(r'\d{4}-', labels['source']), labels
     for beat in ('guess', 'falling'):
         assert labels[beat] == 'AI 猜你會放多少？', labels
     assert labels['landed'] == labels['operators'] == page.locator('#stage h1').inner_text(), labels
@@ -1014,6 +1119,8 @@ def quiz_contrast(page):
       const paper=lum([r,g,b].map(v=>v*a+(dark?0:255)*(1-a)))
       return (Math.max(paper,lum(fill))+.05)/(Math.min(paper,lum(fill))+.05)
     })""")
+    backgrounds = choices.evaluate_all("xs=>xs.map(x=>getComputedStyle(x).backgroundColor)")
+    assert len(set(backgrounds)) == 1, "Hover looks like a preselected answer"
     print('Minimum label contrast on black/white terrain', readings)
     assert len(readings) == 2 and min(readings) >= 4.5, readings
     return readings
@@ -1144,6 +1251,7 @@ def trace_geometry(page):
       }
       tick()
     })""")
+    clear_pour_labels(page)
     print("Water path endpoints in CSS pixels", sample)
     assert sample['count'] and sample['from'] < 2 and sample['to'] < 2, sample
     assert .5 < sample['x'] < 1 if sample['paired'] else 0 < sample['x'] < 1, sample

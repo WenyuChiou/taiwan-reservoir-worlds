@@ -55,7 +55,7 @@ function lockedPaths(answers){
   const drops=paths.map(({match},i)=>
     `<i class="${match?'lit':''}" style="--order:${i}"></i>`).join('')
   const count=paths.filter(x=>x.match).length
-  const caption=answers.length?`還有 ${count} 組`:'8 種回答'
+  const caption=answers.length?`剩 ${count} 種組合`:'3 題 · 8 種組合'
   return `<div class="vault"><span aria-hidden="true">${drops}</span>${caption}</div>`
 }
 function askOne(i){
@@ -83,7 +83,7 @@ function guessReason(row,mark=false){
   const words=row.answer.because_zh
   if(!/[\p{Number}零一二兩三四五六七八九十百千萬億壹貳參肆伍陸柒捌玖拾佰仟廿卅]/u.test(words))
     return `<blockquote>「${esc(words)}」${mark?badge('<span class="sr">（AI 的說明）</span>'):''}</blockquote>`
-  return `<p class="guess-note">題目水量有縮放。
+  return `<p class="guess-note">AI 用縮放後的數字。
     <button type="button" class="text" data-act="guess-record" data-receipt="${esc(row.receipt.key)}" aria-haspopup="dialog">原句在紀錄 ↗</button></p>`
 }
 actions['guess-record']=button=>{
@@ -118,6 +118,23 @@ actions.skip=()=>{
   $('release').focus({preventScroll:true})
 }
 actions.again=()=>{resetGame();choose()}
+function releaseControl(id,amountId,value,description=''){
+  // Demand is a planning estimate. The slider goes beyond full supply.
+  const demand=week.demand
+  const mark=demand>0&&demand<=400?
+    `<span class="demand-line" style="left:${demand/4}%">10 成約 ${fmt(demand)}</span>`:''
+  return `<div class="release-control">
+    <label for="${id}">每天放 <output id="${amountId}" for="${id}">${value}</output> 萬 m³</label>
+    <input type="range" id="${id}" min="0" max="400" step="1" value="${value}"
+        aria-describedby="supplyScale ${description}">
+    <div id="supplyScale" class="ends"><span>0</span>${mark}<span>上限 400</span></div>
+  </div>`
+}
+function paintRelease(slider,amount,rate){
+  amount.textContent=rate
+  slider.style.setProperty('--percent',rate/4+'%')
+  slider.setAttribute('aria-valuetext',`每天放 ${rate} 萬立方公尺`)
+}
 function slider(){
   const g=app.play, stored=guess()
   const lock=g.skip?'':stored?.answer?
@@ -129,11 +146,7 @@ function slider(){
     ${g.skip?'':`<p class="sealed-choices">${shortAnswers(g).join(' · ')}</p>`}</div>
     ${lock}
     <div class="console">
-      <div class="release-control">
-       <label for="release">每天放 <output id="amount" for="release"></output> 萬 m³</label>
-       <input type="range" id="release" min="0" max="400" step="1" value="${g.amount}" aria-describedby="consequences">
-       <div class="ends"><span>0</span><span>400</span></div>
-      </div>
+      ${releaseControl('release','amount',g.amount,'consequences')}
       <div id="consequences" aria-live="polite"></div>
       ${pill('就放這麼多 '+arrow,'decide',true)}
     </div>`,gameNotes())
@@ -149,13 +162,13 @@ function slide(){
   // The plume previews the requested rate on the first morning. Supply counts actual delivery.
   choice.out=world(0,Math.min(week.start,value)).out
   stage.set({A:choice})
-  $('amount').textContent=value
-  $('release').style.setProperty('--percent',value/4+'%')
-  $('release').setAttribute('aria-valuetext',`每天放 ${value} 萬立方公尺`)
+  paintRelease($('release'),$('amount'),value)
   const days=value?week.start/value:Infinity
-  $('consequences').innerHTML=`<p>今天供水 <strong>${fmt(10*Math.min(1,dry[0].applied/week.demand))} 成</strong></p>
+  const tenths=10*Math.min(1,dry[0].applied/week.demand)
+  const supply=tenths<10&&tenths>=9.95?'近 10':tenths>0&&tenths<.05?'不到 0.1':fmt(tenths)
+  $('consequences').innerHTML=`<p>今天供水 <strong>${supply} 成</strong></p>
     <p>沒進水能撐 <strong>${days>60?'60 天以上':fmt(days)+' 天'}</strong></p>
-    <small>${waterBadge('試算')} · 七天後剩 ${percent(choice.fill[0])}<br>燈火＝七天供水</small>`
+    <small>${waterBadge('試算')} · 七天後剩 ${weekStorage(dry[6].end)}<br>燈火＝七天供水</small>`
 }
 actions.decide=()=>{
   if(app.play?.phase!=='slide')return
@@ -169,21 +182,21 @@ function spoken(label,n,role,source,pick){
 // A common scale, relative to the same starting storage, for two zero-inflow previews.
 function remaining(n,role){
   const row=weekLine(n,true)[6]
-  return `<span class="remains ${role}"><b>剩 ${percent(row.end/row.capacity)} ${role==='you'?waterBadge():badge()}</b>
+  return `<span class="remains ${role}"><b>剩 ${weekStorage(row.end)} ${role==='you'?waterBadge():badge()}</b>
     <span aria-hidden="true"><i style="width:${clamp(row.end/week.start)*100}%"></i></span></span>`
 }
 function twoLevels(q){
   return `<div class="rulers"><small>七天沒進水 · 起點 ${gameLevel()} ${waterBadge('（前日 17 時）')}</small>
     <div>${remaining(app.play.amount,'you')}${remaining(q.amount,'ai')}</div></div>`
 }
-function sealedBranch(q,g) {
+function sealedBranch(g) {
   const number=parseInt(g.answers.join(''),2)
   const code=shortAnswers(g).join('　')
   const dots=Array.from({length:8},(_,i)=>
     `<i class="${i===number?'chosen':''}" style="--turn:${i*45}deg"></i>`).join('')
-  const label=sample?'離線樣本':q.receipt.received?.slice(0,10)+' 預存'
+  const label=sample?'離線樣本':'事先封存'
   return `<div class="seal-halo">${dots}</div>${crystal()}
-    <div class="branch-caption"><b>${code}</b><small>你的猜測 · ${esc(label)}</small></div>`
+    <div class="branch-caption"><b>${code}</b><small>AI 猜你 · ${label}</small></div>`
 }
 function openingDrop() {
   const g=app.play,q=guess(),valid=Number.isFinite(q?.amount)
@@ -195,7 +208,7 @@ function openingDrop() {
   const more=showPeople&&Number.isFinite(peopleGuess?.amount)?spoken('<span class="who">■ AI 猜水庫人員</span>',peopleGuess.amount,'ai',badge()):''
   mount('reveal',`<div class="question"><p class="eyebrow">5/25–31 · 每天放水量 <span>萬 m³</span></p>
     <h1 id="revealTitle">這是你的決定。</h1></div>
-    <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(q,g):''}</div>
+    <div id="dropMask" aria-hidden="true" hidden>${valid?sealedBranch(g):''}</div>
     <div class="horizon" id="waterlines">
       <div class="landing you">${spoken('你',g.amount,'you')}</div>
       <div class="landing ai" id="aiLanding" hidden>${spoken('AI 猜你',q?.amount,'ai',badge(),g.amount)}</div>
@@ -284,7 +297,7 @@ function outcome(){
     ${valid?`<div class="result-view"><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>${twoLevels(q)}</div>`:''}
     <div class="console summary">
       <div>${bars(amountRows())}${week.comparison?'':'<small>示範版省略真人對照</small>'}</div>
-      <div class="stack">${suggest?pill('改一題，AI 會改口嗎？','counter',true):pill('重播這七天 '+arrow,'film',true)}
+      <div class="stack">${suggest?pill('改一題，AI 會改口嗎？','counter',true):pill((g.watched?'重播這七天 ':'看這七天 ')+arrow,'film',true)}
       <div class="actions">${secondary}
         <button class="text" data-act="go-minds">換一種想法 →</button>
         <button class="text" data-act="card">存圖</button></div></div>
@@ -308,7 +321,8 @@ actions.film=()=>{
       <div id="forecast"><div id="filmRain"></div><progress max="7" value="0" id="duration" aria-label="播放進度"></progress></div>
       ${pill('直接看第七天 →','finish',false,'id="endFilm"')}
       <div id="filmDone" hidden>${pill('換一種想法 '+arrow,'go-minds',true)}
-        <div class="actions"><button class="text" data-act="card">存圖</button><button class="text" data-act="film">重播</button>
+        <div class="actions"><button class="text" data-act="try-release">試放 400</button>
+          <button class="text" data-act="card">存圖</button><button class="text" data-act="film">重播</button>
           <button class="text" data-act="back-result">看猜測</button></div></div>
     </div>`,catalog('看數字',sameWeekFacts()+rows(['日期','雨量（mm）','入流（萬 m³）','你實放','你剩下',otherName+'剩下'],left.map((r,i)=>[
         '5/'+(25+i),fmt(r.rain),fmt(r.inflow),label(r.applied),label(r.end),label(right[i].end,valid)])))+footnote())
@@ -330,8 +344,8 @@ actions.film=()=>{
       <path d="M0 ${40+Math.abs(offset)*40}H300V80H0Z" fill="#4dd7ce" opacity=".34"/>
     </svg><i class="you" style="bottom:${50+offset*50}%"><b>◆ 你</b></i>
     <i class="${role}" style="bottom:${50-offset*50}%"><b>${valid?'■':'┄'} ${otherName}</b></i>`
-  $('loupe').querySelector('small').textContent=Math.abs(gap)<1e-12?'兩條線重合，蓄水率相同':
-    `同段岸線示意 · 蓄水率差距放大 ${fmt(magnification)} 倍`
+  $('loupe').querySelector('small').textContent=Math.abs(gap)<1e-12?'第七天的蓄水率相同，兩條線重合':
+    `第七天岸線示意 · 蓄水率差放大 ${fmt(magnification)} 倍`
   let last=-1
   stage.play(10,p=>{
     const day=p*7, i=clamp(Math.ceil(day)-1,0,6)
@@ -356,12 +370,65 @@ actions.film=()=>{
       week.inflows[i]>left[i].applied?'今天，進的水比你放的多。':'今天的進水和放水一樣多。'
     $('filmRain').innerHTML=`雨量 ${fmt(week.rain[i])} mm · 入流 ${fmt(week.inflows[i])} 萬 m³ ${measured()}`
   },()=>{
+    app.play.watched=true
     $('endFilm').hidden=true;$('filmDone').hidden=false
     const dryLeft=weekLine(app.play.amount,true)[6]
     $('filmDate').textContent='你的第七天蓄水率試算'+(weather?' · 你猜'+weather:'')
-    $('filmTitle').innerHTML=`<span>沒進水，剩 ${percent(dryLeft.end/week.capacity)}</span> <span>當週進水，剩 ${percent(left[6].end/week.capacity)}</span>`
+    $('filmTitle').innerHTML=`<span>沒進水，剩 ${weekStorage(dryLeft.end)}</span> <span>當週進水，剩 ${weekStorage(left[6].end)}</span>`
     $('filmRain').innerHTML=`第 6 天降雨 ${fmt(week.rain[5])} mm ${measured()}<br>${app.play.amount===0?'你沒有要求放水。':'你的七天實放 '+fmt(left.reduce((v,r)=>v+r.applied,0))+' 萬 m³ '+waterBadge('（試算）')}`
     say('七天播完了。'+$('filmDate').textContent+'。'+$('filmTitle').textContent+'。'+$('filmRain').textContent)
   })
 }
 actions['back-result']=()=>outcome()
+
+// This is a sandbox after the reveal. Never replace the visitor's committed
+// amount, their saved guess, or the two quantities on the downloadable card.
+actions['try-release']=()=>{
+  const original=app.play.amount
+  mount('weektry',`<div class="question">
+      <p class="eyebrow">5/25–31 · 同一個放水量 ${waterBadge('試算')}</p>
+      <h1>七天後，還剩多少？</h1>
+    </div>
+    <div class="try-levels" id="tryLevels" aria-live="polite" aria-atomic="true">
+      <div id="withoutWater" class="you">沒進水<b></b><small></small></div>
+      <div id="withWater">當週進水<b></b><small></small></div>
+    </div>
+    <div class="console">
+      ${releaseControl('tryRelease','tryAmount',400,'tryLevels')}
+      <button class="text" data-act="try-original">你當時選 ${original} ↶</button>
+      <div class="stack">${pill('換一種想法 '+arrow,'go-minds',true)}
+        <div class="actions">
+          <button class="text" data-act="film">重播原選擇</button>
+          <button class="text" data-act="back-result">看猜測</button>
+        </div>
+      </div>
+    </div>`,catalog('看數字',`<p>左右都從 ${gameLevel()} 開始，每天想放一樣多，水不夠就只放剩下的。左邊假設沒有進水，右邊用這一週的進水紀錄。最低值取七個日末。試拉不會改掉原本的選擇。</p>
+      <p>每日試算 · 萬 m³</p><div id="tryDetails"></div>`+sameWeekFacts())+footnote())
+  $('marks').innerHTML='<div class="divider"></div>'
+  const slider=$('tryRelease')
+  function show(id,line){
+    const target=$(id)
+    const empty=line.findIndex(row=>row.end===0)
+    target.querySelector('b').textContent=weekStorage(line[6].end)
+    target.querySelector('small').textContent=empty<0?
+      '最低 '+weekStorage(Math.min(...line.map(row=>row.end))):`第 ${empty+1} 天見底`
+  }
+  function preview(){
+    const rate=Number(slider.value)
+    const left=weekLine(rate,true),right=weekLine(rate)
+    paintRelease(slider,$('tryAmount'),rate)
+    show('withoutWater',left)
+    show('withWater',right)
+    stage.set({A:lineWorld(left,'you'),B:lineWorld(right,'you'),dry:1})
+    $('tryDetails').innerHTML=rows(['日期','沒進水試放','沒進水剩水','當週進水','有進水試放','有進水剩水'],
+      right.map((r,i)=>['5/'+(25+i),fmt(left[i].applied),fmt(left[i].end),fmt(r.inflow),fmt(r.applied),fmt(r.end)]))
+  }
+  slider.addEventListener('input',preview)
+  actions['try-original']=()=>{
+    slider.value=original
+    preview()
+    slider.focus({preventScroll:true})
+  }
+  preview()
+  slider.focus({preventScroll:true})
+}

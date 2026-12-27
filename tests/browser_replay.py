@@ -372,6 +372,9 @@ def play(page, data, output, moving, capture=None):
     answer(page, PICK, capture, entries=data)
     player = adjust(page)
     assert player == 159
+    edge.demand_mark(page, data["week"])
+    edge.supply_edges(page, data["week"])
+    assert page.locator("#release").input_value() == str(player)
     if capture:
         capture("slide")
     items = data["people"]["items"]
@@ -395,6 +398,8 @@ def play(page, data, output, moving, capture=None):
     assert ("AI 猜你" if valid else "照規線") in page.locator("#marks .twin-names").inner_text()
     if capture:
         capture("seventh-day")
+    edge.try_release(page, data["week"], player, capture)
+    assert check_choice(page, data, PICK, player) == valid
     act(page, "go-minds")
     here(page, "minds")
     if moving:

@@ -45,7 +45,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,c
 #nav nav{display:flex;gap:25px;align-items:center}
 @media(min-width:641px){
   #stage:is([data-page=home],[data-page=quiz],[data-page=slide],[data-page=reveal],[data-page=result],
-    [data-page=counter],[data-page=minds],[data-page=weekfilm]) #nav nav{max-width:252px}
+    [data-page=counter],[data-page=minds],[data-page=weekfilm],[data-page=weektry]) #nav nav{max-width:252px}
 }
 #nav nav a{display:flex;align-items:center;min-height:44px;text-decoration:none;color:#deebe9;font-size:15px;font-weight:600;white-space:nowrap}
 #nav nav a[aria-current=page]{color:var(--cream);box-shadow:inset 0 -2px var(--aqua)}

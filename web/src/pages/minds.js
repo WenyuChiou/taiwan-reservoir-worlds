@@ -70,7 +70,7 @@ function minds(){
   }).join('')
   mount('minds',`<div class="question">
     <p class="eyebrow">換一種想法 <span id="mindContext">AI 演的 · 七天沒進水</span></p>
-    <h1 id="mindTitle">換個腦袋，會放多少水？</h1>
+    <h1 id="mindTitle">回到開閘前，換 AI 選。</h1>
     <blockquote id="mindVoice">點一顆頭，看它開閘。</blockquote>
     <p id="mindEffect">頭越滿，放得越多。</p>
    </div>
@@ -116,7 +116,7 @@ function minds(){
     const note=role==='ai'?badge():waterBadge()
     const storage=weekLine(n,true)[6].end
     return `<div class="mind-shore ${role}"><span>${esc(title)} · 放 ${fmt(n,digits)} ${note}</span>
-      <strong>庫裡剩 ${percent(storage/week.capacity)}</strong></div>`
+      <strong>庫裡剩 ${weekStorage(storage)}</strong></div>`
   }
   stage.set({shot:'minds',A:dryWorld(player,'you')})
   function change(index,live) {
@@ -165,7 +165,7 @@ function minds(){
         `每天比${who}${amount>anchor?'多':'少'}放 ${fmt(gap)} 萬 m³ ${badge()}`
       effect=diff+(tie?' · '+tie:'')
     }
-    $('mindContext').textContent=listen||!valid?'AI 演的 · 七天沒進水':'2021.05.25'
+    $('mindContext').textContent=listen||!valid?'AI 演的 · 七天沒進水':played?m.line_zh:'2021.05.25'
     $('mindEffect').innerHTML=!valid?'':listen?storedDays(last,amount):effect
     $('marks').innerHTML=paired?'<div class="divider"></div>':''
     $('mindValleys').innerHTML=valid?`
