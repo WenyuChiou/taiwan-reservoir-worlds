@@ -219,7 +219,11 @@ def historic_weeks(page, data):
         choice = choices.nth(i)
         button = choice.locator("button")
         if not date:
-            assert not button.count() and "沒有選週" in choice.inner_text()
+            reasons = {2002: "只能重建範圍", 2004: "缺有確切日期的有效蓄水"}
+            assert not button.count() and choice.locator("b").inner_text() == f"{year} 年"
+            line = choice.locator("p").inner_text()
+            assert reasons[year] in line and "沒有足夠的日初水量來選週" in line, line
+            assert "AI 猜" not in line and "真人（推估）" not in line
             continue
         assert button.get_attribute("data-date") == date
         line = choice.locator("p").inner_text()

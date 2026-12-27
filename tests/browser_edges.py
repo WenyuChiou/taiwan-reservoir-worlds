@@ -63,6 +63,17 @@ def mock_and_missing(page):
     assert visible and missing, (visible, missing)
 
 
+def may_range(page):
+    """Tour stop six and the date picker must show the same evidence, without a lake."""
+    assert page.locator("#historyDate").input_value() == "2002-05-13"
+    assert page.locator("#stage.no-level.has-bounds").count() == 1
+    stock = page.locator("#stock")
+    text = stock.inner_text()
+    assert "593.5 至 784.6" in text and "日末可能範圍" in text, text
+    assert "蓄水留白" not in text and "蓄水率" not in text
+    assert stock.locator("polygon").count() == 1 and not page.locator("#view").is_visible()
+
+
 def river_edges(page):
     """Check narrow axis labels, unsupported stocks, source precision and flow units."""
     bar = page.locator("#historySlider")
@@ -73,8 +84,7 @@ def river_edges(page):
     date = page.locator("#historyDate")
     stocks = page.locator("#stock")
     date.fill("2002-05-13")
-    assert "593.5 至 784.6" in stocks.inner_text() and "日末可能範圍" in stocks.inner_text()
-    assert page.locator("#stock polygon").count() == 1 and not page.locator("#view").is_visible()
+    may_range(page)
     stocks.locator("[data-act=check-levels]").click()
     assert page.locator("dialog .source-rows>div").count() == 66
     page.locator('dialog [data-act=read-stock][data-date="2003-01-10"]').click()

@@ -110,7 +110,10 @@ def isolated(browser, document, width, *, phone=False, video=None, reduced=False
                 if page.locator('#stage.no-level[data-page=river]').count():
                     assert not page.locator("#view").is_visible()
                     assert page.locator("#highland").is_visible()
-                    assert "蓄水留白" in page.locator("#stock").inner_text()
+                    if page.locator("#stage.has-bounds").count():
+                        edge.may_range(page)
+                    else:
+                        assert "蓄水留白" in page.locator("#stock").inner_text()
                 else:
                     assert page.locator(".flatText").is_visible()
         if not file:
@@ -817,6 +820,8 @@ def preview_links(browser, source, width, *, example=True):
             assert page.locator("body").get_attribute("data-entry") == name
             if name.startswith("tour-"):
                 assert page.locator("#stage").get_attribute("data-tour") == name[5:]
+            if name == "tour-6":
+                edge.may_range(page)
             assert page.title() == page.locator('[property="og:title"]').get_attribute("content")
             image = page.locator('[property="og:image"]').get_attribute("content")
             assert image == f"cards/{name}.jpg"
