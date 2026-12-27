@@ -65,6 +65,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,c
 .brand{flex:none;color:var(--cream);display:flex;align-items:center;gap:11px;font-weight:900;font-size:18px;letter-spacing:.06em;white-space:nowrap}
 .logo{flex:none;width:36px;fill:none;stroke:var(--aqua);stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
 #nav nav{display:flex;gap:25px;align-items:center}
+@media(min-width:641px){
+  #stage:is([data-page=home],[data-page=quiz],[data-page=slide],[data-page=reveal],[data-page=result],
+    [data-page=counter],[data-page=minds],[data-page=weekfilm]) #nav nav{max-width:252px}
+}
 #nav nav a{display:flex;align-items:center;min-height:44px;text-decoration:none;color:#deebe9;font-size:15px;font-weight:600;white-space:nowrap}
 #nav nav a[aria-current=page]{color:var(--cream);box-shadow:inset 0 -2px var(--aqua)}
 #nav nav a:hover{color:var(--aqua)}
@@ -85,12 +89,12 @@ small{display:block;color:var(--muted);font-weight:500}
 .subtitle,blockquote{font-size:clamp(17px,1.6vw,25px);font-weight:600;line-height:1.5;margin-top:.8em;max-width:32em;text-wrap:pretty}
 blockquote{color:#f6f1ff}
 .console{display:flex;align-items:center;gap:30px;justify-content:space-between;width:100%;margin-top:auto;padding:26px 0 45px}
-.primary,.ghost{display:inline-flex;align-items:center;justify-content:center;gap:18px;min-height:54px;border-radius:36px;padding:.72em 1.5em;text-decoration:none;font-weight:800;line-height:1.4;color:var(--cream);border:1px solid #d2e6e694;transition:background .18s,transform .2s}
+.primary,.ghost{display:inline-flex;align-items:center;justify-content:center;gap:18px;min-height:54px;border-radius:36px;padding:.72em 1.5em;text-decoration:none;font-weight:800;line-height:1.4;color:var(--cream);border:1px solid #d2e6e694;transition:background .18s,box-shadow .2s}
 .primary{color:#092226;background:#ffdc9e;border-color:transparent;font-size:18px;box-shadow:0 4px 20px #22170521}
 .primary i,.ghost i{font-style:normal;font-size:1.25em;line-height:1}
 .ghost{background:#07202987}
 .text{font-weight:650;color:#ecf4ef;font-size:15px;text-underline-offset:5px;text-decoration:underline;text-decoration-color:#d3e9e64a}
-.primary:hover{background:#ffe8bd;transform:translateY(-2px)}
+.primary:hover{background:#ffe8bd;box-shadow:0 0 0 4px #ffdc9e38,0 4px 24px #22170521}
 .ghost:hover{background:#134453}
 .text:hover{color:var(--aqua)}
 .terrain-note .heights{white-space:nowrap}
@@ -188,10 +192,15 @@ dialog canvas{width:100%;height:auto}
 .recap i{font-style:normal;font-size:.88em}
 .recap button:is(:hover,:focus-visible){color:var(--aqua);text-decoration-color:currentColor}
 .sealed-choices{margin-top:8px;font-size:18px;font-weight:700;color:#ffdf97}
-.steps{display:inline-flex;gap:6px}
-.steps i{width:24px;height:4px;border-radius:5px;background:#ffffff50}
-.steps i.active{background:#ffdc9e}
-.steps i.past{background:#9ce6cd}
+.vault,.vault>span{display:flex;align-items:center}
+.vault{color:#f5ecff;font-weight:700;font-size:15px;text-shadow:0 1px 4px #061921;gap:13px;min-height:24px}
+.vault>span{gap:8px;padding:0 2px}
+.vault i{width:13px;height:13px;border-radius:0 62% 62% 62%;transform:rotate(45deg);border:1px solid #e4d9ff7a;background:#081b24a8}
+.vault .lit{border-color:#f5f3ff;box-shadow:0 0 10px 2px #9985ff87;
+  background:radial-gradient(circle at 29% 67%,#fff 0 10%,#e4deff 14%,#ad9bfa 46%,#6454ab 78%);
+  animation:focus-drop .32s calc(var(--order) * .035s) ease-out backwards}
+@keyframes focus-drop{from{opacity:.3;transform:translateY(-7px) rotate(45deg) scale(.65)}}
+@media(max-width:365px){.vault>span{gap:6px}.vault{font-size:13px;gap:9px}}
 .thin{display:flex;align-items:center;gap:25px;color:#d8e6e0;flex-wrap:wrap}
 .release-control{width:min(40%,570px)}
 .release-control label{font-weight:700;font-size:18px;display:block}
@@ -291,6 +300,13 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 .summary>div:first-child{flex:1;max-width:770px}
 .stack,.stack .actions,#filmDone .actions{justify-content:center;text-align:center}
 #forecast{width:52%}
+#filmTitle span{display:inline-block;white-space:nowrap}
+#filmTitle span:first-child{color:#d2dfdc;font-weight:600;font-size:.7em;margin-right:.7em}
+@media(max-width:640px){
+  #filmTitle:has(span){font-size:clamp(23px,7.2vw,35px)}
+  #filmTitle span{display:block}
+  #filmTitle span:first-child{margin:0 0 .15em}
+}
 #duration{width:100%;height:6px;accent-color:var(--aqua)}
 .magnify{position:absolute;background:#041a24c4;border-radius:12px;width:min(362px,75%);padding:11px 18px;text-align:center;top:56%;left:50%;transform:translateX(-50%)}
 #etching{height:67px;position:relative;margin-bottom:6px}
@@ -299,6 +315,18 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 #etching i b{position:absolute;top:0;left:-5px;transform:translateY(-50%);color:var(--ink);font:700 14px/1.4 "Noto Sans TC",sans-serif;background:#051824;padding:1px 6px 2px;border-radius:4px}
 #etching i+i b{left:auto;right:-5px}
 [data-page=minds] .question{max-width:760px}
+.day-gap{white-space:nowrap;font-size:clamp(16px,1.65vw,25px)}
+.day-gap small{display:inline;font-weight:650;color:inherit}
+@media(max-width:365px){.day-gap{font-size:14px}}
+.day-gap b{margin:0 .24em}
+.day-drops{display:inline-flex;vertical-align:middle;gap:3px;margin-left:8px;color:var(--aqua)}
+.day-drops svg{width:16px;height:22px;filter:drop-shadow(0 1px 4px #082731)}
+.day-drops svg:last-child{animation:focus-drop-level .35s ease-out}
+@keyframes focus-drop-level{from{opacity:0;transform:translateY(-4px)}}
+@media(max-width:540px){
+  .day-drops{margin-left:0;gap:2px}
+  .day-drops svg{width:11px;height:17px}
+}
 #mindVoice{max-width:20em;text-wrap:balance}
 #mindEffect{font-weight:700;margin-top:8px;color:#eddfff}
 #mindEffect b{font-size:1.35em;color:var(--lilac)}
@@ -312,8 +340,7 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 #twoVoices:not([hidden])+#mindValleys{margin-top:auto}
 #twoVoices:not([hidden])~#hearBoth{margin-top:6px}
 [data-page=minds] #content:has(#hearBoth[aria-pressed=true]) .mind-result{display:none}
-#twoVoices strong{color:var(--lilac);font-size:clamp(17px,1.6vw,23px)}
-#twoVoices blockquote{margin-top:7px;font-size:clamp(15px,1.6vw,22px);line-height:1.5}
+#twoVoices blockquote{margin-top:0;font-size:clamp(15px,1.6vw,22px);line-height:1.5}
 #hearBoth{margin:8px auto 0;background:#151831e0;color:#f4e6ff;min-height:44px;line-height:1.4;font-weight:700;border:1px solid #dcc3ffa6;border-radius:30px;padding:6px 18px;min-width:12em}
 #hearBoth:is(:hover,:focus-visible){background:#eee5ff;color:#081d27}
 #hearBoth[aria-pressed=true]{font-size:14px}
@@ -331,7 +358,6 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 #stage[data-page=minds] .mind-controls{padding-top:36px}
 .all-seen{position:absolute;white-space:nowrap;left:0;bottom:100%;padding-bottom:6px;font-weight:700;text-shadow:0 2px 6px #061e26,0 1px 10px #061e26}
 .mind-reference{font-size:16px}
-.mind-reference p{color:#e0edeb}
 .mind-reference small{display:block}
 .compared .mind-n{color:#fff1ba}
 .mind-result{display:none;width:100%;margin-top:4px}
@@ -369,7 +395,13 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 #etching svg{width:100%;height:100%}
 #stage .sample{padding:0 1px;background:transparent;color:#ead9ff;font-weight:600;text-shadow:0 1px 4px #130d24}
 #stage .eyebrow .sample{padding:2px 6px;background:#503261ba}
-.mind-reference .text{white-space:nowrap}
+.mind-reference .text{display:block;white-space:nowrap}
+@media(min-width:641px){
+  #stage[data-page=minds]:has(#hearBoth[aria-pressed=true]) .mind-controls{padding-top:6px}
+  #stage[data-page=minds]:has(#hearBoth[aria-pressed=true]) .profile{width:clamp(70px,min(8vw,13vh),136px)}
+  #stage[data-page=minds]:has(#hearBoth[aria-pressed=true]) #reservoirPair{padding-bottom:6px}
+  #stage[data-page=minds]:has(#hearBoth[aria-pressed=true]) #twoVoices>div{width:min(100%,34rem)}
+}
 @media(max-width:400px){
   #stage .mind-n .sample{display:block;line-height:1.15}
 }
@@ -399,7 +431,7 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
   .thin .text{font-size:13px}
   .quiz-controls{gap:8px}
   .sealed{top:35%;right:16px;max-width:155px;gap:5px;font-size:14px}
-  .sealed small{font-size:12px;line-height:1.3;text-wrap:balance}
+  .sealed small{font-size:13px;line-height:1.4;text-wrap:balance}
   .sealed .crystal{width:47px}
   .sealed span{max-width:74px}
   [data-page=slide] .console{gap:6px}
@@ -439,7 +471,6 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
   #stage[data-page=minds]:has(#hearBoth[aria-pressed=true]) .mind-controls{padding-top:12px}
   #twoVoices:not([hidden])+#mindValleys{padding-top:54px}
   .mind-reference{max-width:none;position:relative}
-  .mind-reference p{font-size:13px}
   #stage[data-page=minds]{min-height:max(780px,100svh)}
   .mind-shore{font-size:14px}
   .mind-shore strong{font-size:19px}
@@ -534,6 +565,41 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
   .switch-answer span,.trials small{font-size:13px}
   .restore .primary{min-height:48px;flex:none;font-size:15px;padding:0 1em;gap:8px}
 }
+.trials .fork-link{display:flex;align-items:center;gap:20px;justify-content:space-between}
+.trials .fork-link #trade{margin:0}
+.fork-link button{color:var(--aqua)}
+.possibilities{text-align:center}
+.possibilities>svg{position:absolute;pointer-events:none}
+.forks,.shelf{display:grid;gap:8px}
+.forks{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 auto;max-width:33em}
+.forks button{font-size:16px;line-height:1.35;color:var(--aqua);border:1px solid var(--border);border-radius:24px}
+.forks button:hover,.possibility:hover{background:#23424b}
+.variant{min-height:86px;display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:0 2em;padding:20px 0 12px;font-size:17px}
+.variant b,.variant strong{font-size:1.6em;color:var(--lilac)}
+.variant strong{color:#eafff9}
+.shelf{grid-template-columns:repeat(8,minmax(0,1fr));align-items:stretch;margin:6px 0 16px}
+.possibility{font-size:16px;color:#adbeda;border:1px solid transparent;position:relative;border-radius:14px;padding:9px 0 27px}
+.possibility[aria-pressed=true]{background:#423a615e;box-shadow:0 0 22px #a580ff26;border-color:var(--lilac);color:var(--cream)}
+.possibility svg{max-width:76%;width:64px;display:block;margin:0 auto 3px;transition:filter .22s}
+.possibility[aria-pressed=true] svg{filter:drop-shadow(0 1px 8px #ac8aff66)}
+.possibility.original svg,.possibility small{color:var(--gold)}
+.possibility small{position:absolute;inset:auto 0 4px;font-weight:700}
+.possibility b{font-size:clamp(14px,1.4vw,19px);line-height:1.2}
+@media(max-width:720px){
+  .shelf{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .possibility{padding:6px 0 23px}
+  .possibility svg{width:50px}
+  .possibility small{bottom:1px}
+  .forks{gap:5px}
+  .forks button{font-size:14px}
+  .variant{flex-direction:column;align-items:center;font-size:15px;padding:10px 0}
+}
+@media(max-width:365px){
+  .forks button{font-size:13px}
+  .possibilities small{font-size:13px}
+  .possibility b{font-size:13px}
+  .possibility svg{width:37px}
+}
 
 /* One continuous movement from the coast to the valley. */
 [data-page=home] .shade,[data-page=island] .shade{
@@ -544,10 +610,11 @@ input[type=range]:focus-visible{outline-offset:-3px;border-radius:24px}
 .front h1{font-size:clamp(55px,6.3vw,111px);font-weight:900;line-height:1.11;letter-spacing:-.044em}
 .front .subtitle{font-size:clamp(17px,1.55vw,23px);font-weight:500;text-shadow:0 1px 14px #0b1f29}
 .front .eyebrow{margin-bottom:20px}
+.front strong{font-size:1.42em;line-height:1;color:#e9ffff;font-weight:850;letter-spacing:-.03em}
 .home-controls{justify-content:flex-start;gap:36px;align-items:center}
 .launch{display:flex;align-items:flex-start;gap:2px;flex-direction:column}
 .launch .primary{font-size:clamp(20px,1.7vw,28px);min-height:64px;padding:15px 35px}
-.launch .text{padding-left:6px}
+.launch .text{padding-left:6px;color:#d3e4e0}
 .story-link{display:flex;align-items:center;gap:11px;align-self:flex-start;margin-top:10px}
 .play-mark{display:grid;place-content:center;width:42px;height:42px;border-radius:50%;border:1px solid #b3ebe6b0;font-size:14px;padding-left:2px;color:var(--aqua)}
 .story-link:hover .play-mark{background:var(--aqua);color:var(--page)}
@@ -2445,24 +2512,38 @@ function recap(g){
   })
   return `<div class="recap" role="group" aria-label="點一個回答，看看另一組猜測">你選了 ${links.join('')}</div>`
 }
+// Each light is one possible answer pattern. Its size never reveals a guess.
+function pathsFor(prefix){
+  return Array.from({length:8},(_,i)=>{
+    const key=i.toString(2).padStart(3,'0')
+    return {key,match:key.startsWith(prefix)}
+  })
+}
+function lockedPaths(answers){
+  const paths=pathsFor(answers.join(''))
+  const drops=paths.map(({match},i)=>
+    `<i class="${match?'lit':''}" style="--order:${i}"></i>`).join('')
+  const count=paths.filter(x=>x.match).length
+  const caption=answers.length?`還有 ${count} 組`:'8 種回答'
+  return `<div class="vault"><span aria-hidden="true">${drops}</span>${caption}</div>`
+}
 function askOne(i){
   const item=data.game.questions[i]
   // Group the printed phrases without altering the saved question or its answers.
   const heading=esc(item.ask_zh).replace(/^(.*?(?:，|星期))(.+)$/u,'<span>$1</span><span>$2</span>')
   const rain=data.history.season.find(r=>r[0]==='2021-05-24')?.[2]
   const hint=i===1&&Number.isFinite(rain)?
-    `石門昨天下了 ${fmt(rain)} mm 的雨。${measured()}<br>每平方公尺能接到 ${fmt(rain)} 公升。`:
-    i===2?'想想平常的你。答完就換你開閘。':`石門水庫只剩 ${gameLevel()} ${waterBadge('（前日 17 時）')}。等一下，換你放水。`
-  const progress=data.game.questions.map((_,k)=>`<i class="${k===i?'active':k<i?'past':''}"></i>`).join('')
+    `昨天的雨，1 m² 接了 ${fmt(rain)} 公升 ${measured()}`:
+    i===2?'想想平常的你。':`石門剩 ${gameLevel()} ${waterBadge('（前日 17 時）')}`
   mount('quiz',`<div class="question">
-    <p class="eyebrow">${i===0?'先答三題，讓 AI 猜你':'AI 猜你'}<span>${i+1} / 3</span></p>
+    <p class="eyebrow">AI 猜你<span>${i+1} / 3</span></p>
     <h1>${heading}</h1>
     <p class="subtitle">${hint}</p></div>
     <div class="console quiz-controls">
-      <span class="steps" aria-hidden="true">${progress}</span>
+      ${lockedPaths(app.play.answers)}
       <div role="group" aria-label="選一個答案" class="answers">${item.answers_zh.map((label,k)=>
         `<button class="answer" data-act="answer" data-pick="${k}"><span>${k?'B':'A'}</span>${esc(label)}</button>`).join('')}</div>
-      <div class="thin"><span>只是一個遊戲，<wbr>不是測驗你的個性。</span><button data-act="skip" class="text">跳過，直接放水 →</button></div>
+      <div class="thin"><span>只是一個遊戲，<wbr>不是測驗你的個性。</span><button data-act="skip" class="text">直接放水 →</button></div>
     </div>`,gameNotes())
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
@@ -2470,9 +2551,9 @@ function askOne(i){
 function guessReason(row,mark=false){
   const words=row.answer.because_zh
   if(!/[\p{Number}零一二兩三四五六七八九十百千萬億壹貳參肆伍陸柒捌玖拾佰仟廿卅]/u.test(words))
-    return `<blockquote>「${esc(words)}」${mark?badge('（AI 的說明）'):''}</blockquote>`
-  return `<p class="guess-note">題目裡的水量經過縮放。
-    <button type="button" class="text" data-act="guess-record" data-receipt="${esc(row.receipt.key)}" aria-haspopup="dialog">到猜測紀錄看原句 ↗</button></p>`
+    return `<blockquote>「${esc(words)}」${mark?badge('<span class="sr">（AI 的說明）</span>'):''}</blockquote>`
+  return `<p class="guess-note">題目水量有縮放。
+    <button type="button" class="text" data-act="guess-record" data-receipt="${esc(row.receipt.key)}" aria-haspopup="dialog">原句在紀錄 ↗</button></p>`
 }
 actions['guess-record']=button=>{
   const entries=[...Object.values(people.items),...(people.earlier_weeks||[])]
@@ -2509,12 +2590,12 @@ actions.again=()=>{resetGame();choose()}
 function slider(){
   const g=app.play, stored=guess()
   const lock=g.skip?'':stored?.answer?
-    `<div class="sealed">${crystal()}<span>${sample?'樣本已封存':'AI 已經猜好了'}<small>${sample?'八組示範答案，先封住你的那組':'八種回答都事先問過 AI，先封住你的那組'}</small></span></div>`:
+    `<div class="sealed">${crystal()}<span>${sample?'樣本已封存':'AI 已經猜好了'}<small>${sample?'離線樣本':'事先封存'} · 你的這組</small></span></div>`:
     '<p>這組回答沒有有效的猜測。你還是可以放水。</p>'
   mount('slide',`<div class="question">
     <p class="eyebrow">石門水庫 <span>2021.05.25</span> ${waterBadge('前日 17 時')}</p>
-    <h1>水庫剩 ${gameLevel()}。<wbr><span>你每天要放多少水？</span></h1>
-    ${g.skip?'':`<p class="sealed-choices">你選了 ${shortAnswers(g).join(' · ')}</p>`}</div>
+    <h1>只剩 ${gameLevel()}。<wbr><span>每天放多少水？</span></h1>
+    ${g.skip?'':`<p class="sealed-choices">${shortAnswers(g).join(' · ')}</p>`}</div>
     ${lock}
     <div class="console">
       <div class="release-control">
@@ -2541,9 +2622,9 @@ function slide(){
   $('release').style.setProperty('--percent',value/4+'%')
   $('release').setAttribute('aria-valuetext',`每天放 ${value} 萬立方公尺`)
   const days=value?week.start/value:Infinity
-  $('consequences').innerHTML=`<p>今天可供平常的 <strong>${fmt(10*Math.min(1,dry[0].applied/week.demand))} 成</strong></p>
-    <p>沒有進水能撐 <strong>${days>60?'60 天以上':fmt(days)+' 天'}</strong></p>
-    <small>${waterBadge('試算')} · 七天後剩 ${percent(choice.fill[0])}<br>燈火代表七天供水量</small>`
+  $('consequences').innerHTML=`<p>今天供水 <strong>${fmt(10*Math.min(1,dry[0].applied/week.demand))} 成</strong></p>
+    <p>沒進水能撐 <strong>${days>60?'60 天以上':fmt(days)+' 天'}</strong></p>
+    <small>${waterBadge('試算')} · 七天後剩 ${percent(choice.fill[0])}<br>燈火＝七天供水</small>`
 }
 actions.decide=()=>{
   if(app.play?.phase!=='slide')return
@@ -2561,7 +2642,7 @@ function remaining(n,role){
     <span aria-hidden="true"><i style="width:${clamp(row.end/week.start)*100}%"></i></span></span>`
 }
 function twoLevels(q){
-  return `<div class="rulers"><small>七天沒有進水 · 滿格為起點 ${gameLevel()} ${waterBadge('（前日 17 時）')}</small>
+  return `<div class="rulers"><small>七天沒進水 · 起點 ${gameLevel()} ${waterBadge('（前日 17 時）')}</small>
     <div>${remaining(app.play.amount,'you')}${remaining(q.amount,'ai')}</div></div>`
 }
 function sealedBranch(q,g) {
@@ -2571,7 +2652,7 @@ function sealedBranch(q,g) {
     `<i class="${i===number?'chosen':''}" style="--turn:${i*45}deg"></i>`).join('')
   const label=sample?'離線樣本':q.receipt.received?.slice(0,10)+' 預存'
   return `<div class="seal-halo">${dots}</div>${crystal()}
-    <div class="branch-caption"><b>${code}</b><small>打開你的那一組 · ${esc(label)}</small></div>`
+    <div class="branch-caption"><b>${code}</b><small>你的猜測 · ${esc(label)}</small></div>`
 }
 function openingDrop() {
   const g=app.play,q=guess(),valid=Number.isFinite(q?.amount)
@@ -2672,10 +2753,10 @@ function outcome(){
     ${valid?`<div class="result-view"><div class="twin-names"><span class="you">◆ 你</span><span class="ai">■ AI 猜你</span></div>${twoLevels(q)}</div>`:''}
     <div class="console summary">
       <div>${bars(amountRows())}${week.comparison?'':'<small>示範版省略真人對照</small>'}</div>
-      <div class="stack">${suggest?pill('只改一題，AI 會改猜嗎？','counter',true):pill('看這七天發生什麼 '+arrow,'film',true)}
+      <div class="stack">${suggest?pill('改一題，AI 會改口嗎？','counter',true):pill('重播這七天 '+arrow,'film',true)}
       <div class="actions">${secondary}
         <button class="text" data-act="go-minds">換一種想法 →</button>
-        <button class="text" data-act="card">做成一張圖</button></div></div>
+        <button class="text" data-act="card">存圖</button></div></div>
     </div>`,`<div class="next">${valid?pill('再選一次','again'):''}${pill('如果是四個 AI 來選','go-rules')}${pill('重看揭曉','reopen')}</div>`+gameNotes()+extra)
   stage.set({A:lineWorld(weekLine(g.amount,true),'you'),B:valid?lineWorld(weekLine(q.amount,true),'ai'):null})
   if(valid)$('marks').innerHTML='<div class="divider"></div>'
@@ -2696,7 +2777,7 @@ actions.film=()=>{
       <div id="forecast"><div id="filmRain"></div><progress max="7" value="0" id="duration" aria-label="播放進度"></progress></div>
       ${pill('直接看第七天 →','finish',false,'id="endFilm"')}
       <div id="filmDone" hidden>${pill('換一種想法 '+arrow,'go-minds',true)}
-        <div class="actions"><button class="text" data-act="card">做成一張圖</button><button class="text" data-act="film">重播</button>
+        <div class="actions"><button class="text" data-act="card">存圖</button><button class="text" data-act="film">重播</button>
           <button class="text" data-act="back-result">看猜測</button></div></div>
     </div>`,catalog('看數字',sameWeekFacts()+rows(['日期','雨量（mm）','入流（萬 m³）','你實放','你剩下',otherName+'剩下'],left.map((r,i)=>[
         '5/'+(25+i),fmt(r.rain),fmt(r.inflow),label(r.applied),label(r.end),label(right[i].end,valid)])))+footnote())
@@ -2704,6 +2785,7 @@ actions.film=()=>{
     <span class="you">◆ 你 <b id="levelA"></b> ${waterBadge()}</span>
     <span class="${role}">${valid?'■':'┄'} ${otherName} <b id="levelB"></b> ${valid?badge():waterBadge()}</span></div>
     <div class="magnify" hidden id="loupe"><div id="etching"></div><small></small></div>`
+  const weather=app.play.answers.length===3?shortAnswers(app.play)[1]:''
   const gap=(left[6].end-right[6].end)/week.capacity
   const near=Math.abs(gap)<.03
   let magnification=8
@@ -2738,14 +2820,17 @@ actions.film=()=>{
     let dryDays=0
     for(let j=i;j>=0&&week.rain[j]===0;j--)dryDays++
     $('filmTitle').textContent=i===5?'第六天，大雨來了。':i===6?'七天後，水位留在哪裡？':
-      i===0?'同一座山谷，兩個選擇。':dryDays>1?`連續 ${dryDays} 天沒下雨了。`:
+      i===0?(weather?`你猜${weather}。`:'同一座山谷，兩個選擇。'):dryDays>1?`連續 ${dryDays} 天沒下雨了。`:
       week.inflows[i]<left[i].applied?'今天，進的水比你放的少。':
       week.inflows[i]>left[i].applied?'今天，進的水比你放的多。':'今天的進水和放水一樣多。'
     $('filmRain').innerHTML=`雨量 ${fmt(week.rain[i])} mm · 入流 ${fmt(week.inflows[i])} 萬 m³ ${measured()}`
   },()=>{
     $('endFilm').hidden=true;$('filmDone').hidden=false
+    const dryLeft=weekLine(app.play.amount,true)[6]
+    $('filmDate').textContent='你的第七天蓄水率試算'+(weather?' · 你猜'+weather:'')
+    $('filmTitle').innerHTML=`<span>沒進水，剩 ${percent(dryLeft.end/week.capacity)}</span> <span>當週進水，剩 ${percent(left[6].end/week.capacity)}</span>`
     $('filmRain').innerHTML=`第 6 天降雨 ${fmt(week.rain[5])} mm ${measured()}<br>${app.play.amount===0?'你沒有要求放水。':'你的七天實放 '+fmt(left.reduce((v,r)=>v+r.applied,0))+' 萬 m³ '+waterBadge('（試算）')}`
-    say('七天播完了。'+$('filmRain').textContent)
+    say('七天播完了。'+$('filmDate').textContent+'。'+$('filmTitle').textContent+'。'+$('filmRain').textContent)
   })
 }
 actions['back-result']=()=>outcome()
@@ -2770,6 +2855,69 @@ function compareGuesses(g,original,{before,after,row},index){
     <small>${sample?'每組各一份離線樣本。':'每組各一份預存的回答。'}換了一個答案，也無法斷定這就是 AI 改猜的原因。</small>
   </div>`)
 }
+// Explore every saved combination after the reveal. No new play is recorded.
+function eightPaths(g){
+  const original=g.answers.join('')
+  const items=pathsFor(original).map(({key,match})=>{
+    const answers=Array.from(key,Number)
+    const labels=answers.map((v,i)=>data.game.questions[i].answers_zh[v])
+    const amount=people.items['you'+key]?.amount
+    const valid=Number.isFinite(amount)
+    const value=valid?guessLabel(amount,g.amount):'缺答'
+    const path='M31 2C27 17 5 34 5 52A26 26 0 1 0 57 52C57 34 35 17 31 2Z'
+    const height=valid?76*clamp(amount/400):0
+    const title=`${match?'你原本的回答，':''}${labels.join('，')}，${valid?'AI 猜 '+value+' 萬立方公尺一天':value}`
+    const html=`<button class="possibility${match?' original':''}" data-act="explore" data-path="${key}"
+       aria-label="${esc(title)}" aria-pressed="${match}">
+       <svg viewBox="0 0 62 82" aria-hidden="true">
+        <defs><clipPath id="fill-${key}"><path d="${path}"/></clipPath></defs>
+        <path d="${path}" fill="#12273e" stroke="currentColor" stroke-width="2" ${valid?'':'stroke-dasharray="4 4"'}/>
+        <g clip-path="url(#fill-${key})">
+          <rect y="${78-height}" width="62" height="${height}" fill="url(#tide)"/>
+          ${height?`<path d="M0 ${78-height}h62" fill="none" stroke="#eee5ff" stroke-width="2"/>`:''}
+        </g>
+        <path d="M13 49Q14 42 21 34" stroke="#eff7ff" opacity=".72" stroke-linecap="round" stroke-width="3" fill="none"/>
+       </svg>
+       <b>${value}</b>${match?'<small>你這組</small>':''}</button>`
+    return {key,answers,amount,value,valid,html}
+  })
+  const switches=g.answers.map((_,i)=>
+    `<button type="button" data-act="branch" data-question="${i}"></button>`).join('')
+  detail('八個平行的你',`<div class="possibilities">
+    <svg width="0" height="0" aria-hidden="true"><defs>
+      <linearGradient id="tide" x2="0" y2="1"><stop stop-color="#dfd6ff"/><stop offset="1" stop-color="#7561c4"/></linearGradient>
+    </defs></svg>
+    <div class="forks" role="group" aria-label="改一個回答">${switches}</div>
+    <div class="variant" role="status" id="variant"></div>
+    <div class="shelf" role="group" aria-label="八組猜測，每天放水量，萬立方公尺">${items.map(item=>item.html).join('')}</div>
+    <small>${sample?'離線樣本':'預存猜測'} · 每滴一組回答 · 滿滴 400 萬 m³／天</small>
+  </div>`)
+  const buttons=[...$('modal').querySelectorAll('[data-path]')]
+  const questions=[...$('modal').querySelectorAll('[data-question]')]
+  let current=original
+  function visit(key){
+    const item=items.find(x=>x.key===key)
+    if(!item)return
+    current=key
+    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.path===key)))
+    questions.forEach((b,i)=>{
+      const q=data.game.questions[i],v=item.answers[i]
+      b.setAttribute('aria-label',`${q.answers_zh[v]}，換成${q.answers_zh[1-v]}`)
+      b.textContent=shortAnswers(item)[i]+' ↔'
+    })
+    const rest=item.valid?weekLine(item.amount,true)[6].end:null
+    $('variant').innerHTML=item.valid?`<span>AI 猜 <b>${item.value}</b> 萬 m³／天 ${badge()}</span>
+      <span>七天沒進水，剩 <strong>${percent(rest/week.capacity)}</strong></span>`:'這組沒有有效的猜測。'
+  }
+  actions.explore=button=>visit(button.dataset.path)
+  actions.branch=button=>{
+    const i=Number(button.dataset.question)
+    visit(current.slice(0,i)+(1-Number(current[i]))+current.slice(i+1))
+  }
+  visit(original)
+}
+actions.parallel=()=>eightPaths(app.play)
+
 function tryOneAnswer(initial=0) {
   const g=app.play,original=guess()
   if(!Number.isFinite(original?.amount)||g.phase!=='result')return
@@ -2781,20 +2929,23 @@ function tryOneAnswer(initial=0) {
       row:people.items['you'+changed.join('')]
     }
   })
+  const names=shortAnswers(g)
+  const opposites=shortAnswers({answers:g.answers.map(x=>1-x)})
   const buttons=choices.map(({before,after},i)=>`<button class="switch-answer"
-    data-act="flip" data-which="${i}" aria-pressed="false">
-    <span>${i+1} · ${esc(before)}</span><strong>↳ ${esc(after)}</strong></button>`).join('')
+    data-act="flip" data-which="${i}" aria-pressed="false" aria-label="${esc(before)}，換成${esc(after)}">
+    <span>${i+1} · ${names[i]}</span><strong>↳ ${opposites[i]}</strong></button>`).join('')
   mount('counter',`<div class="question">
       <p class="eyebrow">只改一題<span>萬 m³／天</span> ${badge()}</p>
       <h1 id="changeTitle"></h1><div id="whyOther"></div>
     </div>
     <div class="trial-zone" id="duel"></div><div class="console trials">
-      <div><p id="trade">挑一題換答案，另兩題保留。</p>
+      <div><div class="fork-link"><p id="trade">換哪一題？</p>
+          <button class="text" data-act="parallel" aria-haspopup="dialog">八個平行的你 ↗</button></div>
         <div class="switches" role="group" aria-labelledby="trade">${buttons}</div></div>
       <div class="restore">
-        <button class="text" data-act="reasons" aria-haspopup="dialog">對照兩段理由</button>
+        <button class="text" data-act="reasons" aria-haspopup="dialog">比理由</button>
         <small id="noPair" hidden>原本的結果會留著</small>
-      ${pill('回到我的結果 '+arrow,'keep',true)}</div>
+      ${pill('回看結果 '+arrow,'keep',true)}</div>
     </div>`,`<p>三種試法都從原本的回答出發。水面是七天沒有進水的試算。每組${sample?'只有一份離線樣本':'事先問過一次'}，從這裡看不出哪個答案讓 AI 改了主意。</p>`+gameNotes())
   const controls=[...document.querySelectorAll('[data-act=flip]')]
   // Keep the real decision fixed on both sides of the fork.
@@ -2814,7 +2965,7 @@ function tryOneAnswer(initial=0) {
     actions.reasons=()=>{if(valid)compareGuesses(g,original,choices[i],i)}
     const delta=valid?row.amount-original.amount:0
     const change=delta===0?'兩個猜測一樣多。':Math.abs(delta)<.05?'兩個猜測相差不到 0.05。':
-      `這次，AI 猜的量${delta>0?'多':'少'}了 ${fmt(Math.abs(delta))}。`
+      `AI 的猜測${delta>0?'多':'少'}了 ${fmt(Math.abs(delta))}`
     $('changeTitle').textContent=valid?change:'這組沒有有效的猜測。'
     $('whyOther').innerHTML=valid?guessReason(row):'少了這一組，不能比較。'
     controls.forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)))
@@ -2824,7 +2975,7 @@ function tryOneAnswer(initial=0) {
     $('duel').innerHTML=`<div class="trial-centre"><div class="trial-labels">
           ${label('firstGuess','原本 · '+before,original.amount)}
           ${valid?label('secondGuess','換成 · '+after,row.amount):''}
-        </div><small class="trial-water">你選 ${g.amount} · 水面為七天零入流試算</small></div>`
+        </div><small class="trial-water">你選 ${g.amount} · 七天沒進水試算</small></div>`
     say(before+'換成'+after+'。'+$('changeTitle').textContent)
     const previous=stage.opts?.B||first
     stage.running=null
@@ -2880,6 +3031,20 @@ function portrait(m,index,amount,max,reference) {
   </svg>`
 }
 
+// Compare actual remaining storage, including depletion on either bank.
+// The icons use the same planned demand as the slider, one drop per day.
+function storedDays(a,b){
+  const volume=Math.abs(weekLine(a,true)[6].end-weekLine(b,true)[6].end)
+  if(!volume)return '七天後，兩邊剩水一樣多。'
+  const days=volume/week.demand
+  const count=days<.1?'不到 0.1':'約 '+fmt(days)
+  const shape='M9 1C8 5 2 10 2 15a7 7 0 0 0 14 0C16 10 10 5 9 1Z'
+  const drops=Array.from({length:Math.min(10,Math.ceil(days))},(_,i)=>
+    `<svg viewBox="0 0 18 24"><path d="${shape}" fill="none" stroke="currentColor"/>
+      <path d="${shape}" fill="currentColor" style="clip-path:inset(${(1-clamp(days-i))*100}% 0 0)"/></svg>`).join('')
+  return `<span class="day-gap">存水差<b>${count} 天</b>用水<small>（推估）${badge()}</small></span>
+    <span class="day-drops" aria-hidden="true">${days<=10?drops:''}</span>`
+}
 function minds(){
   const list=data.minds
   const lookup=list.map(m=>people.items['mind_'+m.id])
@@ -2906,10 +3071,10 @@ function minds(){
     </details></section>`
   }).join('')
   mount('minds',`<div class="question">
-    <p class="eyebrow">換一種想法 <span>2021.05.25 · 假設七天沒進水</span></p>
-    <h1 id="mindTitle">同一個早上，換個腦袋。</h1>
-    <blockquote id="mindVoice">點一顆頭，把它想放的水倒進河裡。</blockquote>
-    <p id="mindEffect">同一個 AI 演四種想法。頭越滿，放得越多。</p>
+    <p class="eyebrow">換一種想法 <span id="mindContext">AI 演的 · 七天沒進水</span></p>
+    <h1 id="mindTitle">換個腦袋，會放多少水？</h1>
+    <blockquote id="mindVoice">點一顆頭，看它開閘。</blockquote>
+    <p id="mindEffect">頭越滿，放得越多。</p>
    </div>
    <div id="reservoirPair">
      <div id="twoVoices" hidden></div>
@@ -2920,17 +3085,17 @@ function minds(){
    <div class="console mind-controls">
      <div class="heads" role="group" aria-label="選一種想法">
        <span id="moreMinds" class="all-seen" hidden></span>
-       <span id="together" class="all-seen" hidden>七天沒進水 · 滿格是起點</span>
+       <span id="together" class="all-seen" hidden>滿格＝起點 ${gameLevel()} ${waterBadge()}</span>
        ${buttons}</div>
-     <div class="mind-reference"><p>頭裡裝的是每天要放的水。</p>
-       <small>萬 m³／天 · 虛線是${comparison?'當年七天的平均':'按蓄水量限制供水的基準'}</small>
+     <div class="mind-reference">
+       <small>萬 m³／天 · 虛線為${comparison?'當週平均':'規線基準'}</small>
        ${spoken(refWord,ref,comparison?'human':'rule',comparison?'推估':badge())}
-       <small>${comparison?'平均每天的放水量':esc(week.rule_note)}</small>
+       ${comparison?'':`<small>${esc(week.rule_note)}</small>`}
        <button class="text" data-act="theory">為什麼這樣想 ↗</button>
      </div>
    </div><svg id="cascade" width="100%" height="100%" aria-hidden="true"></svg>`,`<div class="next">${pill('讓 AI 猜你 '+arrow,'go-choose',true)}${pill('看它怎麼判斷','go-log')}${pill('看那一年怎麼走過來','go-drought')}</div>
     <p>這是 AI 演的，不是當年的人心裡的話。只有一個早上，說不出哪一種想法比較對。</p>
-    ${catalog('看數字',sameWeekFacts()+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
+    ${catalog('看數字',sameWeekFacts()+`<p>七天都沒進水，先算兩邊各剩多少水。存水差除以每天的計畫用水量，換成相當於幾天的用水。每滴代表一天，最後一滴可只裝一部分。這只是水量換算。</p>`+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
       const n=lookup[i].amount,suffix=sample?' 樣本':''
       return [m.name_zh+' · AI 演的',fmt(n)+suffix,Number.isFinite(n)?fmt(weekLine(n,true)[6].end)+suffix:'無回答']
     })))}${catalog('為什麼有這種想法',details)}${footnote('week')}`)
@@ -2940,7 +3105,7 @@ function minds(){
   let previous=null,listen=false
   const toggle=$('hearBoth'),voices=$('twoVoices')
   // Two recorded answers, in the order the visitor chose. No ranking or new replies.
-  const quotation=i=>`<div><strong>${esc(list[i].name_zh)} ${badge()}</strong>
+  const quotation=i=>`<div><strong class="sr">${esc(list[i].name_zh)} ${badge()}</strong>
     <blockquote>「${esc(lookup[i].answer.thought_zh)}」</blockquote></div>`
   function dryWorld(n,role='ai'){
     if(!Number.isFinite(n))return world(week.start/week.capacity,0,role)
@@ -2949,10 +3114,10 @@ function minds(){
     out.out=world(0,Math.min(n,week.start)).out
     return out
   }
-  function shore(title,n,role){
+  function shore(title,n,role,digits){
     const note=role==='ai'?badge():waterBadge()
     const storage=weekLine(n,true)[6].end
-    return `<div class="mind-shore ${role}"><span>${esc(title)} · 放 ${fmt(n)} ${note}</span>
+    return `<div class="mind-shore ${role}"><span>${esc(title)} · 放 ${fmt(n,digits)} ${note}</span>
       <strong>庫裡剩 ${percent(storage/week.capacity)}</strong></div>`
   }
   stage.set({shot:'minds',A:dryWorld(player,'you')})
@@ -2964,7 +3129,7 @@ function minds(){
     const last=previous===null?null:lookup[previous].amount
     const valid=Number.isFinite(amount)
     app.seen.add(m.id);app.hot=index
-    const canCompare=valid&&Number.isFinite(last)&&app.seen.size===list.length
+    const canCompare=valid&&Number.isFinite(last)
     if(!canCompare)listen=false
     const played=!listen&&Number.isFinite(player)
     // Keep the visitor in the left-hand valley. Without a finished play
@@ -2980,15 +3145,16 @@ function minds(){
       button.setAttribute('aria-pressed',String(i===index))
     })
     const difference=listen?Math.abs(amount-last):0
+    const digits=paired&&amount!==anchor&&fmt(amount)===fmt(anchor)?3:1
     const summary=difference===0?'這兩種想法，這次放得一樣多。':difference<.05?
-      '每天差不到 0.05 萬 m³':`每天差 ${fmt(difference)} 萬 m³`
+      (difference<.001?'每天差不到 0.001 萬 m³':`每天差 ${fmt(difference,3)} 萬 m³`):`每天差 ${fmt(difference)} 萬 m³`
     $('mindTitle').innerHTML=listen?summary+' '+badge():esc(m.name_zh)
     $('mindVoice').hidden=listen
     voices.hidden=!listen
     voices.innerHTML=listen?quotation(previous)+quotation(index):''
     toggle.hidden=!canCompare
     toggle.setAttribute('aria-pressed',String(listen))
-    toggle.textContent=listen?'回到一顆頭 ↩':'兩種想法並排看 ↔'
+    toggle.textContent=listen?'回到一顆頭 ↩':'並排看兩種想法 ↔'
     $('mindVoice').textContent=valid?'「'+item.answer.thought_zh+'」':'這次沒有有效的回答，放水量留白。'
     const equal=valid&&last===amount
     let effect=esc(m.line_zh)
@@ -3001,11 +3167,12 @@ function minds(){
         `每天比${who}${amount>anchor?'多':'少'}放 ${fmt(gap)} 萬 m³ ${badge()}`
       effect=diff+(tie?' · '+tie:'')
     }
-    $('mindEffect').innerHTML=!valid?'':listen?'AI 演的 · 再點一顆頭，和上一顆並排看。':effect
+    $('mindContext').textContent=listen||!valid?'AI 演的 · 七天沒進水':'2021.05.25'
+    $('mindEffect').innerHTML=!valid?'':listen?storedDays(last,amount):effect
     $('marks').innerHTML=paired?'<div class="divider"></div>':''
     $('mindValleys').innerHTML=valid?`
-      <div class="mind-shores">${paired?shore(name,anchor,role):''}${shore(m.name_zh,amount,'ai')}</div>
-      <small>AI 演的 · 萬 m³／天 · 七天沒進水的試算</small>`:''
+      <div class="mind-shores">${paired?shore(name,anchor,role,digits):''}${shore(m.name_zh,amount,'ai',digits)}</div>
+      <small>${listen?'第七天存水試算':'AI 演的 · 七天沒進水試算'}</small>`:''
     say([listen?summary+'，'+voices.textContent:m.name_zh+'，'+$('mindVoice').textContent,
       $('mindEffect').textContent,$('mindValleys').textContent].join('，'))
     const button=controls[index], icon=button.querySelector('svg')
@@ -3025,7 +3192,7 @@ function minds(){
     const finish=()=>{
       resetTilt()
       setBlend(1)
-      $('moreMinds').hidden=all
+      $('moreMinds').hidden=all||listen||canCompare||!valid
       if(all) {
         $('stage').classList.add('compared')
         $('together').hidden=listen
@@ -3035,7 +3202,7 @@ function minds(){
     resetTilt()
     $('moreMinds').hidden=true
     $('together').hidden=true
-    $('moreMinds').textContent=`換一顆頭，比比庫裡剩多少。`
+    $('moreMinds').textContent=`再點一顆，比剩水。`
     if(!live||!valid||stopMotion.matches){finish();return}
     // Both positions live in the same screen space, even on phones where
     // the controls extend below the WebGL canvas.
@@ -3163,17 +3330,17 @@ function home(){
   app.flightSeen=true
   app.opened=true
   mount('home',`<div class="question front">
-    <p class="eyebrow">石門水庫 <span>2021 年大旱</span> ${waterBadge('前日 17 時')}</p>
+    <p class="eyebrow">石門水庫 <span>2021 大旱</span> ${waterBadge()}</p>
     <h1>AI 猜得到人會<br>怎麼決定嗎？</h1>
-    <p class="subtitle">早上接班，水庫只剩 ${gameLevel()}。<br>先別說你會放多少水。讓 AI 猜。</p>
+    <p class="subtitle">只剩 <strong>${gameLevel()}</strong>，換你開閘。</p>
    </div>
    ${waterKey()}
    <div class="console home-controls">
     <div class="launch">
-      ${pill('先讓 AI 猜猜你 '+arrow,'start-game',true)}
-      <button class="text" data-act="quick">跳過猜測，直接放水 →</button>
+      ${pill('讓 AI 猜我 '+arrow,'start-game',true)}
+      <button class="text" data-act="quick">直接放水 →</button>
     </div>
-    <button class="story-link" data-act="go-tour-1"><span class="play-mark" aria-hidden="true">▶</span>從頭說給我聽</button>
+    <button class="story-link" data-act="go-tour-1"><span class="play-mark" aria-hidden="true">▶</span>看故事</button>
    </div>
    <button class="text skip-flight" data-act="finish" id="skipFlight">略過開場 →</button>`,
     `<div class="next">${pill('重播開場','restart-flight')}${pill('換一種想法 '+arrow,'go-minds')}</div>

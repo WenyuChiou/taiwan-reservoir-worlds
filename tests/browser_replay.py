@@ -254,6 +254,7 @@ def voices(page, data, capture=None):
     for side, i in enumerate((left, right)):
         assert rows[i]["answer"]["thought_zh"] in pair.nth(side).text_content()
     assert ("一樣多" in page.locator("#mindTitle").inner_text()) == (rows[left]["amount"] == rows[right]["amount"])
+    edge.mind_storage_gap(page, data["week"], rows[left]["amount"], rows[right]["amount"])
     if capture:
         capture("two-voices")
     act(page, "listen", by_key=True)
@@ -385,9 +386,12 @@ def play(page, data, output, moving, capture=None):
     if valid:
         for index in range(3):
             flip_one(page, data, PICK, index, capture)
+        act(page, "counter")
+        edge.parallel_answers(page, data, PICK)
+        act(page, "keep")
     act(page, "film")
     here(page, "weekfilm")
-    page.locator("#filmDone").wait_for(timeout=32000)
+    edge.week_ending(page, data["week"], player, int(PICK[1]))
     assert ("AI 猜你" if valid else "照規線") in page.locator("#marks .twin-names").inner_text()
     if capture:
         capture("seventh-day")

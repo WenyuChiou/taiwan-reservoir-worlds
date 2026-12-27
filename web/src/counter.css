@@ -52,3 +52,38 @@
   .switch-answer span,.trials small{font-size:13px}
   .restore .primary{min-height:48px;flex:none;font-size:15px;padding:0 1em;gap:8px}
 }
+.trials .fork-link{display:flex;align-items:center;gap:20px;justify-content:space-between}
+.trials .fork-link #trade{margin:0}
+.fork-link button{color:var(--aqua)}
+.possibilities{text-align:center}
+.possibilities>svg{position:absolute;pointer-events:none}
+.forks,.shelf{display:grid;gap:8px}
+.forks{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 auto;max-width:33em}
+.forks button{font-size:16px;line-height:1.35;color:var(--aqua);border:1px solid var(--border);border-radius:24px}
+.forks button:hover,.possibility:hover{background:#23424b}
+.variant{min-height:86px;display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:0 2em;padding:20px 0 12px;font-size:17px}
+.variant b,.variant strong{font-size:1.6em;color:var(--lilac)}
+.variant strong{color:#eafff9}
+.shelf{grid-template-columns:repeat(8,minmax(0,1fr));align-items:stretch;margin:6px 0 16px}
+.possibility{font-size:16px;color:#adbeda;border:1px solid transparent;position:relative;border-radius:14px;padding:9px 0 27px}
+.possibility[aria-pressed=true]{background:#423a615e;box-shadow:0 0 22px #a580ff26;border-color:var(--lilac);color:var(--cream)}
+.possibility svg{max-width:76%;width:64px;display:block;margin:0 auto 3px;transition:filter .22s}
+.possibility[aria-pressed=true] svg{filter:drop-shadow(0 1px 8px #ac8aff66)}
+.possibility.original svg,.possibility small{color:var(--gold)}
+.possibility small{position:absolute;inset:auto 0 4px;font-weight:700}
+.possibility b{font-size:clamp(14px,1.4vw,19px);line-height:1.2}
+@media(max-width:720px){
+  .shelf{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .possibility{padding:6px 0 23px}
+  .possibility svg{width:50px}
+  .possibility small{bottom:1px}
+  .forks{gap:5px}
+  .forks button{font-size:14px}
+  .variant{flex-direction:column;align-items:center;font-size:15px;padding:10px 0}
+}
+@media(max-width:365px){
+  .forks button{font-size:13px}
+  .possibilities small{font-size:13px}
+  .possibility b{font-size:13px}
+  .possibility svg{width:37px}
+}

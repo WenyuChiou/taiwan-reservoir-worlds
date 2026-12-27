@@ -18,6 +18,69 @@ function compareGuesses(g,original,{before,after,row},index){
     <small>${sample?'每組各一份離線樣本。':'每組各一份預存的回答。'}換了一個答案，也無法斷定這就是 AI 改猜的原因。</small>
   </div>`)
 }
+// Explore every saved combination after the reveal. No new play is recorded.
+function eightPaths(g){
+  const original=g.answers.join('')
+  const items=pathsFor(original).map(({key,match})=>{
+    const answers=Array.from(key,Number)
+    const labels=answers.map((v,i)=>data.game.questions[i].answers_zh[v])
+    const amount=people.items['you'+key]?.amount
+    const valid=Number.isFinite(amount)
+    const value=valid?guessLabel(amount,g.amount):'缺答'
+    const path='M31 2C27 17 5 34 5 52A26 26 0 1 0 57 52C57 34 35 17 31 2Z'
+    const height=valid?76*clamp(amount/400):0
+    const title=`${match?'你原本的回答，':''}${labels.join('，')}，${valid?'AI 猜 '+value+' 萬立方公尺一天':value}`
+    const html=`<button class="possibility${match?' original':''}" data-act="explore" data-path="${key}"
+       aria-label="${esc(title)}" aria-pressed="${match}">
+       <svg viewBox="0 0 62 82" aria-hidden="true">
+        <defs><clipPath id="fill-${key}"><path d="${path}"/></clipPath></defs>
+        <path d="${path}" fill="#12273e" stroke="currentColor" stroke-width="2" ${valid?'':'stroke-dasharray="4 4"'}/>
+        <g clip-path="url(#fill-${key})">
+          <rect y="${78-height}" width="62" height="${height}" fill="url(#tide)"/>
+          ${height?`<path d="M0 ${78-height}h62" fill="none" stroke="#eee5ff" stroke-width="2"/>`:''}
+        </g>
+        <path d="M13 49Q14 42 21 34" stroke="#eff7ff" opacity=".72" stroke-linecap="round" stroke-width="3" fill="none"/>
+       </svg>
+       <b>${value}</b>${match?'<small>你這組</small>':''}</button>`
+    return {key,answers,amount,value,valid,html}
+  })
+  const switches=g.answers.map((_,i)=>
+    `<button type="button" data-act="branch" data-question="${i}"></button>`).join('')
+  detail('八個平行的你',`<div class="possibilities">
+    <svg width="0" height="0" aria-hidden="true"><defs>
+      <linearGradient id="tide" x2="0" y2="1"><stop stop-color="#dfd6ff"/><stop offset="1" stop-color="#7561c4"/></linearGradient>
+    </defs></svg>
+    <div class="forks" role="group" aria-label="改一個回答">${switches}</div>
+    <div class="variant" role="status" id="variant"></div>
+    <div class="shelf" role="group" aria-label="八組猜測，每天放水量，萬立方公尺">${items.map(item=>item.html).join('')}</div>
+    <small>${sample?'離線樣本':'預存猜測'} · 每滴一組回答 · 滿滴 400 萬 m³／天</small>
+  </div>`)
+  const buttons=[...$('modal').querySelectorAll('[data-path]')]
+  const questions=[...$('modal').querySelectorAll('[data-question]')]
+  let current=original
+  function visit(key){
+    const item=items.find(x=>x.key===key)
+    if(!item)return
+    current=key
+    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.path===key)))
+    questions.forEach((b,i)=>{
+      const q=data.game.questions[i],v=item.answers[i]
+      b.setAttribute('aria-label',`${q.answers_zh[v]}，換成${q.answers_zh[1-v]}`)
+      b.textContent=shortAnswers(item)[i]+' ↔'
+    })
+    const rest=item.valid?weekLine(item.amount,true)[6].end:null
+    $('variant').innerHTML=item.valid?`<span>AI 猜 <b>${item.value}</b> 萬 m³／天 ${badge()}</span>
+      <span>七天沒進水，剩 <strong>${percent(rest/week.capacity)}</strong></span>`:'這組沒有有效的猜測。'
+  }
+  actions.explore=button=>visit(button.dataset.path)
+  actions.branch=button=>{
+    const i=Number(button.dataset.question)
+    visit(current.slice(0,i)+(1-Number(current[i]))+current.slice(i+1))
+  }
+  visit(original)
+}
+actions.parallel=()=>eightPaths(app.play)
+
 function tryOneAnswer(initial=0) {
   const g=app.play,original=guess()
   if(!Number.isFinite(original?.amount)||g.phase!=='result')return
@@ -29,20 +92,23 @@ function tryOneAnswer(initial=0) {
       row:people.items['you'+changed.join('')]
     }
   })
+  const names=shortAnswers(g)
+  const opposites=shortAnswers({answers:g.answers.map(x=>1-x)})
   const buttons=choices.map(({before,after},i)=>`<button class="switch-answer"
-    data-act="flip" data-which="${i}" aria-pressed="false">
-    <span>${i+1} · ${esc(before)}</span><strong>↳ ${esc(after)}</strong></button>`).join('')
+    data-act="flip" data-which="${i}" aria-pressed="false" aria-label="${esc(before)}，換成${esc(after)}">
+    <span>${i+1} · ${names[i]}</span><strong>↳ ${opposites[i]}</strong></button>`).join('')
   mount('counter',`<div class="question">
       <p class="eyebrow">只改一題<span>萬 m³／天</span> ${badge()}</p>
       <h1 id="changeTitle"></h1><div id="whyOther"></div>
     </div>
     <div class="trial-zone" id="duel"></div><div class="console trials">
-      <div><p id="trade">挑一題換答案，另兩題保留。</p>
+      <div><div class="fork-link"><p id="trade">換哪一題？</p>
+          <button class="text" data-act="parallel" aria-haspopup="dialog">八個平行的你 ↗</button></div>
         <div class="switches" role="group" aria-labelledby="trade">${buttons}</div></div>
       <div class="restore">
-        <button class="text" data-act="reasons" aria-haspopup="dialog">對照兩段理由</button>
+        <button class="text" data-act="reasons" aria-haspopup="dialog">比理由</button>
         <small id="noPair" hidden>原本的結果會留著</small>
-      ${pill('回到我的結果 '+arrow,'keep',true)}</div>
+      ${pill('回看結果 '+arrow,'keep',true)}</div>
     </div>`,`<p>三種試法都從原本的回答出發。水面是七天沒有進水的試算。每組${sample?'只有一份離線樣本':'事先問過一次'}，從這裡看不出哪個答案讓 AI 改了主意。</p>`+gameNotes())
   const controls=[...document.querySelectorAll('[data-act=flip]')]
   // Keep the real decision fixed on both sides of the fork.
@@ -62,7 +128,7 @@ function tryOneAnswer(initial=0) {
     actions.reasons=()=>{if(valid)compareGuesses(g,original,choices[i],i)}
     const delta=valid?row.amount-original.amount:0
     const change=delta===0?'兩個猜測一樣多。':Math.abs(delta)<.05?'兩個猜測相差不到 0.05。':
-      `這次，AI 猜的量${delta>0?'多':'少'}了 ${fmt(Math.abs(delta))}。`
+      `AI 的猜測${delta>0?'多':'少'}了 ${fmt(Math.abs(delta))}`
     $('changeTitle').textContent=valid?change:'這組沒有有效的猜測。'
     $('whyOther').innerHTML=valid?guessReason(row):'少了這一組，不能比較。'
     controls.forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)))
@@ -72,7 +138,7 @@ function tryOneAnswer(initial=0) {
     $('duel').innerHTML=`<div class="trial-centre"><div class="trial-labels">
           ${label('firstGuess','原本 · '+before,original.amount)}
           ${valid?label('secondGuess','換成 · '+after,row.amount):''}
-        </div><small class="trial-water">你選 ${g.amount} · 水面為七天零入流試算</small></div>`
+        </div><small class="trial-water">你選 ${g.amount} · 七天沒進水試算</small></div>`
     say(before+'換成'+after+'。'+$('changeTitle').textContent)
     const previous=stage.opts?.B||first
     stage.running=null

@@ -44,17 +44,17 @@ function home(){
   app.flightSeen=true
   app.opened=true
   mount('home',`<div class="question front">
-    <p class="eyebrow">石門水庫 <span>2021 年大旱</span> ${waterBadge('前日 17 時')}</p>
+    <p class="eyebrow">石門水庫 <span>2021 大旱</span> ${waterBadge()}</p>
     <h1>AI 猜得到人會<br>怎麼決定嗎？</h1>
-    <p class="subtitle">早上接班，水庫只剩 ${gameLevel()}。<br>先別說你會放多少水。讓 AI 猜。</p>
+    <p class="subtitle">只剩 <strong>${gameLevel()}</strong>，換你開閘。</p>
    </div>
    ${waterKey()}
    <div class="console home-controls">
     <div class="launch">
-      ${pill('先讓 AI 猜猜你 '+arrow,'start-game',true)}
-      <button class="text" data-act="quick">跳過猜測，直接放水 →</button>
+      ${pill('讓 AI 猜我 '+arrow,'start-game',true)}
+      <button class="text" data-act="quick">直接放水 →</button>
     </div>
-    <button class="story-link" data-act="go-tour-1"><span class="play-mark" aria-hidden="true">▶</span>從頭說給我聽</button>
+    <button class="story-link" data-act="go-tour-1"><span class="play-mark" aria-hidden="true">▶</span>看故事</button>
    </div>
    <button class="text skip-flight" data-act="finish" id="skipFlight">略過開場 →</button>`,
     `<div class="next">${pill('重播開場','restart-flight')}${pill('換一種想法 '+arrow,'go-minds')}</div>

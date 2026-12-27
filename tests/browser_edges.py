@@ -662,6 +662,7 @@ def one_change(page, capture=None):
     page.locator('[data-act=counter]').click()
     page.locator('#stage[data-page=counter]').wait_for()
     items = doc['people']['items']
+    parallel_answers(page, doc, answers)
     for step, index in enumerate([0, 2, 1, 0]):
         pick = page.locator('[data-act=flip]').nth(index)
         pick.press("Enter")
@@ -708,23 +709,135 @@ def one_change(page, capture=None):
 
 
 def counter_fixture(document):
-    """Check a tie and a failed answer in a disposable offline demo only."""
+    """Check a tie, a zero and a failed answer in a disposable offline demo only."""
     match = re.search(r'id="replay">(.+?)</script>', document)
     data = json.loads(match[1])
     assert data["info"]["sample"] is True
     items = data["people"]["items"]
+    items["you000"]["amount"] = 0
+    items["you000"]["answer"]["guess_per_day"] = 0
     items["you001"]["amount"] = items["you101"]["amount"]
     items["you100"].update(amount=None, answer=None)
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     return document[:match.start(1)] + payload + document[match.end(1):]
 
 
+def check_locked_paths(page, prefix):
+    lights = page.locator('.vault i').evaluate_all("xs=>xs.map(x=>x.classList.contains('lit'))")
+    assert len(lights) == 8
+    assert lights == [f"{i:03b}".startswith(prefix) for i in range(8)]
+    assert not page.locator("#variant, .bars, [data-act=parallel], [data-act=explore]").count()
+
+
+def parallel_answers(page, doc, answers):
+    """All sealed answers, including missing and zero, are selectable after the reveal."""
+    before = page.locator('#duel').inner_text()
+    opener = page.locator('[data-act=parallel]')
+    opener.press('Enter')
+    panel = page.locator('dialog[open]')
+    drops = panel.locator('[data-path]')
+    assert drops.count() == 8
+    assert panel.evaluate("x=>x.scrollWidth<=x.clientWidth+1")
+    assert panel.locator('.original').get_attribute('data-path') == answers
+    assert panel.locator('.original').get_attribute('aria-pressed') == 'true'
+    week = doc['week']
+    for i in range(8):
+        bits = f"{i:03b}"
+        row = doc['people']['items']['you'+bits]
+        n = row['amount']
+        drop = drops.nth(i)
+        drop.press('Enter')
+        assert drop.get_attribute('data-path') == bits
+        assert drop.get_attribute('aria-pressed') == 'true'
+        assert panel.locator('[data-path][aria-pressed=true]').count() == 1
+        labels = drop.get_attribute('aria-label')
+        for digit, q in zip(bits, doc['game']['questions'], strict=True):
+            assert q['answers_zh'][int(digit)] in labels
+        text = panel.locator('#variant').inner_text()
+        height = float(drop.locator('rect').get_attribute('height'))
+        assert abs(height/76-(n or 0)/400) < 1e-6
+        if n is None:
+            assert '沒有有效的猜測' in text and '缺答' in drop.inner_text()
+            assert not panel.locator('#variant b, #variant strong').count()
+        else:
+            assert '缺答' not in drop.inner_text()
+            guess, stock = [float(v) for v in re.findall(r'[\d.]+', text)]
+            assert abs(guess-n) <= .050001
+            assert abs(stock-100*max(0, week['start']-7*n)/week['capacity']) <= .050001
+            assert ('樣本' in text) == doc['info']['sample']
+    for index, expected in enumerate(['011', '001', '000']):
+        panel.locator('[data-act=branch]').nth(index).press('Enter')
+        assert panel.locator('[data-path][aria-pressed=true]').get_attribute('data-path') == expected
+    assert page.url.endswith('#choose')
+    page.keyboard.press('Escape')
+    panel.wait_for(state='hidden')
+    assert opener.evaluate('el=>el===document.activeElement')
+    assert page.locator('#duel').inner_text() == before
+
+
+def mind_storage_gap(page, week, a, b):
+    """Cap demand by available water before converting the difference into days."""
+    days = abs(max(0, week['start']-7*a)-max(0, week['start']-7*b))/week['demand']
+    text = page.locator('#mindEffect').inner_text()
+    if not days:
+        assert '剩水一樣多' in text, text
+    else:
+        assert '推估' in text and '天' in text, text
+        if days < .1:
+            assert '不到 0.1' in text, text
+        else:
+            number = float(re.search(r'[\d.]+', text)[0])
+            assert abs(number-days) <= .050001, (number, days)
+
+
+def week_ending(page, week, amount, rain_pick):
+    page.locator('#filmDone').wait_for(timeout=32000)
+    actual = week['start']
+    for incoming, correction in zip(week['inflows'], week['adjustments'], strict=True):
+        actual = min(week['capacity'], max(0, actual+incoming+correction-amount))
+    dry = max(0, week['start']-7*amount)
+    title = page.locator('#filmTitle').inner_text()
+    assert '沒進水' in title and '當週進水' in title, title
+    shown = re.findall(r'([\d.]+)%', title)
+    for value, volume in zip(shown, [dry, actual], strict=True):
+        assert abs(float(value)-100*volume/week['capacity']) <= .050001
+    heading = page.locator('#filmDate').inner_text()
+    if rain_pick is None:
+        assert '你猜' not in heading
+    else:
+        assert ['你猜雨快來了', '你猜雨還要等'][rain_pick] in heading, heading
+
+
+def stable_action(page):
+    """A button cannot move away when the pointer touches its lower edge."""
+    button = page.locator('[data-act=counter]')
+    page.mouse.move(1, 1)
+    button.scroll_into_view_if_needed()
+    box = button.bounding_box()
+    x, y = box["x"] + box["width"]/2, box["y"] + box["height"] - 1
+    page.mouse.move(x, y)
+    stable = button.evaluate("""(el,[x,y])=>new Promise(done=>{
+      let frames=0
+      function underPointer(){
+        if(!el.contains(document.elementFromPoint(x,y)))return done(false)
+        if(++frames===8)return done(true)
+        requestAnimationFrame(underPointer)
+      }
+      requestAnimationFrame(underPointer)
+    })""", [x, y])
+    assert stable, "Hover moved the control away from the pointer"
+
+
 def counter_edges(page):
-    for k in (1, 0, 1):
+    for i, k in enumerate((1, 0, 1)):
+        check_locked_paths(page, '101'[:i])
         page.locator('[data-act=answer]').nth(k).click()
     page.locator('[data-act=decide]').click()
+    stable_action(page)
     page.locator('[data-act=counter]').click()
     assert '一樣多' in page.locator('#changeTitle').inner_text()
+    doc = json.loads(page.locator('#replay').text_content())
+    parallel_answers(page, doc, '101')
     controls = page.locator('[data-act=flip]')
     controls.nth(2).hover()
     colors = controls.evaluate_all("els=>els.map(e=>getComputedStyle(e).backgroundColor)")
@@ -746,7 +859,10 @@ def counter_edges(page):
     page.locator('[data-act=skip]').click()
     page.locator('[data-act=decide]').click()
     page.locator('#stage[data-page=result]').wait_for()
-    assert not page.locator('[data-act=counter]').count()
+    assert not page.locator('[data-act=counter], [data-act=parallel]').count()
+    amount = int(page.locator(".bars li b").first.inner_text())
+    page.locator('[data-act=film]').click()
+    week_ending(page, doc['week'], amount, None)
 
 
 def head_sequence(page, capture=None):
@@ -936,6 +1052,7 @@ def compare_voices(page):
         for side, k in enumerate((i, j)):
             assert source[k]['answer']['thought_zh'] in spoken.nth(side).inner_text()
             assert doc['minds'][k]['name_zh'] in names[side]
+        mind_storage_gap(page, doc['week'], source[i]['amount'], source[j]['amount'])
         delta = abs(source[i]['amount'] - source[j]['amount'])
         heading = page.locator('#mindTitle').inner_text()
         if delta == 0:
@@ -977,6 +1094,8 @@ def check_shores(page, player=None):
         if choice != last:
             prior, last = last, choice
         presented.append(choice)
+        if prior:
+            assert page.locator('#hearBoth').is_visible()
         anchor = ['你', player] if player is not None else prior
         sides = ([anchor] if anchor else []) + [choice]
         assert len(names) == len(sides), (names, sides)
@@ -1087,3 +1206,4 @@ def played_ties(page):
     page.locator('#hearBoth').click()
     assert '放得一樣多' in page.locator('#mindTitle').inner_text()
     assert page.locator('#twoVoices blockquote').count() == 2
+    mind_storage_gap(page, json.loads(page.locator('#replay').text_content())['week'], 100, 100)

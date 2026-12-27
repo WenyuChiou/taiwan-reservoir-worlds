@@ -29,6 +29,20 @@ function portrait(m,index,amount,max,reference) {
   </svg>`
 }
 
+// Compare actual remaining storage, including depletion on either bank.
+// The icons use the same planned demand as the slider, one drop per day.
+function storedDays(a,b){
+  const volume=Math.abs(weekLine(a,true)[6].end-weekLine(b,true)[6].end)
+  if(!volume)return '七天後，兩邊剩水一樣多。'
+  const days=volume/week.demand
+  const count=days<.1?'不到 0.1':'約 '+fmt(days)
+  const shape='M9 1C8 5 2 10 2 15a7 7 0 0 0 14 0C16 10 10 5 9 1Z'
+  const drops=Array.from({length:Math.min(10,Math.ceil(days))},(_,i)=>
+    `<svg viewBox="0 0 18 24"><path d="${shape}" fill="none" stroke="currentColor"/>
+      <path d="${shape}" fill="currentColor" style="clip-path:inset(${(1-clamp(days-i))*100}% 0 0)"/></svg>`).join('')
+  return `<span class="day-gap">存水差<b>${count} 天</b>用水<small>（推估）${badge()}</small></span>
+    <span class="day-drops" aria-hidden="true">${days<=10?drops:''}</span>`
+}
 function minds(){
   const list=data.minds
   const lookup=list.map(m=>people.items['mind_'+m.id])
@@ -55,10 +69,10 @@ function minds(){
     </details></section>`
   }).join('')
   mount('minds',`<div class="question">
-    <p class="eyebrow">換一種想法 <span>2021.05.25 · 假設七天沒進水</span></p>
-    <h1 id="mindTitle">同一個早上，換個腦袋。</h1>
-    <blockquote id="mindVoice">點一顆頭，把它想放的水倒進河裡。</blockquote>
-    <p id="mindEffect">同一個 AI 演四種想法。頭越滿，放得越多。</p>
+    <p class="eyebrow">換一種想法 <span id="mindContext">AI 演的 · 七天沒進水</span></p>
+    <h1 id="mindTitle">換個腦袋，會放多少水？</h1>
+    <blockquote id="mindVoice">點一顆頭，看它開閘。</blockquote>
+    <p id="mindEffect">頭越滿，放得越多。</p>
    </div>
    <div id="reservoirPair">
      <div id="twoVoices" hidden></div>
@@ -69,17 +83,17 @@ function minds(){
    <div class="console mind-controls">
      <div class="heads" role="group" aria-label="選一種想法">
        <span id="moreMinds" class="all-seen" hidden></span>
-       <span id="together" class="all-seen" hidden>七天沒進水 · 滿格是起點</span>
+       <span id="together" class="all-seen" hidden>滿格＝起點 ${gameLevel()} ${waterBadge()}</span>
        ${buttons}</div>
-     <div class="mind-reference"><p>頭裡裝的是每天要放的水。</p>
-       <small>萬 m³／天 · 虛線是${comparison?'當年七天的平均':'按蓄水量限制供水的基準'}</small>
+     <div class="mind-reference">
+       <small>萬 m³／天 · 虛線為${comparison?'當週平均':'規線基準'}</small>
        ${spoken(refWord,ref,comparison?'human':'rule',comparison?'推估':badge())}
-       <small>${comparison?'平均每天的放水量':esc(week.rule_note)}</small>
+       ${comparison?'':`<small>${esc(week.rule_note)}</small>`}
        <button class="text" data-act="theory">為什麼這樣想 ↗</button>
      </div>
    </div><svg id="cascade" width="100%" height="100%" aria-hidden="true"></svg>`,`<div class="next">${pill('讓 AI 猜你 '+arrow,'go-choose',true)}${pill('看它怎麼判斷','go-log')}${pill('看那一年怎麼走過來','go-drought')}</div>
     <p>這是 AI 演的，不是當年的人心裡的話。只有一個早上，說不出哪一種想法比較對。</p>
-    ${catalog('看數字',sameWeekFacts()+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
+    ${catalog('看數字',sameWeekFacts()+`<p>七天都沒進水，先算兩邊各剩多少水。存水差除以每天的計畫用水量，換成相當於幾天的用水。每滴代表一天，最後一滴可只裝一部分。這只是水量換算。</p>`+rows(['想法','每天選擇（萬 m³）','七天零入流後剩下（萬 m³）'],list.map((m,i)=>{
       const n=lookup[i].amount,suffix=sample?' 樣本':''
       return [m.name_zh+' · AI 演的',fmt(n)+suffix,Number.isFinite(n)?fmt(weekLine(n,true)[6].end)+suffix:'無回答']
     })))}${catalog('為什麼有這種想法',details)}${footnote('week')}`)
@@ -89,7 +103,7 @@ function minds(){
   let previous=null,listen=false
   const toggle=$('hearBoth'),voices=$('twoVoices')
   // Two recorded answers, in the order the visitor chose. No ranking or new replies.
-  const quotation=i=>`<div><strong>${esc(list[i].name_zh)} ${badge()}</strong>
+  const quotation=i=>`<div><strong class="sr">${esc(list[i].name_zh)} ${badge()}</strong>
     <blockquote>「${esc(lookup[i].answer.thought_zh)}」</blockquote></div>`
   function dryWorld(n,role='ai'){
     if(!Number.isFinite(n))return world(week.start/week.capacity,0,role)
@@ -98,10 +112,10 @@ function minds(){
     out.out=world(0,Math.min(n,week.start)).out
     return out
   }
-  function shore(title,n,role){
+  function shore(title,n,role,digits){
     const note=role==='ai'?badge():waterBadge()
     const storage=weekLine(n,true)[6].end
-    return `<div class="mind-shore ${role}"><span>${esc(title)} · 放 ${fmt(n)} ${note}</span>
+    return `<div class="mind-shore ${role}"><span>${esc(title)} · 放 ${fmt(n,digits)} ${note}</span>
       <strong>庫裡剩 ${percent(storage/week.capacity)}</strong></div>`
   }
   stage.set({shot:'minds',A:dryWorld(player,'you')})
@@ -113,7 +127,7 @@ function minds(){
     const last=previous===null?null:lookup[previous].amount
     const valid=Number.isFinite(amount)
     app.seen.add(m.id);app.hot=index
-    const canCompare=valid&&Number.isFinite(last)&&app.seen.size===list.length
+    const canCompare=valid&&Number.isFinite(last)
     if(!canCompare)listen=false
     const played=!listen&&Number.isFinite(player)
     // Keep the visitor in the left-hand valley. Without a finished play
@@ -129,15 +143,16 @@ function minds(){
       button.setAttribute('aria-pressed',String(i===index))
     })
     const difference=listen?Math.abs(amount-last):0
+    const digits=paired&&amount!==anchor&&fmt(amount)===fmt(anchor)?3:1
     const summary=difference===0?'這兩種想法，這次放得一樣多。':difference<.05?
-      '每天差不到 0.05 萬 m³':`每天差 ${fmt(difference)} 萬 m³`
+      (difference<.001?'每天差不到 0.001 萬 m³':`每天差 ${fmt(difference,3)} 萬 m³`):`每天差 ${fmt(difference)} 萬 m³`
     $('mindTitle').innerHTML=listen?summary+' '+badge():esc(m.name_zh)
     $('mindVoice').hidden=listen
     voices.hidden=!listen
     voices.innerHTML=listen?quotation(previous)+quotation(index):''
     toggle.hidden=!canCompare
     toggle.setAttribute('aria-pressed',String(listen))
-    toggle.textContent=listen?'回到一顆頭 ↩':'兩種想法並排看 ↔'
+    toggle.textContent=listen?'回到一顆頭 ↩':'並排看兩種想法 ↔'
     $('mindVoice').textContent=valid?'「'+item.answer.thought_zh+'」':'這次沒有有效的回答，放水量留白。'
     const equal=valid&&last===amount
     let effect=esc(m.line_zh)
@@ -150,11 +165,12 @@ function minds(){
         `每天比${who}${amount>anchor?'多':'少'}放 ${fmt(gap)} 萬 m³ ${badge()}`
       effect=diff+(tie?' · '+tie:'')
     }
-    $('mindEffect').innerHTML=!valid?'':listen?'AI 演的 · 再點一顆頭，和上一顆並排看。':effect
+    $('mindContext').textContent=listen||!valid?'AI 演的 · 七天沒進水':'2021.05.25'
+    $('mindEffect').innerHTML=!valid?'':listen?storedDays(last,amount):effect
     $('marks').innerHTML=paired?'<div class="divider"></div>':''
     $('mindValleys').innerHTML=valid?`
-      <div class="mind-shores">${paired?shore(name,anchor,role):''}${shore(m.name_zh,amount,'ai')}</div>
-      <small>AI 演的 · 萬 m³／天 · 七天沒進水的試算</small>`:''
+      <div class="mind-shores">${paired?shore(name,anchor,role,digits):''}${shore(m.name_zh,amount,'ai',digits)}</div>
+      <small>${listen?'第七天存水試算':'AI 演的 · 七天沒進水試算'}</small>`:''
     say([listen?summary+'，'+voices.textContent:m.name_zh+'，'+$('mindVoice').textContent,
       $('mindEffect').textContent,$('mindValleys').textContent].join('，'))
     const button=controls[index], icon=button.querySelector('svg')
@@ -174,7 +190,7 @@ function minds(){
     const finish=()=>{
       resetTilt()
       setBlend(1)
-      $('moreMinds').hidden=all
+      $('moreMinds').hidden=all||listen||canCompare||!valid
       if(all) {
         $('stage').classList.add('compared')
         $('together').hidden=listen
@@ -184,7 +200,7 @@ function minds(){
     resetTilt()
     $('moreMinds').hidden=true
     $('together').hidden=true
-    $('moreMinds').textContent=`換一顆頭，比比庫裡剩多少。`
+    $('moreMinds').textContent=`再點一顆，比剩水。`
     if(!live||!valid||stopMotion.matches){finish();return}
     // Both positions live in the same screen space, even on phones where
     // the controls extend below the WebGL canvas.
