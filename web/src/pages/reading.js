@@ -63,7 +63,8 @@ function experimentTrail(){
 function waterNotes(){
   const strip=data.history.strip,days=strip.rows.length
   const backed=strip.rows.filter(r=>Number.isFinite(r[3])).length
-  return `<p>讀取 ${dateSource()} 的逐日進水、運轉水量及雨量。從 ${dated(strip.first)} 到 ${dated(strip.last)} 共 ${fmt(days,0)} 天。只有 ${fmt(backed,0)} 天能重建蓄水，其餘 ${fmt(days-backed,0)} 天留白。用後來更新過的資料，無法復原每份當日初報。</p>
+  const ranged=Object.keys(strip.bounds).length
+  return `<p>讀取 ${dateSource()} 的逐日進水、運轉水量及雨量。從 ${dated(strip.first)} 到 ${dated(strip.last)} 共 ${fmt(days,0)} 天。${fmt(backed,0)} 天可重建日末蓄水量，${fmt(ranged,0)} 天只能算上下界，其餘 ${fmt(days-backed-ranged,0)} 天留白。用後來更新過的資料，無法復原每份當日初報。</p>
     <p>真人放水採排洪排砂、發電和庫區直接供水的合計（推估）。它包含發電及洪水調節，不能當成全數供給家庭或農田。真人還知道天氣預報、調度命令和其他水源。只比較差多少。</p>
     <p>用水利署的 ${link('營運概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7396')} 和 ${link('水庫概況','https://www.wra.gov.tw/News_Content.aspx?n=2945&s=7395')} 核對進水與發電放水，兩項年差各不得超過 0.5%。年末落差不超過容量 5%，只在兩端可比時均分。每一段都要再和當時的水情核對。換表日期不清楚就中斷。超過滿庫照樣顯示，若超過 105% 或低於零，就不畫該段。</p>
     ${week.comparison?`<p>2020 年 9 月 1 日大旱試算從 9,413.52 萬 m³ 開始。${link('8 月 26 日中午','https://news.housefun.com.tw/news/article/372204269080.html')} 的 9,380.42 萬 m³，加上後面五個完整日的淨進水。缺半天沒補。報導的百分比和年表容量換算差約 0.06 個百分點，沒有採用。</p>

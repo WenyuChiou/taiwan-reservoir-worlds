@@ -9,6 +9,7 @@ import math
 from urllib.parse import urlsplit
 
 from pipeline.simulate.calendar_audit import LAST, verified
+from pipeline.simulate.effective import review
 from pipeline.simulate.history import read_days
 from pipeline.simulate.rules import ROOT
 
@@ -63,6 +64,7 @@ def events():
 
 def strip():
     reports, _, selection = verified()
+    effective = review(reports)
     # The day is an integer offset, not local midnight on the visitor's computer.
     rows = []
     errors, supported, details = {}, {}, {}
@@ -86,5 +88,8 @@ def strip():
             row[3:] = [round(float(replay.closing), 5), float(replay.capacity)]
         rows.append(row)
     return dict(first=FIRST.isoformat(), last=LAST.isoformat(), events=events(),
-                rows=rows, errors=errors, coverage=details,
+                rows=rows, errors=errors, coverage=details, bounds=effective["band"]["bounds"],
+                readings=[{k: c[k] for k in ("day", "time", "volume", "kind", "source",
+                                               "published", "min_error", "method")}
+                          for c in effective["controls"]],
                 picks=[dict(year=p["year"], date=p["date"]) for p in selection["weeks"]])

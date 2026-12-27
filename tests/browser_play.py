@@ -650,7 +650,7 @@ def fixtures(browser, document):
     with TemporaryDirectory() as tmp:
         file = (Path(tmp) / "incomplete.html").resolve()
         for name in ("terrain", "missing-day", "missing-coverage", "mixed", "no-rejections",
-                     "past-stop", "extra-day", "bad-view"):
+                     "past-stop", "extra-day", "bad-view", "bad-bounds", "extended-bounds"):
             print("Damaged copy", name, flush=True)
             file.write_text(edge.damage_page(document, name), encoding="utf-8")
             with isolated(browser, "", 390, file=file, route="history", fault=True) as page:

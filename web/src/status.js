@@ -35,6 +35,26 @@ function replayProblem(){
      [policy.capacity,policy.demand,policy.baselines.full,policy.baselines.rule].some(a=>a.length!==308))return '日表和決定的日期對不上。'
   if(history.strip.rows.length!==dayNumber(history.strip.last)+1||
      !history.strip.rows.every(row=>Array.isArray(row)&&row.length===5))return '日表和決定的日期對不上。'
+  const {bounds,readings}=history.strip
+  const supported=d=>Number.isInteger(dayNumber(d))&&history.strip.rows[dayNumber(d)]&&dayISO(dayNumber(d))===d
+  if(!bounds||Array.isArray(bounds)||!Array.isArray(readings)||!readings.length||
+    readings.some(r=>!supported(r.day)||!Number.isFinite(r.volume)||r.volume<=0||
+      (r.time!==null&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))||
+      typeof r.source!=='string'||!r.source.startsWith('https://')))return '缺少蓄水查核紀錄。'
+  const dates=Object.keys(bounds).sort()
+  const anchors=readings.filter(r=>r.method==='dated_bounds').map(r=>r.day).sort()
+  // A reading on the last date constrains the preceding close, never a further full day.
+  if(dates.length||anchors.length){
+    if(anchors.length<2||dates[0]!==anchors[0]||
+       dayNumber(dates.at(-1))+1!==dayNumber(anchors.at(-1)))return '蓄水範圍與日表不一致。'
+  }
+  if(dates.some((d,i)=>{
+    const pair=bounds[d]
+    return !supported(d)||!Array.isArray(pair)||pair.length!==3||!pair.every(Number.isFinite)||
+      pair[0]<0||pair[0]>pair[1]||pair[2]<=0||pair[1]>1.05*pair[2]||
+      history.strip.rows[dayNumber(d)][3]!==null||
+      (i>0&&dayNumber(dates[i-1])+1!==dayNumber(d))
+  }))return '蓄水範圍與日表不一致。'
   if(!Array.isArray(reservoirs.items))return '水庫清單不完整。'
   for(const branch of [week,policy]){
     for(const [key] of arms){

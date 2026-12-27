@@ -1,7 +1,8 @@
 """Reconstruct only supported stretches of one operational volume curve.
 
-The only stock boundaries used here are the published year boundaries. A
-daytime observation is always out of sample, including at a segment edge.
+Scalar estimates require verified same-curve published boundaries and
+independent checks. See effective.py for ranges from dated observations
+without a safe year boundary. They cannot stand in for a scalar opening.
 """
 from __future__ import annotations
 

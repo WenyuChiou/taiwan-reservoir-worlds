@@ -72,6 +72,24 @@ def river_edges(page):
     assert layout, "A year label wrapped across the date controls"
     date = page.locator("#historyDate")
     stocks = page.locator("#stock")
+    date.fill("2002-05-13")
+    assert "593.5 至 784.6" in stocks.inner_text() and "日末可能範圍" in stocks.inner_text()
+    assert page.locator("#stock polygon").count() == 1 and not page.locator("#view").is_visible()
+    stocks.locator("[data-act=check-levels]").click()
+    assert page.locator("dialog .source-rows>div").count() == 66
+    page.locator('dialog [data-act=read-stock][data-date="2003-01-10"]').click()
+    assert "事後同日差額換算" in stocks.inner_text() and "蓄水留白" in stocks.inner_text()
+    assert "12,419" in stocks.inner_text() and not page.locator("#view").is_visible()
+    date.fill("2006-03-02")
+    assert "10,812" in stocks.inner_text() and "僅核一點" in stocks.inner_text()
+    assert "蓄水留白" in stocks.inner_text() and not page.locator("#view").is_visible()
+    date.fill("2002-05-20")
+    assert "蓄水留白" in stocks.inner_text() and "766 萬" in stocks.inner_text()
+    date.fill("2015-03-23")
+    assert "15:00" in stocks.inner_text() and "4,038.43" in stocks.inner_text()
+    assert "日末蓄水率" in stocks.inner_text()
+    date.fill("2021-05-24")
+    assert all(t in stocks.inner_text() for t in ("14:00", "17:00", "1,722", "1,803", "2,005.1"))
     # No fake lake or dry reservoir for a missing year.
     date.fill("2004-02-02")
     assert "蓄水留白" in stocks.inner_text() and "同一把尺" in stocks.inner_text()
@@ -454,6 +472,10 @@ def damage_page(document, which):
         return document.replace('id="terrain">', 'id="terrain">!', 1)
     if which == "missing-day":
         data['week']['inflows'].pop()
+    elif which == "extended-bounds":
+        data['history']['strip']['bounds']['2002-05-20'] = [698.2, 831.3, 23574]
+    elif which == "bad-bounds":
+        data['history']['strip']['bounds']['2002-05-13'] = [850, 240, 23574]
     elif which == "missing-coverage":
         del data['history']['strip']['coverage']
     elif which == "mixed":

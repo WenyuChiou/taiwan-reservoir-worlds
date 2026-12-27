@@ -84,14 +84,14 @@ def parse(row):
     return p
 
 
-def read(path: Path = PATH, provenance=ROOT / "data/PROVENANCE.csv"):
+def read(path: Path = PATH, provenance=ROOT / "data/PROVENANCE.csv", *, entry=PATH):
     body = path.read_bytes()
     with path.open(encoding="utf8", newline="") as f:
         points = [parse(row) for row in csv.DictReader(f)]
     if not points or len({(p.day, p.digest) for p in points}) != len(points):
         raise MissingSource("Empty or duplicate cross-checks")
     with provenance.open(encoding="utf8", newline="") as f:
-        receipts = [r for r in csv.DictReader(f) if r["path"] == PATH.relative_to(ROOT).as_posix()]
+        receipts = [r for r in csv.DictReader(f) if r["path"] == entry.relative_to(ROOT).as_posix()]
     def identity(p):
         clock = f"/{p.clock:%H%M}" if p.clock else ""
         return p.source, p.digest, str(p.day or ""), f"check/{p.kind}/{p.day or p.issue}{clock}"
