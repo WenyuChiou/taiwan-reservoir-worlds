@@ -17,6 +17,14 @@ from tests.browser_play import (ROOT, SCREENS, act, adjust, answer, gallery, her
                                 preview_links, private_choice, save_result, visit)
 
 PICK = "101"
+# These fixtures each require a neutral note and a separate original record.
+SCALED_REASONS = {
+    "you000": "離線測試，我猜會放一百。",
+    "you001": "離線測試，我猜這次會放 0。",
+    "you010": "我猜你每天會放十五。",
+    "you011": "每天放三點五就夠了。",
+    "you100": "我猜是十。",
+}
 BUNDLE = re.compile(r'id="replay">(.+?)</script>')
 
 
@@ -47,14 +55,24 @@ def gaps(document):
         items[key].update(answer=None, amount=None)
     for head in data["minds"][:2]:
         items["mind_"+head["id"]]["amount"] = 0
-    items["you000"]["amount"] = 0
-    items["you001"]["amount"] = 0
+    for key in ("you000", "you001"):
+        items[key]["amount"] = 0
+        items[key]["answer"]["guess_per_day"] = 0
+    for key, words in SCALED_REASONS.items():
+        items[key]["answer"]["because_zh"] = words
     # Exercise an empty rejection index without editing a saved file.
     for key in ("week", "policy"):
         for arm in data[key]["arms"].values():
             for record in arm["records"]:
                 record["rejected"] = []
     data["policy"]["arms"]["gate"].update(records=[], days=[], stopped="2020-09-01")
+    # One unsuccessful request also appears in the gate branch, with no new attempt.
+    for name in ("must", "gate"):
+        item = data["week"]["arms"][name]["records"][0]
+        item.update(status="model_failed", answer=None, failure="no complete answer")
+        item["rule_check"]["decided_by"] = "failed"
+        item["model"]["cached"] = name == "gate"
+        item["model"]["receipts"][0]["status"] = "failed"
     start, end = BUNDLE.search(document).span(1)
     return document[:start] + json.dumps(data, ensure_ascii=False).replace("<", r"\u003c") + document[end:]
 
@@ -64,6 +82,62 @@ def value(text, expected):
     assert number and abs(float(number[0].replace(",", ""))-expected) <= .050001, (text, expected)
 
 
+def check_reason(container, row):
+    """Numbers in a masked reason belong only in a deliberately opened record."""
+    if row.get("amount") is None:
+        assert not container.locator("blockquote, .guess-note").count()
+        return
+    raw = row["answer"]["because_zh"]
+    note = container.locator(".guess-note")
+    masked = raw in SCALED_REASONS.values() or any(c.isnumeric() or c == "兩" for c in raw)
+    if masked:
+        assert raw not in container.text_content()
+        assert not container.locator("blockquote").count()
+        assert note.count() == 1 and note.is_visible()
+        assert "縮放" in note.inner_text() and "紀錄" in note.inner_text() and "原句" in note.inner_text()
+        assert note.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    else:
+        assert not note.count()
+        assert raw in container.locator("blockquote").text_content()
+
+
+def original_receipt(page, row):
+    button = page.locator("#content [data-act=guess-record]")
+    if not button.count():
+        return
+    button.press("Enter")
+    panel = page.locator("dialog[open] .guess-original")
+    panel.wait_for()
+    assert "縮放" in panel.inner_text()
+    assert panel.locator("blockquote").text_content() == "「"+row["answer"]["because_zh"]+"」"
+    assert row["receipt"]["key"][:8] in panel.inner_text()
+    value(panel.locator("[data-original]").inner_text(), row["answer"]["guess_per_day"])
+    value(panel.locator("[data-game]").inner_text(), row["amount"])
+    assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    page.keyboard.press("Escape")
+    panel.wait_for(state="hidden")
+    assert button.evaluate("el=>el===document.activeElement")
+
+
+def check_failure_copy(page, data):
+    """Exercise the visible failure and its shared receipt, not just the filter count."""
+    for branch in ("week", "policy"):
+        for record in data[branch]["arms"]["gate"]["records"]:
+            if (record["failure"] != "no complete answer" or not record["model"]["cached"]
+                    or record["model"]["receipts"][0]["status"] != "failed"):
+                continue
+            act(page, "choose-record")
+            page.locator('dialog [data-filter="failed"]').click()
+            page.locator('dialog [data-key="'+record["decision_id"]+'"]').click()
+            page.locator("dialog").wait_for(state="hidden")
+            act(page, "cue", 2)
+            frame = page.locator("#logFrame").inner_text()
+            assert "沒有答完" in frame and "不列入比較" in frame, frame
+            text = page.locator("#entireLog").text_content()
+            assert "同一筆失敗" in text and "同一份回答" not in text, text[:240]
+            return
+
+
 def check_choice(page, data, bits, player):
     here(page, "result")
     items = data["people"]["items"]
@@ -71,10 +145,11 @@ def check_choice(page, data, bits, player):
     sample = data["info"]["sample"]
     valid = row["amount"] is not None
     assert page.url.endswith("#choose")
+    check_reason(page.locator("#content .question"), row)
     labels = [("你的選擇", player)]
     if valid:
         labels.append(("AI 猜你", row["amount"]))
-        assert row["answer"]["because_zh"] in page.locator("#content blockquote").text_content()
+        original_receipt(page, row)
     else:
         assert not page.locator("#content blockquote, .twin-names, .recap").count()
     labels.append(("水庫人員七日平均", data["week"]["comparison"]["release"]))
@@ -105,8 +180,8 @@ def compare_reasons(page, data, bits, other, index, capture):
     for i, key in enumerate((bits, other)):
         row = data["people"]["items"]["you"+key]
         part = pair.locator("section").nth(i)
+        check_reason(part, row)
         assert choice[int(key[index])] in part.locator("strong").text_content()
-        assert part.locator("blockquote").text_content() == "「"+row["answer"]["because_zh"]+"」"
         assert bool(part.locator(".sample").count()) == data["info"]["sample"]
         value(part.locator("b").inner_text(), row["amount"])
         fraction = part.locator(".guess-band i").evaluate("el=>parseFloat(el.style.width)")
@@ -128,6 +203,7 @@ def flip_one(page, data, bits, index, capture=None):
     other = f"{int(bits, 2) ^ (4 >> index):03b}"
     row = data["people"]["items"]["you"+other]
     original = data["people"]["items"]["you"+bits]["amount"]
+    check_reason(page.locator("#content .question"), row)
     value(page.locator("#firstGuess b").inner_text(), original)
     if row["amount"] is None:
         assert "沒有有效的猜測" in page.locator("#changeTitle").inner_text()
@@ -135,7 +211,7 @@ def flip_one(page, data, bits, index, capture=None):
         assert not page.locator("[data-act=reasons]").is_visible()
     else:
         value(page.locator("#secondGuess b").inner_text(), row["amount"])
-        assert row["answer"]["because_zh"] in page.locator("#whyOther").text_content()
+        original_receipt(page, row)
         assert ("一樣多" in page.locator("#changeTitle").inner_text()) == (row["amount"] == original)
         compare_reasons(page, data, bits, other, index, capture)
     if capture:
@@ -230,6 +306,7 @@ def historic_weeks(page, data):
         submitted += bool(row.get("receipt"))
         if row.get("amount") is not None:
             compared += 1
+            check_reason(choice, row)
             assert "AI 猜 " in line
             value(line.split("AI 猜 ")[1], row["amount"])
         else:
@@ -242,6 +319,7 @@ def historic_weeks(page, data):
 
 def chapters(page, data, capture=None):
     visit(page, "log")
+    check_failure_copy(page, data)
     decision_index(page, data, capture)
     for route in ("drought", "rules"):
         visit(page, route)

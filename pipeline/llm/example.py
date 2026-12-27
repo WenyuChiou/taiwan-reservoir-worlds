@@ -63,9 +63,11 @@ def example_answer(body, *, stubborn=False, broken=False):
         "own": "庫裡的水不多，我想把今天的缺口分散到幾天。先多留一點餘裕，農田就得晚一點取水。",
     }
     return {
-        "less": {"release_per_day": round(total * .61, 3), "downside_zh": "輪到灌溉的田可能等不到水。"},
-        "full": {"downside_zh": "如果這段時間沒雨，庫裡會剩得更少。"},
-        "own": {"release_per_day": round(total * ratio, 3), "downside_zh": "今天仍有人分不到原來的量。"},
+        "less_release_per_day": round(total * .61, 3),
+        "less_downside_zh": "輪到灌溉的田可能等不到水。",
+        "full_downside_zh": "如果這段時間沒雨，庫裡會剩得更少。",
+        "own_release_per_day": round(total * ratio, 3),
+        "own_downside_zh": "今天仍有人分不到原來的量。",
         "chosen": selected, "reason_zh": reason[selected],
         "not_known_zh": "下一場雨會落在哪裡，能有多少水流進來？",
         "would_change_zh": "如果連續幾天有穩定的進水，我會重新估一次。",

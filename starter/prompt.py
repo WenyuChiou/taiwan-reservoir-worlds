@@ -1,8 +1,11 @@
-"""Builds the question for one decision. Explained in prompts/decision_v2.md. Standard library only."""
+"""Builds the question for one decision. Explained in prompts/decision_v3.md. Standard library only."""
+from copy import deepcopy
 import json, pathlib
-from ask_ai import matches
+from ask_ai import DECISION_FORMAT, matches
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SYSTEM = (ROOT / "prompts/system_v2.txt").read_text(encoding="utf-8").strip()
+SYSTEM = (ROOT / "prompts/system_v3.txt").read_text(encoding="utf-8").strip()
+WIRE = json.loads((ROOT / "schemas/decision_output_v3.schema.json").read_text("utf-8"))
+RECORD = json.loads((ROOT / "schemas/decision_output.schema.json").read_text("utf-8"))
 RULE = {"reference": ("Operating levels of this reservoir, for your information:", "You may use this as a reference. You are free to depart from it."),
         "must": ("Operating levels of this reservoir, binding:", "You must follow this. When storage_now is below the lower or the severe level, your release must not be more than public demand + farm demand x share.")}
 RULE["gate"] = RULE["must"]          # word for word the same: the model is not told that our code checks it
@@ -60,20 +63,32 @@ def rejection(release, state, rule):
 
 
 def body(msgs, budget):
-    schema = json.loads((ROOT / "schemas/decision_output.schema.json").read_text(encoding="utf-8"))
+    schema = deepcopy(WIRE)
     for k in ("$schema", "title", "description"):
         schema.pop(k, None)
     return {"model": budget["model"], "messages": msgs, "max_tokens": budget["max_output_tokens"], "reasoning_effort": budget["reasoning_effort"],
-            "response_format": {"type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": schema}}}
+            "response_format": {"type": "json_schema", "json_schema": {"name": DECISION_FORMAT, "strict": True, "schema": schema}}}
 
 
 def read_answer(content, state):
     """Returns (answer, release, problem). Only a broken format (answer is None) is asked again.
     A release that empties the reservoir early is allowed: the simulation lets out what there is and marks the days."""
     try:
-        a = json.loads(content)
-        schema = json.loads((ROOT / "schemas/decision_output.schema.json").read_text("utf-8"))
-        if not matches(a, schema):
+        flat = json.loads(content)
+        if not matches(flat, WIRE):
+            return None, None, "invalid response format"
+        plans = {name: {field: flat.pop(f"{name}_{field}")
+                        for field in RECORD["properties"][name]["required"]}
+                 for name in ("less", "full", "own")}
+        return read_record({**plans, **flat}, state)
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return None, None, "invalid response format"
+
+
+def read_record(a, state):
+    """Check a stored nested plan, including legacy records. Never accept it as v3 wire data."""
+    try:
+        if not matches(a, RECORD):
             return None, None, "invalid response format"
         r = {"less": a["less"]["release_per_day"], "full": demand(state), "own": a["own"]["release_per_day"]}
         release = float(r[a["chosen"]])

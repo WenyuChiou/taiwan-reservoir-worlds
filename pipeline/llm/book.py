@@ -86,7 +86,7 @@ class Book:
 
     def snapshot(self, track, key, arm, day, data):
         check_scope(track, key, data)
-        identity = digest([track, key, arm, day, "shihmen", "run", "masked", 1, "none", "decision_v2"])
+        identity = digest([track, key, arm, day, "shihmen", "run", "masked", 1, "none", "decision_v3"])
         mark = digest(data)
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO snapshot VALUES(?,?,?,?,?,?,?,?)",

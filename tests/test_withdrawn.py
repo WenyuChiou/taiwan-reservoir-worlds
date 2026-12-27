@@ -25,6 +25,8 @@ class CalendarPlan(unittest.TestCase):
         self.assertIn("Operator weeks: 2 of 2 (2015-03-23, 2021-05-25)", plan)
         self.assertIn("Skipped for insufficient evidence: none", plan)
         self.assertIn("Base questions: 48.", plan)
+        self.assertIn("18 already used + 3 new weekly + 30 drought = 51", plan)
+        self.assertIn("9 remaining", plan)
         self.assertIn("Maximum attempts: 60.", plan)
         self.assertIn("Daily stop: 5000 neurons (UTC).", plan)
         self.assertNotIn("at most 3420", plan)
@@ -131,7 +133,7 @@ class Reserved(unittest.TestCase):
                 patch.object(self.ledger, "retired", return_value=self.keys, create=True):
             inputs = measured_inputs()
             result, sizes = execute(inputs, self.ledger, self.work, fixture=fake_round, verbose=False)
-            self.assertEqual(sizes[:3], [13, 1, 4])
+            self.assertEqual(sizes[:4], [13, 1, 1, 3])
             weeks = result["people/2021-05-25.json"]["earlier_weeks"]
             self.assertEqual([w["status"] for w in weeks], ["ok"])
             self.assertEqual(weeks[-1]["date"], "2015-03-23")

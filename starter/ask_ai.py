@@ -24,6 +24,7 @@ import urllib.request
 from contextlib import contextmanager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+DECISION_FORMAT = "decision_v3"
 BUDGET = json.loads((ROOT / "config/ai_budget.json").read_text(encoding="utf-8"))
 
 
@@ -142,7 +143,7 @@ class Ledger:
                     raise Stop("invalid accounting entry")
                 prior = last.get(r["id"])
                 if prior and (prior["status"] != "sent" or r["status"] == "sent" or any(
-                        prior.get(k) != r.get(k) for k in ("key", "source", "at", "part"))):
+                        prior.get(k) != r.get(k) for k in ("key", "source", "at", "part", "decision_format"))):
                     raise Stop("inconsistent attempt history")
                 last[r["id"]] = r
         return list(last.values())
@@ -307,8 +308,17 @@ def clear_outbox(ledger):
     return ledger.open()
 
 
+def check_truncations(rows):
+    """Prior series and non-decision tasks still cost calls but have separate formats."""
+    if sum(row["part"] == "r1" and row.get("decision_format") == DECISION_FORMAT
+           and row.get("finish") == "length" for row in rows) >= 2:
+        raise Stop("two truncated flat decisions. Stop this batch")
+
+
 def check_budget(part, body, ledger, key, *, reserve_queue=True):
     rows = ledger.rows()
+    if part == "r1":
+        check_truncations(rows)
     if any(r["status"] == "wrong_model" for r in rows):
         raise Stop("the requested and returned models differ. Review the ledger")
     if any(r.get("allocation") for r in ledger.today()):
@@ -337,6 +347,8 @@ def begin(body, key, part, ledger, source):
     row = dict(id=f"{key[:12]}-{time.time_ns()}", key=key, part=part,
                at=now().isoformat(), status="sent", source=source,
                neurons=worst_case(body), test_only=source == "mock" or not ledger.shared)
+    if part == "r1" and body.get("response_format", {}).get("json_schema", {}).get("name") == DECISION_FORMAT:
+        row["decision_format"] = DECISION_FORMAT
     ledger.write(row)
     ledger.save()
     return row
@@ -473,6 +485,8 @@ def record(key, data, ledger, *, status=200):
             finish(row, data, status, q["body"], ledger)
         except CallFailed:
             pass
+        # Save the terminal receipt first. A stop is never a reason to resend it.
+        check_truncations(ledger.rows())
 
 
 def cached(body, ledger):

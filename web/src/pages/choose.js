@@ -64,8 +64,29 @@ function askOne(i){
     </div>`,gameNotes())
   stage.set({shot:'ask'+i,A:world(week.start/week.capacity),dry:1})
 }
+// The chart is in reservoir units. Never rewrite the model's explanation.
+function guessReason(row,mark=false){
+  const words=row.answer.because_zh
+  if(!/[\p{Number}零一二兩三四五六七八九十百千萬億壹貳參肆伍陸柒捌玖拾佰仟廿卅]/u.test(words))
+    return `<blockquote>「${esc(words)}」${mark?badge('（AI 的說明）'):''}</blockquote>`
+  return `<p class="guess-note">題目裡的水量經過縮放。
+    <button type="button" class="text" data-act="guess-record" data-receipt="${esc(row.receipt.key)}" aria-haspopup="dialog">到猜測紀錄看原句 ↗</button></p>`
+}
+actions['guess-record']=button=>{
+  const entries=[...Object.values(people.items),...(people.earlier_weeks||[])]
+  const row=entries.find(item=>item.receipt?.key===button.dataset.receipt)
+  if(!Number.isFinite(row?.answer?.guess_per_day)||!Number.isFinite(row.amount))return
+  const back=button.closest('.guess-pair')?pill('回到兩段理由','reasons'):''
+  detail('猜測紀錄',`<section class="guess-original">
+    <p>AI 看到的是縮放過的水量。原句沿用題目刻度，遊戲已換回石門的水量。${badge()}</p>
+    <blockquote>「${esc(row.answer.because_zh)}」</blockquote>
+    <p>題目刻度的猜測　<b data-original>${fmt(row.answer.guess_per_day,3)}</b><br>
+       換回石門　<b data-game>${fmt(row.amount,3)}</b> 萬 m³／天</p>
+    <small>題號 ${esc(row.receipt.key.slice(0,12))} · ${esc(row.receipt.received||'')} UTC</small>
+    ${back}</section>`)
+}
 function gameNotes(){
-  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。用原始數字比較，相差 15 萬 m³ 以內就算猜中。</p>`)+footnote('week')
+  return catalog('看數字',sameWeekFacts()+`<p>你的回答只留在這個分頁，沒有寫入裝置或傳出去。每次只取事先存好的同一組結果。用原始數字比較，相差 15 萬 m³ 以內就算猜中。</p><p>為了隱去水庫身分，題目把水量按同一比例縮放。圖上已換回石門的水量。若理由裡用了縮放的數字，請打開猜測紀錄看原句。</p>`)+footnote('week')
 }
 actions.answer=button=>{
   const g=app.play
@@ -233,7 +254,7 @@ function bars(list, max=400){
 function outcome(){
   const g=app.play, q=guess(),valid=Number.isFinite(q?.amount)
   const title=valid?verdict(q.amount,g.amount):`你選了每天放 ${g.amount} 萬 m³`
-  const reason=valid?`<blockquote>「${esc(q.answer.because_zh)}」${badge('（AI 的說明）')}</blockquote>`:''
+  const reason=valid?guessReason(q,true):''
   const extra=valid?catalog('看看另外七個猜測',`<p>用同一組三題，改一個答案會怎樣？ ${badge()}</p>`+
     rows(['選擇','AI 猜的放水量（萬 m³／日）','封存時間（UTC）'],Array.from({length:8},(_,i)=>{
       const key=i.toString(2).padStart(3,'0'),v=people.items['you'+key]

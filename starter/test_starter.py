@@ -10,7 +10,8 @@ NEED = {"public": 125, "farm": 110}
 
 
 def reply(chosen="full", less=150, own=180, n=57.0, **over):
-    a = {"less": {"release_per_day": less, "downside_zh": "少"}, "full": {"downside_zh": "多"}, "own": {"release_per_day": own, "downside_zh": "中"}, "chosen": chosen,
+    a = {"less_release_per_day": less, "less_downside_zh": "少", "full_downside_zh": "多",
+         "own_release_per_day": own, "own_downside_zh": "中", "chosen": chosen,
          "reason_zh": "測試", "not_known_zh": "測試", "would_change_zh": "測試", "inputs_used": ["storage_now", "storage_now"]}
     return 200, {"model": ask_ai.BUDGET["model"], "usage": {"neurons": n}, "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(a), "reasoning": "SECRET THOUGHT"}}], **over}
 
@@ -75,7 +76,7 @@ class Starter(unittest.TestCase):
 
     def test_real_answers_can_be_read(self):
         want = {"none": 235, "reference": 30, "must": 180, "gate_sent_back": 235}
-        for arm, r in want.items(): self.assertEqual(prompt.read_answer(json.dumps(REAL[arm]["answer"]), DRY["state"])[1:], (r, None))
+        for arm, r in want.items(): self.assertEqual(prompt.read_record(REAL[arm]["answer"], DRY["state"])[1:], (r, None))
 
     def test_gate_uses_code_when_the_model_insists(self):
         f = Fake(reply("full"))
@@ -185,7 +186,7 @@ class Starter(unittest.TestCase):
 
     def test_the_road_without_a_key_gives_the_same_result(self):
         def good(body):
-            if "decision" == body["response_format"]["json_schema"]["name"]: return reply("own", own=180)
+            if ask_ai.DECISION_FORMAT == body["response_format"]["json_schema"]["name"]: return reply("own", own=180)
             f = body["response_format"]["json_schema"]["schema"]["required"]
             return 200, {"model": ask_ai.BUDGET["model"], "usage": {"neurons": 31}, "choices": [{"finish_reason": "stop", "message": {"content": json.dumps({k: 100 if "per_day" in k else "測試" for k in f})}}]}
         want = self.play(Fake(good)), people.run(DRY["state"], 400, self.led, **self.kw(Fake(good)))

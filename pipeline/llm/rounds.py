@@ -194,7 +194,7 @@ def make_record(inputs, day, days, track, key, arm, state, levels, start, plan, 
         input=dict(snapshot_sha256=mark, fields=shown, source_sha256=inputs.source_hash,
                    as_of=(day - ONE).isoformat()),
         model=dict(provider=provider, requested=MODEL, returned=calls[-1].get("model_returned") if calls else None,
-                   prompt_version="decision_v2", attempts=len(calls), latency_ms=None, tokens_in=None,
+                   prompt_version=api.DECISION_FORMAT, attempts=len(calls), latency_ms=None, tokens_in=None,
                    tokens_out=None, neurons=fsum(c["neurons"] for c in calls), cached=reused,
                    receipts=[measured(c) for c in calls]),
         requests=audit, steps=timing, answer=answer, checks=checks, rejected=rejected,
@@ -277,14 +277,33 @@ def line(inputs, ledger, book, key, arm, reserve=0, primary_keys=None):
     return dict(records=records, days=all_days, stats=summary(all_days, records), stopped=stopped)
 
 
+def first_flat_decision(inputs, ledger):
+    """Open one trial only. Never issue a repair or a sibling for an incomplete trial."""
+    state, levels = inputs.snapshot(WEEK, 7, inputs.openings[WEEK])
+    request = prompt.body(prompt.messages(state, "none", levels), api.BUDGET)
+    try:
+        content, meta = api.ask(request, "r1", ledger, send=api.outbox)
+    except api.CallFailed as error:
+        raise api.Stop("first flat decision failed. Stop this batch") from error
+    answer, _, issue = prompt.read_answer(content, state)
+    if (issue or not answer or meta.get("decision_format") != api.DECISION_FORMAT
+            or meta.get("finish") != "stop" or meta["status"] != "ok" or not meta.get("usage_verified")
+            or not answer["inputs_used"]
+            or any(not answer[k].strip() for k in ("reason_zh", "not_known_zh", "would_change_zh"))
+            or any(not answer[k]["downside_zh"].strip() for k in ("less", "full", "own"))):
+        raise api.Stop("first flat decision incomplete. Stop this batch")
+
+
 def run_round(inputs, ledger, book):
     """Advance every independent line, even if one is waiting. No transport here."""
     if inputs.sample == ledger.shared:
         raise api.Stop("Separate temporary examples from the real ledger")
+    api.check_truncations(ledger.rows())
     first = pilot(inputs, ledger)
     if not first["passed"]:
         raise api.Stop("Fewer than ten usable answers. Do not queue more")
     first["earlier_weeks"] = previous_operator_guesses(inputs, ledger)
+    first_flat_decision(inputs, ledger)
     result, wait = {"people": first, CHOOSE: {}, DRY: {}}, False
     primary_keys = set()
     for key in (CHOOSE, DRY):
@@ -305,6 +324,8 @@ def run_round(inputs, ledger, book):
                 qid = api.digest(memory_question())
                 result["recall"] = dict(values=None, receipt=measured(
                     next(r for r in ledger.rows() if r["key"] == qid)))
+            if wait:
+                raise api.Waiting("Complete the weekly comparison before the drought")
     reserved = sum(len(PERIODS[k]) - len(book.records("policy", k, arm))
                    for k in PERIODS for arm in ARMS[:3])
     for key in (CHOOSE, DRY):

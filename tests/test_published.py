@@ -159,7 +159,8 @@ class Publication(unittest.TestCase):
                 self.assertEqual(ledger.calls("r1"), 14)
                 self.assertFalse(ledger.open())
             execute(self.inputs, ledger, folder, verbose=False)
-            self.assertEqual(len(ledger.open()), 4)
+            self.assertEqual(len(ledger.open()), 1)
+            self.assertEqual(ledger.open()[0]["body"]["response_format"]["json_schema"]["name"], "decision_v3")
             self.assertNotIn(q["key"], [r["key"] for r in ledger.open()])
             self.assertEqual(ledger.calls("r1"), 14)
 
@@ -194,7 +195,7 @@ class Publication(unittest.TestCase):
             self.assertEqual(q["body"]["messages"][0]["content"], people.text("guess_people_v1"))
             self.assertNotIn("storage_now", q["body"]["messages"][1]["content"])
             result, batches = execute(self.inputs, ledger, path, fixture=fake_round, verbose=False)
-            self.assertEqual(batches[:2], [1, 4])
+            self.assertEqual(batches[:4], [1, 1, 3, 3])
             self.assertEqual(len({r["key"] for r in ledger.rows()}), ledger.calls("r1"))
             self.assertLessEqual(ledger.calls("r1"), 60)
             self.assertLessEqual(ledger.neurons_today(), 5000)

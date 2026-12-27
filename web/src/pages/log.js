@@ -158,8 +158,10 @@ function replayTime(r) {
 function rawSteps(r) {
   const labels={input_ready:'整理輸入',reserved:'登記待送',imported:'登記回覆',checked:'檢查完成',locked:'鎖定'}
   const result=rows(['紀錄的時點','時間'],r.steps.map(o=>[labels[o.step]||o.step,logClock(o.at)]))
-  return `<p>題目版本 ${esc(r.model.prompt_version)}。${r.model.cached?'首答沿用「要遵守」的同一份回答。':''}
-    同一題的回覆會重用。退回後若有改答，會保留兩份。動畫間隔不代表模型耗時。</p>${result}`
+  const shared=r.model.receipts[0]?.status==='failed'?'兩組沿用同一筆失敗紀錄，只計一次請求。':
+    '首筆沿用「要遵守」的同一筆請求紀錄。'
+  return `<p>題目版本 ${esc(r.model.prompt_version)}。${r.model.cached?shared:''}
+    同一題的回覆會重用。退回後若有改答，會保留兩份。整理和鎖定記的是本次重播建檔時間，可能晚於原始回覆。動畫間隔不代表模型耗時。</p>${result}`
 }
 function logDetails(r) {
   const {days}=periodSteps(r)

@@ -88,6 +88,7 @@ function historicWeeks(){
       sample?'此處不把樣本算成 AI 猜測。':q?.status==='budget'?'保留其他題的額度，這週沒問。':'沒有可用的猜測。'
     return {real,number,text:`<div><button data-act="visit-week" data-date="${date}">${dated(date)} 起 ↗</button>
        <p>真人（推估）${fmt(avg)}。${msg}</p>
+       ${number?guessReason(q):''}
        <small>${year!==2021?'若有出題，只給月份時段與前四週水情。':'遊戲指定的那週，另有決定前已知的水量與用水計畫。'}</small></div>`}
   })
   const n=claims.filter(x=>x.number).length

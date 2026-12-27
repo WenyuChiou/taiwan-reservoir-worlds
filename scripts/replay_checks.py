@@ -22,13 +22,13 @@ def verify_rejections(record, state, receipts, limit, inputs, by, path):
     if record["rejected"] and record["scenario"]["arm"] != "gate":
         raise ValueError(f"{path}: wrong rejection arm")
     for item in record["rejected"]:
-        _, value, error = prompt.read_answer(json.dumps(item["answer"]), state)
+        _, value, error = prompt.read_record(item["answer"], state)
         if (not any(r["status"] == "ok" and r["received"] == item["at"] for r in receipts)
                 or error or not drought.exceeds(value, limit)):
             raise ValueError(f"{path}: no rejected answer")
         same(item["release_per_day"], inputs.volume(value), f"{path}/rejected")
     if by == "code_after_rejection":
-        _, value, error = prompt.read_answer(json.dumps(record["answer"]), state)
+        _, value, error = prompt.read_record(record["answer"], state)
         if (not record["rejected"] or len(receipts) < 2 or receipts[-1]["status"] != "ok"
                 or not any(r["status"] == "ok" and r["received"] == record["rejected"][-1]["at"]
                            for r in receipts[:-1])
@@ -79,7 +79,7 @@ def validate_line(inputs, key, arm, line, add):
         if by == "model":
             if not receipts or receipts[-1]["status"] != "ok" or not record["answer"]:
                 raise ValueError(f"{path}: missing model answer")
-            _, value, problem = prompt.read_answer(json.dumps(record["answer"]), state)
+            _, value, problem = prompt.read_record(record["answer"], state)
             if problem or (arm == "gate" and drought.exceeds(value, limit)):
                 raise ValueError(f"{path}: invalid release")
             expected = inputs.volume(value)

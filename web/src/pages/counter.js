@@ -8,14 +8,14 @@ function compareGuesses(g,original,{before,after,row},index){
       <div class="paired-choice"><strong>${esc(label)}</strong>
         <span>AI 猜 <b>${guessLabel(amount,g.amount)}</b> ${badge()}</span></div>
       <div class="guess-band" aria-hidden="true"><i style="width:${amount/4}%"></i></div>
-      <blockquote>「${esc(reply.answer.because_zh)}」</blockquote>
+      ${guessReason(reply)}
     </section>`
   }
   detail('為什麼這樣猜？',`<div class="guess-pair" style="--pick:${g.amount/4}%">
     <p>金線是你選的 <strong>${g.amount}</strong> 萬 m³／天</p>
     ${view('原本 · '+before,original)}${view('換成 · '+after,row)}
     <p>另兩題沒變 · ${fixed.join('、')}</p>
-    <small>${sample?'每組各一份離線樣本。':'每組各一份預存的回答。'}兩段說明都照原文顯示，無法判斷是哪一題影響猜測。</small>
+    <small>${sample?'每組各一份離線樣本。':'每組各一份預存的回答。'}換了一個答案，也無法斷定這就是 AI 改猜的原因。</small>
   </div>`)
 }
 function tryOneAnswer(initial=0) {
@@ -34,7 +34,7 @@ function tryOneAnswer(initial=0) {
     <span>${i+1} · ${esc(before)}</span><strong>↳ ${esc(after)}</strong></button>`).join('')
   mount('counter',`<div class="question">
       <p class="eyebrow">只改一題<span>萬 m³／天</span> ${badge()}</p>
-      <h1 id="changeTitle"></h1><blockquote id="whyOther"></blockquote>
+      <h1 id="changeTitle"></h1><div id="whyOther"></div>
     </div>
     <div class="trial-zone" id="duel"></div><div class="console trials">
       <div><p id="trade">挑一題換答案，另兩題保留。</p>
@@ -64,7 +64,7 @@ function tryOneAnswer(initial=0) {
     const change=delta===0?'兩個猜測一樣多。':Math.abs(delta)<.05?'兩個猜測相差不到 0.05。':
       `這次，AI 猜的量${delta>0?'多':'少'}了 ${fmt(Math.abs(delta))}。`
     $('changeTitle').textContent=valid?change:'這組沒有有效的猜測。'
-    $('whyOther').textContent=valid?'「'+row.answer.because_zh+'」':'少了這一組，不能比較。'
+    $('whyOther').innerHTML=valid?guessReason(row):'少了這一組，不能比較。'
     controls.forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)))
     const label=(id,text,n)=>`<div id="${id}">
       <span>${esc(text)}</span><b>${guessLabel(n,g.amount)}</b> ${badge()}<em>${relative(n)}</em></div>`

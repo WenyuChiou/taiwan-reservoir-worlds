@@ -144,7 +144,7 @@ class FirstRun(unittest.TestCase):
     def test_15_29_rejection_checks_explanations_and_limit(self):
         state, levels = self.inputs.snapshot(WEEK, 7, 2053)
         q = prompt.body(prompt.messages(state, "must", levels), api.BUDGET)
-        answer = example_answer(q)
+        answer, _, _ = prompt.read_answer(json.dumps(example_answer(q)), state)
         answer["reason_zh"] = "我看到還有 991823。"
         answer["less"]["release_per_day"] = prompt.demand(state)
         answer["own"]["release_per_day"] = state["capacity"] + 1
@@ -293,8 +293,13 @@ class Interruptions(unittest.TestCase):
         fake_round(self.ledger)
         with self.assertRaises(api.Waiting):
             run_round(self.inputs, self.ledger, book)
+        self.assertEqual(len(self.ledger.open()), 1)
+        self.assertNotIn(api.digest(memory_question()), {q["key"] for q in self.ledger.open()})
+        fake_round(self.ledger)
+        with self.assertRaises(api.Waiting):
+            run_round(self.inputs, self.ledger, book)
         self.assertIn(api.digest(memory_question()), {q["key"] for q in self.ledger.open()})
-        self.assertEqual(len(self.ledger.open()), 4)
+        self.assertEqual(len(self.ledger.open()), 3)
         self.assertEqual(book.db.execute("SELECT count(*) FROM snapshot WHERE track='policy' AND case_key=?",
                                          (DRY,)).fetchone()[0], 0)
 

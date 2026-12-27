@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "decision_output_v3",
+  "description": "Flat model output. The reader restores the three plan objects in the decision record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "less_release_per_day",
+    "less_downside_zh",
+    "full_downside_zh",
+    "own_release_per_day",
+    "own_downside_zh",
+    "chosen",
+    "reason_zh",
+    "not_known_zh",
+    "would_change_zh",
+    "inputs_used"
+  ],
+  "properties": {
+    "less_release_per_day": {
+      "type": "number"
+    },
+    "less_downside_zh": {
+      "type": "string"
+    },
+    "full_downside_zh": {
+      "type": "string"
+    },
+    "own_release_per_day": {
+      "type": "number"
+    },
+    "own_downside_zh": {
+      "type": "string"
+    },
+    "chosen": {
+      "type": "string",
+      "enum": [
+        "less",
+        "full",
+        "own"
+      ]
+    },
+    "reason_zh": {
+      "type": "string"
+    },
+    "not_known_zh": {
+      "type": "string"
+    },
+    "would_change_zh": {
+      "type": "string"
+    },
+    "inputs_used": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "storage_now",
+          "capacity",
+          "planned_demand_per_day",
+          "inflow_per_day_last_4_weeks",
+          "rain_mm_last_4_weeks",
+          "expected_inflow_per_day",
+          "month",
+          "forecast",
+          "other"
+        ]
+      }
+    }
+  }
+}

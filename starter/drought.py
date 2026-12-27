@@ -118,6 +118,9 @@ def plan_text():
     excluded = [str(w["year"]) for w in weeks if not w["date"]]
     n, k = len(WEEKS), len(minds())
     total = 8 + len(included) + k + 3 + 1 + 3 * n
+    # Three earlier weekly attempts remain charged outside the comparable set.
+    projected = total + 3
+    spare = BUDGET["calls_max"]["r1"] - projected
     return "\n".join([
         "Plan only. No requests sent. See budget for actual usage.",
         "Visitor choices: 8",
@@ -130,6 +133,10 @@ def plan_text():
         "Memory check, ten dates together: 1",
         f"Drought: {n} decisions x 3 = {3*n}, on " + ", ".join(day.isoformat() for day, _ in starts()),
         f"Base questions: {total}. Identical requests reuse the saved answer.",
+        "At the format change, three archived weekly attempts count in addition to the base.",
+        f"Release 1 at that point: 18 already used + 3 new weekly + {3*n} drought = {projected}. "
+        f"{spare} remaining for corrections or different paths." if total == 48 else "Changed plan. Recheck the ledger.",
+        "Try the no-rule decision alone first. Stop on an incomplete trial or two truncated v3 decisions.",
         "The gate may need corrections or follow a different path. Failed attempts count.",
         f"Maximum attempts: {BUDGET['calls_max']['r1']}. "
         f"Daily stop: {BUDGET['stop_at_neurons_per_day']} neurons (UTC).",

@@ -1,6 +1,7 @@
 // Only known codes appear on screen. Provider error messages can contain arbitrary text.
 function failureReason(record){
   const code=record.failure
+  if(code==='no complete answer')return '模型沒有答完'
   if(code==='refused')return '模型拒答'
   if(code==='timeout')return '連線逾時'
   if(code==='invalid format'||code==='invalid_format')return '格式錯誤'
