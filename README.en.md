@@ -4,21 +4,23 @@
 
 ![Exposed banks at Shimen Reservoir in the offline game. The AI is a sample.](docs/images/shimen.png)
 
-**Shimen Reservoir is 8.9% full. If you had the controls, could an AI guess how much water you would release?**
+**Shimen Reservoir is 8.9% full. Can an AI guess how much water you’ll release?**
 
-**In development (製作中) · Offline demo** Unzip the project and open `web/play.html` in a browser. Or save the “Save just the game” link as `play.html` and open it. The game is in Traditional Chinese. No installation or sign-in is needed. The website is not live yet.
+**In development (製作中) · Offline AI samples** Unzip the project and open `web/play.html`, or use the game link above to save `play.html` and open it in a browser. The game is in Traditional Chinese. No installation or login required. The website is not live yet.
 
-## Open the gates, then open the guess
+## Choose, then reveal
 
-1. **Let it guess** Answer three questions. A drop of water seals the guess. Move the slider to see how much demand you can meet today and how long the water would last without inflow. The drop opens once you decide.
-2. **Change one answer** Keep your release fixed and flip one answer. Does the guess move closer to your choice?
-3. **Switch the mind** Tap the four heads. One fears losing something, another follows a habit. Watch the river, waterline and explanation change on the same morning. Return to the result to save a picture.
+1. **Let it guess** Answer three questions and move the slider. Once you decide, the drop opens.
+2. **Change one answer** Keep your release fixed. Does the AI change its guess?
+3. **Switch the mind** Tap two heads. How many days of water separate their choices? Return to the result to save a picture.
+
+After the seven-day replay, press “試放 400”. Move the slider to compare zero inflow with the week’s recorded inflow.
 
 | Sealed guess | Change one answer | Switch the mind |
 |---|---|---|
-| ![A visitor picks 159 units of 10,000 cubic metres per day before the sample is revealed](docs/images/seal.png) | ![The sample guess changes from 151 to 183.5](docs/images/flip.png) | ![Water levels and releases for four sample roles](docs/images/minds.png) |
+| ![A sealed sample guess beside a daily release of 1.59 million cubic metres](docs/images/seal.png) | ![Changing one answer moves the sample guess from 151 to 297.4](docs/images/flip.png) | ![The stored water differs by 3.9 days of planned demand in the sample](docs/images/minds.png) |
 
-These are screenshots of the game. **All AI numbers, explanations and dialogue are offline samples.** They provide no evidence of model performance. The 8.9% comes from storage at 5 pm on 24 May 2021 and an estimated capacity. The operators’ seven-day mean release is an estimate from operating records. It includes hydropower and flood operations.
+**The AI numbers, reasons and dialogue in these screenshots are samples.** They cannot establish model performance. The 8.9% uses storage at 5 pm on 24 May 2021 and estimated capacity. The operators’ seven-day average release is estimated from operating records and includes hydropower and flood control.
 
 ## Run from source
 
@@ -44,7 +46,7 @@ flowchart LR
     G["Inflow observed later"] --> F
 ```
 
-The page contains all eight guesses. Your three answers select one. The slider value enters the comparison only at the reveal. Choices stay in the tab’s memory. Opening the page or playing again never calls a model. The planned model is `gpt-oss-120b`. The game cannot identify your personality or tell us what the operators were thinking.
+The page stores eight guesses. Your three answers select one. The slider value enters the comparison at the reveal. Choices stay in the tab’s memory. Replaying never calls a model. The planned model is `gpt-oss-120b`. The game cannot identify your personality or tell us what the operators were thinking.
 
 “Four AIs” compares four ways of giving a rule. A local implementation of the [WAGF](https://github.com/WenyuChiou/WAGF) gate checks the numbers without installing the full framework. Trace a number through [how it works](docs/how-it-works.md) or the [decision record format](schemas/decision_record.schema.json).
 
